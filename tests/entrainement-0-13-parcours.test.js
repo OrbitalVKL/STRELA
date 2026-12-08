@@ -88,6 +88,7 @@ test('couleurs, jeu changé en pleine séance, note, mise de côté, reprise', {
     await page.click('[data-act="tr-run-set"][data-arg="ds-torpedo-22"]');
     await page.waitForSelector('.detsets li >> nth=0');
     assert.equal(await page.locator('.detsets li').count(), 1, 'un seul jeu pour toute la séance');
+    await page.click('[data-act="tr-act-fold"]'); // 0.26.1 : « Autres actions » replié
     await page.click(`[data-act="tr-exclude"][data-arg="${id}"]`);
     await page.waitForSelector('.excl-tag');
     await settle(page);
