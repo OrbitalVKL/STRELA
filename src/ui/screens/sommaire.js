@@ -29,6 +29,7 @@ import { presetSettings2 } from './settings.js';
 import { startTraining, freshTrUi } from '../store.js';
 import { trainingState as trainingStateFn } from '../../engine/training.js';
 import { presetTraining, presetDetail, presetCards, presetFocus } from './training.js';
+import { presetTrainSort } from './trainsort.js';
 import { log as jlog, clearJournal } from '../journal.js';
 import { presetTrainStats } from './trainstats.js';
 import { presetTrainSheet } from '../trainhonours.js';
@@ -182,6 +183,13 @@ function a3Session() {
   store.trainings = [r, ...store.trainings.filter(x => x.id !== r.id)];
   store.trSetup = { ...(store.trSetup || {}), player: 'p1', mode: 'jeu' };
   return r;
+}
+
+/** 0.26.1 : trois séances rangées au nom d'un autre profil local (p2), pour l'écran « Séances à trier ». */
+function foreignSessions() {
+  const dart = (segment, ring = 'in') => ({ segment, multiplier: 1, ring });
+  const mk = (id, ago, exercise) => ({ id, startedAt: Date.now() - ago, endedAt: Date.now() - ago + 240e3, player: 'p2', setId: 'ds-torpedo-22', mode: 'coach', exercise, darts: [dart(20), dart(20), dart(1), dart(5, 'out'), dart(20), dart(18)] });
+  store.trainings = [...store.trainings.filter(x => !x.id.startsWith('t-f')), mk('t-f1', 26 * 3600e3, 'groupement'), mk('t-f2', 50 * 3600e3, 'groupement'), mk('t-f3', 4 * 86400e3, 'groupement')];
 }
 
 function setTr(exercise, n, { blocks = null, ui = {}, darts = null } = {}) {
@@ -604,6 +612,11 @@ export const SCENES = {
   // 0.26.0 : refonte des infos (deux espaces, stats en tuiles, fiche, records, séances, déroulé ouvert sur une volée)
   'v26-accueil': v78('#/', () => { store.settings.statsMode = 'soiree'; }),
   'v26-accueil-entr': v78('#/', () => { store.settings.statsMode = 'train'; }),
+  // 0.26.1 : lot A « Identité » — séances au nom d'un autre profil, à trier
+  'v261-accueil-tri': v78('#/', () => { store.settings.statsMode = 'train'; foreignSessions(); }),
+  'v261-tri': v78('#/entrainement/tri', () => foreignSessions()),
+  'v261-tri-confirm': v78('#/entrainement/tri', () => { foreignSessions(); presetTrainSort({ pick: 2, confirm: true }); }),
+  'v261-detail-actions': v78('#/entrainement/seance/t-f1', () => { foreignSessions(); presetTraining({ actions: true }); }),
   'v26-tableau': v78('#/tableau/p/p1/score'),
   'v26-tableau-volees': v78('#/tableau/p/p1/volees'),
   'v26-tableau-entr': () => { store.tr = null; return '#/tableau/e/p1/volees'; },
@@ -1044,6 +1057,10 @@ export function sommaire() {
       ${L('v96-profil-face', '● 0.25.0 : profil, Parties', 'résumé, forme du soir, face à mes amis')}
       ${L('v26-accueil', '● 0.26.0 : accueil, Parties', 'bascule et six tuiles')}
       ${L('v26-accueil-entr', '● 0.26.0 : accueil, Entraînement')}
+      ${L('v261-accueil-tri', '● 0.26.1 : accueil, bandeau « séances à trier »')}
+      ${L('v261-tri', '● 0.26.1 : séances à trier')}
+      ${L('v261-tri-confirm', '● 0.26.1 : séances à trier, suppression à confirmer')}
+      ${L('v261-detail-actions', '● 0.26.1 : détail d\'une séance, « Autres actions »')}
       ${L('v26-tableau', '● 0.26.0 : stats en tuiles, Score')}
       ${L('v26-tableau-volees', '● 0.26.0 : stats en tuiles, Volées')}
       ${L('v26-tableau-entr', '● 0.26.0 : stats d\'entraînement, Volées', 'X01 en solo')}

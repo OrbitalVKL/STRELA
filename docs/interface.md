@@ -1258,3 +1258,17 @@ sur maquettes : **A « deux espaces »**, avec « un menu d'accueil clair avec l
   pastille) et hors ligne (« vu il y a… »), en bas les profils locaux du téléphone (moi d'abord) ; un appui ouvre le
   profil. La présence redessine aussi cet écran (presence.js › redraw).
 - Sommaire : section 0.26.0 (scènes `v26-…`). Aucune migration.
+
+## Version 0.26.1 (08/12 : lot A « Identité »)
+
+- **Règle** : l'entraînement est toujours au nom du profil principal. `trSetup()` (training.js) renvoie `profilePlayer()`
+  quel que soit le mode soirée ; `startTraining` (store.js) force le profil ; la rangée de joueurs et l'action `tr-player`
+  sont supprimées ; `tr-again` relance au nom du profil. Le `player` mémorisé dans le réglage `training` est ignoré et
+  purgé au chargement (`cleanTrSetup`).
+- **Détail d'une séance** : « Autres actions » (replié) contient METTRE DE CÔTÉ, CHANGER DE PROFIL (profils locaux
+  seulement, choix puis CONFIRMER) et SUPPRIMER.
+- **Séances à trier** (`#/entrainement/tri`, trainsort.js, actions `tri-…`) : cartes à cases à cocher (date, exercice,
+  résultat clé, profil), RATTACHER À MOI et SUPPRIMER par séance et en bloc, TOUT COCHER, (i) explicatif, suppression
+  confirmée. Bandeau `.tsbanner` sous l'action principale de l'espace Entraînement de l'accueil, tant qu'il reste des
+  séances (`trainingsToSort()` : non reçues, d'un autre profil local, ni ami ni distant).
+- Sommaire : scènes `v261-…`. Tests : tests/identite-entrainement.test.js, tests/identite-parcours.test.js.

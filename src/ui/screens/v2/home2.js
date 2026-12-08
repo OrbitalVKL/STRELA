@@ -4,7 +4,7 @@
 // REPRENDRE ou accueil du premier lancement, action principale de l'espace, six tuiles (pictogramme et nom), Réglages et
 // version en bas de page (un appui ouvre les nouveautés) ; repère NOUVEAU tant que la page de la version installée n'a
 // pas été ouverte (localStorage « strela.news »).
-import { store, soireeTotal, appModes, setupDone, firstRun, profilePlayer } from '../../store.js';
+import { store, soireeTotal, appModes, setupDone, firstRun, profilePlayer, trainingsToSort } from '../../store.js';
 import { currentSpace, spaceSwitch } from '../infos.js';
 import { onlineGame, onlineSupport } from '../../online.js';
 import { isApk } from '../../native.js';
@@ -72,6 +72,9 @@ export function home2() {
     actions = store.tr
       ? `<a class="btn tr-btn on" href="#/entrainement"><span class="t">${ico('sniper')} ENTRAÎNEMENT EN COURS</span><small>${plural(store.tr.darts.length, 'FLÉCHETTE', 'FLÉCHETTES')}</small><span class="go">${ico('chev')}</span></a>`
       : `<a class="btn ${strong ? 'accent-line' : 'accent'} big tr-btn" href="#/entrainement">${ico('sniper')} S'ENTRAÎNER</a>`;
+    // 0.26.1 : séances d'entraînement au nom d'un autre profil local, à trier (disparaît quand tout est trié).
+    const toSort = trainingsToSort().length;
+    if (toSort) actions += `<a class="tsbanner" href="#/entrainement/tri">${ico('info')}<span>${plural(toSort, 'séance d\'entraînement est', 'séances d\'entraînement sont')} au nom d'un autre profil</span><b>TRIER</b></a>`;
   }
   const me = profilePlayer();
   const badges = me ? `#/joueur/${esc(me.id)}/badges` : '#/honneur';

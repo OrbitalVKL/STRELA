@@ -62,6 +62,20 @@ rattachement), src/engine/merge.js (fusion), src/engine/sync.js et src/ui/gamesy
 src/net/presence.js et src/ui/presence.js (présence). Ordre des étapes d'une synchronisation : compte, profil, amis,
 parties (envoi, suppressions, réception), présence.
 
+### Identité de l'entraînement (0.26.1)
+
+- L'entraînement est au nom du profil principal. `ownRecords()` (gamesync.js) n'envoie que les séances dont `player` est
+  le profil principal ; les parties de soirée des joueurs locaux partent comme avant. Une séance d'un autre profil local
+  reste ici (à trier : `#/entrainement/tri`) et n'est plus renvoyée.
+- Une séance **déjà reçue** par un ami n'est pas retirée par ce filtre. Elle disparaît chez lui seulement si Guillaume la
+  supprime (suppression propagée par le propriétaire) ; si elle est rattachée au profil principal, son empreinte change
+  et elle est renvoyée à son nom.
+- Réception sans profil (aucun joueur sur le téléphone, `profilePlayer()` nul) : l'étape « parties » ne reçoit rien et ne
+  fait pas avancer le curseur. Avant, ses propres lignes auraient créé un joueur parasite `u:<moi>` (`meLocal` nul dans
+  `fromCloud`) ; elles sont reçues dès qu'un profil existe.
+- Sauvegarde : `settings.profile` (dans `display`) est restauré avec REMPLACER TOUT (retiré s'il ne désigne aucun joueur de
+  la sauvegarde) et adopté en FUSION si le téléphone n'en a pas.
+
 ### Fin de partie (0.26.0)
 
 - **Cause du 26/11** (journal du téléphone de Patrick) : un 501 en solo, volée de 135, laissé sur « SÉANCE FINIE » sans

@@ -56,9 +56,10 @@ export const fmtValue = sv => (!sv ? '—' : sv.fmt === 'pct' ? pctOf(sv.v) : sv
 export function trSetup() {
   const s = store.trSetup || {};
   const players = activePlayers();
-  // Lot 8 du 23/11 (6.1) : sans le mode soirée, l'entraînement est au nom du profil (pas de choix de joueur).
+  // 0.26.1 : l'entraînement est toujours au nom du profil principal (jamais d'un autre profil local : on ne s'entraîne
+  // pas pour quelqu'un d'autre). Un `player` mémorisé par une ancienne version est ignoré.
   const me = profilePlayer();
-  const player = appModes().soiree && players.find(p => p.id === s.player) ? s.player : (me ? me.id : players[0] ? players[0].id : null);
+  const player = me ? me.id : players[0] ? players[0].id : null;
   const set = store.dartSets.find(x => x.id === s.setId && !x.archived);
   const free = cleanTarget(s.free) || { s: 20, z: 'any' };
   // Jeux en solo (0.14.0) : jeu choisi et ses réglages (départ et sortie du X01 ; manches, communes aux deux).
@@ -70,14 +71,9 @@ export function trSetup() {
 export const volleyCount = v => Math.max(3, Math.min(99, Math.round((Number(v) || 9) / 3) * 3));
 
 // Sommaire et tests : choix préparés sans base.
+let othersActOpen = false; // détail d'une séance : bloc « Autres actions » déplié
 let addDraft = null; // libre : série ajoutée en fin de séance { s, z, n }
-export function presetTraining({ add = null, others = false, fun = false } = {}) { addDraft = add; othersOpen = others; funOpen = fun; }
-
-function playersChips(su) {
-  const players = activePlayers();
-  if (players.length < 2 || !appModes().soiree) return '';
-  return `<div class="sec">Joueur</div><div class="chips">${players.map(p => `<button type="button" class="btn chip" data-act="tr-player" data-arg="${esc(p.id)}" aria-pressed="${p.id === su.player}">${avatarHtml(p, 38)}<span class="nm">${esc(p.name.split(' ')[0])}</span></button>`).join('')}</div>`;
-}
+export function presetTraining({ add = null, others = false, fun = false, actions = false } = {}) { addDraft = add; othersOpen = others; funOpen = fun; othersActOpen = actions; }
 
 /** Choix d'un jeu de fléchettes (avec son dessin) : `act` = commande, `cur` = jeu choisi ('' : sans jeu). */
 export function setCards(act, cur, { withNone = true } = {}) {
@@ -288,8 +284,7 @@ export function trainingHub() {
   ];
   return `<div class="screen trhub">${topBar('Entraînement', backFrom('#/'))}
     <div class="pad">${resume}
-      ${playersChips(su)}
-      ${activePlayers().length < 2 || !appModes().soiree ? `<div class="who2" style="margin-top:14px">${avatarHtml(p, 44)}<div><b class="nm">${esc(p.name)}</b><span>${plural(mine.length, 'séance', 'séances')}</span></div></div>` : ''}
+      <div class="who2" style="margin-top:14px">${avatarHtml(p, 44)}<div><b class="nm">${esc(p.name)}</b><span>${plural(mine.length, 'séance', 'séances')}</span></div></div>
       ${setChips(su)}
       <div class="sec">Mode${infoBtn('tr-mode')}</div>
       ${infoBox('tr-mode', '<b>Coaché</b> : l\'appli propose un exercice, analyse tes fléchettes et propose corrections, conseils et exercice suivant. <b>Libre</b> : tu fixes tes cibles (secteur, zone, nombre de fléchettes) ; l\'appli montre les écarts. <b>Jeux</b> : une vraie partie de X01 ou de Cricket, seul, aux règles du jeu, pour essayer un jeu de fléchettes en conditions réelles.')}
@@ -1086,8 +1081,12 @@ function managePanel(r) {
     const x = runs[p.run];
     panel = x ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">JEU DE ${runs.length > 1 ? `LA PARTIE ${p.run + 1}` : 'LA SÉANCE'}</p>${setCards('tr-run-set', x.setId || '')}${close}</div>` : '';
   } else if (p && p.kind === 'player') {
-    panel = `<div class="confirm" role="alert" data-reveal><p class="alert-h">QUI A LANCÉ ?</p><p class="small">La séance passe au joueur choisi (ses stats et son niveau).</p>
-      <div class="chips">${activePlayers().map(q => `<button type="button" class="btn chip" data-act="tr-det-player" data-arg="${esc(q.id)}" aria-pressed="${q.id === r.player}">${avatarHtml(q, 38)}<span class="nm">${esc(q.name.split(' ')[0])}</span></button>`).join('')}</div>${close}</div>`;
+    // 0.26.1 : filet de sécurité — profils locaux seulement (jamais un ami ni un joueur distant), avec confirmation.
+    const locals = activePlayers().filter(q => !q.friend && !q.remote);
+    const pick = p.pick && locals.find(q => q.id === p.pick && q.id !== r.player);
+    panel = `<div class="confirm" role="alert" data-reveal><p class="alert-h">AU NOM D'UN AUTRE PROFIL ?</p><p class="small">La séance passe au profil choisi (ses stats et son niveau). L'entraînement se joue normalement à ton nom : ne le fais que pour corriger une erreur.</p>
+      <div class="chips">${locals.map(q => `<button type="button" class="btn chip" data-act="tr-det-player" data-arg="${esc(q.id)}" aria-pressed="${q.id === (pick ? pick.id : r.player)}">${avatarHtml(q, 38)}<span class="nm">${esc(q.name.split(' ')[0])}</span></button>`).join('')}</div>
+      ${pick ? `<div class="btns two"><button type="button" class="btn" data-act="tr-del-no">ANNULER</button><button type="button" class="btn alert" data-act="tr-det-player-yes" data-arg="${esc(pick.id)}">CONFIRMER : ${esc(pick.name.split(' ')[0].toUpperCase())}</button></div>` : close}</div>`;
   } else if (p && p.kind === 'delete') {
     panel = `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER LA SÉANCE ?</p><p class="small">Elle disparaît des stats, avec ses fléchettes. Pour seulement la sortir des stats, mieux vaut la mettre de côté.</p>
         <div class="btns two"><button type="button" class="btn" data-act="tr-del-no">NON</button><button type="button" class="btn alert" data-act="tr-del-yes" data-arg="${esc(r.id)}">SUPPRIMER</button></div></div>`;
@@ -1097,18 +1096,22 @@ function managePanel(r) {
     ? `<button type="button" class="btn" data-act="tr-again" data-arg="${esc(r.id)}">${ico('target')} REFAIRE CETTE SÉANCE</button>`
     : `<button type="button" class="btn" data-act="tr-start" data-arg="${r.exercise}">${ico('target')} REFAIRE : ${esc(EXERCISES[r.exercise].name.toUpperCase())}</button>`;
   const resume = r.stopped && !st.done ? `<button type="button" class="btn accent stack" data-act="tr-reopen" data-arg="${esc(r.id)}">${ico('play')} REPRENDRE CETTE SÉANCE<small>${store.tr ? 'la séance en cours sera arrêtée' : `${st.game ? 'la partie reprend où elle s\'était arrêtée' : `il reste ${st.clock ? 'des numéros' : plural(st.blocks.reduce((n, b) => n + b.n, 0) - r.darts.length, 'fléchette', 'fléchettes')}`}`}</small></button>` : '';
-  const who = activePlayers().length > 1 || !activePlayers().some(q => q.id === r.player)
-    ? `<button type="button" class="btn ghost" data-act="tr-det-edit" data-arg="${esc(r.id)}|player">${ico('players')} CHANGER DE JOUEUR</button>` : '';
+  const locals = activePlayers().filter(q => !q.friend && !q.remote);
+  const who = locals.length > 1 || !locals.some(q => q.id === r.player)
+    ? `<button type="button" class="btn ghost" data-act="tr-det-edit" data-arg="${esc(r.id)}|player">${ico('players')} CHANGER DE PROFIL</button>` : '';
+  const foldOpen = othersActOpen || !!(p && (p.kind === 'delete' || p.kind === 'player'));
   return `${note}
     <div class="sec">Jeu de fléchettes${runs.length > 1 ? ` <span class="n">${runs.length}</span>` : ''}</div><ul class="detsets">${setRows}</ul>
     ${panel}
     <div class="sec">Séance${infoBtn('tr-manage')}</div>
     ${infoBox('tr-manage', '<b>Mettre de côté</b> : la séance reste dans la liste mais ne compte plus dans les stats, ni pour le niveau ni pour l\'exercice proposé (une séance de test, un soir de fatigue, quelqu\'un d\'autre qui a lancé). Elle se remet dans les stats à tout moment. <b>Reprendre</b> (séance arrêtée) : elle redevient la séance en cours, là où elle s\'était arrêtée.')}
-    <div class="endbtns">${resume}${again}
+    <div class="endbtns">${resume}${again}</div>
+    <button type="button" class="fold" data-act="tr-act-fold" aria-expanded="${foldOpen}"><span>Autres actions</span>${ico(foldOpen ? 'up' : 'down')}</button>
+    ${foldOpen ? `<div class="fold-body"><div class="endbtns">
       <button type="button" class="btn stack" data-act="tr-exclude" data-arg="${esc(r.id)}">${r.excluded ? `${ico('check')} REMETTRE DANS LES STATS` : 'METTRE DE CÔTÉ<small>hors stats et hors niveau</small>'}</button>
       ${who}
       ${p && p.kind === 'delete' ? '' : `<button type="button" class="btn danger" data-act="tr-del" data-arg="${esc(r.id)}">${ico('trash')} SUPPRIMER LA SÉANCE</button>`}
-    </div>`;
+    </div></div>` : ''}`;
 }
 
 export function trainingDetail(arg) {
@@ -1145,7 +1148,6 @@ export const actions = {
     presetFocus(id, n && focusOf.get(id) !== n ? n : null);
     refresh();
   },
-  'tr-player'(id) { saveTrSetup({ player: id }); refresh(); },
   'tr-vsel'(arg) {
     const [id, i] = String(arg).split('|');
     const idx = Number(i);
@@ -1248,7 +1250,7 @@ export const actions = {
     if (!r) return;
     if (isGameSession(r)) { startFrom(r.exercise, r.game); return; }
     const su = trSetup();
-    startTraining({ player: r.player, setId: su.setId, mode: 'libre', exercise: 'libre', blocks: r.blocks });
+    startTraining({ player: su.player, setId: su.setId, mode: 'libre', exercise: 'libre', blocks: r.blocks });
     go('#/entrainement/jeu');
   },
   'tr-del'(id) { detPanel = { id, kind: 'delete' }; refresh(); },
@@ -1256,7 +1258,20 @@ export const actions = {
   'tr-del-yes'(id) { deleteTrainings([id]); detPanel = null; go(backFrom('#/entrainement'), { replace: true }); },
   'tr-det-edit'(arg) { const [id, kind, run] = String(arg).split('|'); detPanel = { id, kind, run: Number(run) || 0 }; refresh(); },
   'tr-run-set'(setId) { if (detPanel && detPanel.kind === 'set') updateTraining(detPanel.id, { run: detPanel.run, setId: setId || null }); detPanel = null; refresh(); },
-  'tr-det-player'(pid) { if (detPanel && detPanel.kind === 'player') updateTraining(detPanel.id, { player: pid }); detPanel = null; refresh(); },
+  'tr-act-fold'() { othersActOpen = !othersActOpen; refresh(); },
+  // 0.26.1 : changer de profil se fait en deux appuis (choisir, puis confirmer) ; profils locaux seulement.
+  'tr-det-player'(pid) {
+    if (detPanel && detPanel.kind === 'player') {
+      const q = activePlayers().find(x => x.id === pid);
+      if (q && !q.friend && !q.remote) detPanel = { ...detPanel, pick: pid };
+    }
+    refresh();
+  },
+  'tr-det-player-yes'(pid) {
+    const q = activePlayers().find(x => x.id === pid);
+    if (detPanel && detPanel.kind === 'player' && q && !q.friend && !q.remote) updateTraining(detPanel.id, { player: pid });
+    detPanel = null; refresh();
+  },
   'tr-exclude'(id) { const r = trainingById(id); if (r) updateTraining(id, { excluded: !r.excluded }); detPanel = null; refresh(); },
   'tr-reopen'(id) { if (resumeTraining(id)) { detPanel = null; sound('validate'); go('#/entrainement/jeu'); } },
 };

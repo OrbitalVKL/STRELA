@@ -109,7 +109,7 @@ export function parseBackup(text) {
     games: all.filter(g => g.endedAt !== null),
     current: open[0] || null,
     settings: { display: isObj(settings.display) ? settings.display : null, lastSetup: isObj(settings.lastSetup) ? settings.lastSetup : null,
-      soiree: isObj(settings.soiree) ? soireeRecord(settings.soiree) : null, training: isObj(settings.training) ? settings.training : null },
+      soiree: isObj(settings.soiree) ? soireeRecord(settings.soiree) : null, training: isObj(settings.training) ? (({ player, ...rest }) => rest)(settings.training) : null },
   };
   // Lot 8 : séances d'entraînement et jeux de fléchettes (absents d'une sauvegarde plus ancienne : null).
   out.trainings = null;
@@ -211,7 +211,9 @@ function gamesPlan(local, backup, mode) {
     for (const p of backup.players) ops.push({ store: 'players', put: p });
     for (const g of backup.games) ops.push({ store: 'games', put: g });
     if (backup.current) ops.push({ store: 'games', put: backup.current });
-    const display = backup.settings.display ? { ...local.display, ...backup.settings.display } : local.display;
+    let display = backup.settings.display ? { ...local.display, ...backup.settings.display } : local.display;
+    // 0.26.1 : le profil principal (`display.profile`) voyage avec la sauvegarde ; s'il ne désigne aucun joueur de la sauvegarde, il est retiré.
+    if (display && display.profile !== undefined && !backup.players.some(p => p.id === display.profile)) { display = { ...display }; delete display.profile; }
     ops.push({ store: 'settings', key: 'display', put: display });
     if (backup.settings.lastSetup) ops.push({ store: 'settings', key: 'lastSetup', put: backup.settings.lastSetup });
     else ops.push({ store: 'settings', del: 'lastSetup' });
@@ -233,14 +235,20 @@ function gamesPlan(local, backup, mode) {
   if (backup.current && !haveGames.has(backup.current.id)) {
     if (current) { newGames.push({ ...backup.current, endedAt: backup.current.startedAt, abandoned: true }); currentSkipped = true; } else current = backup.current;
   }
+  // 0.26.1 : fusion — le profil principal du téléphone reste ; sans profil ici, celui de la sauvegarde est adopté s'il existe.
+  const allPlayers = [...local.players, ...newPlayers];
+  const bp = backup.settings.display && backup.settings.display.profile;
+  const adopt = !(local.display && local.display.profile) && typeof bp === 'string' && allPlayers.some(p => p.id === bp);
+  const display = adopt ? { ...local.display, profile: bp } : local.display;
   const ops = [
     ...newPlayers.map(p => ({ store: 'players', put: p })),
     ...newGames.map(g => ({ store: 'games', put: g })),
     ...(current && current !== local.current ? [{ store: 'games', put: current }] : []),
+    ...(adopt ? [{ store: 'settings', key: 'display', put: display }] : []),
   ];
   return {
     ops,
-    state: { players: [...local.players, ...newPlayers], games: [...local.games, ...newGames], current, display: local.display, lastSetup: local.lastSetup },
+    state: { players: allPlayers, games: [...local.games, ...newGames], current, display, lastSetup: local.lastSetup },
     counts: { playersAdded: newPlayers.length, gamesAdded: newGames.length + (current && current !== local.current ? 1 : 0), currentSkipped },
   };
 }

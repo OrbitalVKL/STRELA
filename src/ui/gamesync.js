@@ -42,10 +42,13 @@ export function ownRecords() {
   // 0.26.0 : la partie finie restée sur l'écran de fin (avant ACCUEIL ou REVANCHE) part aussi, dès la dernière fléchette.
   const open = [finishedOpenGame(), finishedOpenCk()].filter(Boolean);
   const games = [...store.games, ...store.ckGames, ...open].filter(g => !g.owner && !(g.online && g.online.role === 'guest'));
-  const trs = store.trainings.filter(r => !r.owner && Number.isFinite(r.endedAt));
+  // 0.26.1 : seules les séances d'entraînement du profil principal partent (celles d'un autre profil local restent ici,
+  // à trier : #/entrainement/tri). Les parties de soirée des joueurs locaux partent comme avant.
+  const mine = profilePlayer();
+  const trs = store.trainings.filter(r => !r.owner && Number.isFinite(r.endedAt) && mine && r.player === mine.id);
   // 0.24.1 : une séance finie mais restée ouverte (écran de fin, appli quittée sans TERMINER) part aussi.
   const openTr = finishedOpenTraining();
-  if (openTr) trs.push(openTr);
+  if (openTr && mine && openTr.player === mine.id) trs.push(openTr);
   return [...games.map(rec => ({ rec, kind: 'game' })), ...trs.map(rec => ({ rec, kind: 'training' }))];
 }
 
@@ -156,6 +159,9 @@ addSyncStep('parties', async ({ call }) => {
   await upload(call, me);
   await deletions(call);
   if (!pendingUploads(me).length) sealMerges();
+  // 0.26.1 : sans profil principal (aucun joueur local), rien n'est reçu : mes propres lignes créeraient un joueur
+  // parasite `u:<moi>`. Le curseur n'avance pas : tout est reçu dès qu'un profil existe.
+  if (!profilePlayer()) { log('cloud', 'réception remise : pas encore de profil sur ce téléphone'); return; }
   await receive(call, me);
 });
 

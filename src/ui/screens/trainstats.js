@@ -301,7 +301,7 @@ export function trainPlayers() {
 export function trainStatsScreen() {
   const list = trainPlayers();
   if (!list.length) return `<div class="screen">${topBar('Stats d\'entraînement', backFrom('#/entrainement'))}<div class="empty"><div class="big">AUCUN JOUEUR</div></div></div>`;
-  const pid = list.some(p => p.id === ui.player) ? ui.player : (store.trSetup && list.some(p => p.id === store.trSetup.player) ? store.trSetup.player : list[0].id);
+  const pid = list.some(p => p.id === ui.player) ? ui.player : (profilePlayer() && list.some(p => p.id === profilePlayer().id) ? profilePlayer().id : list[0].id);
   go(`#/joueur/${pid}/entrainement`, { replace: true });
   return '';
 }
