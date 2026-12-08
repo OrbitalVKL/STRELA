@@ -2,6 +2,12 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.26.1', date: '2026-12-08', title: 'L\'entraînement est toujours à ton nom', items: [
+    'L\'entraînement se note toujours au nom de ton profil principal : plus aucun choix de joueur, plus de séance enregistrée à quelqu\'un d\'autre par mégarde. Les autres profils du téléphone ne servent qu\'aux parties.',
+    'Séances à trier : si des séances ont déjà été enregistrées au nom d\'un autre profil, un bandeau discret apparaît à l\'accueil de l\'Entraînement. Tu les rattaches à ton profil ou tu les supprimes, une par une ou toutes ensemble ; rien ne change sans ton choix.',
+    'Dans le détail d\'une séance, « Changer de profil », « Mettre de côté » et « Supprimer » sont rangés dans « Autres actions », avec confirmation.',
+    'Ton profil principal est maintenant restauré avec la sauvegarde. Seules les séances de ton profil partent chez tes amis.',
+  ] },
   { v: '0.26.0', date: '2026-11-26', title: 'Parties et entraînement rangés à part, stats en tuiles', items: [
     'Accueil épuré : une bascule PARTIES | ENTRAÎNEMENT, l\'action principale, puis six tuiles rangées pareil des deux côtés (Historique ou Séances, Stats, Records, Badges, puis Joueurs et Classement ou Armurerie et Conseils). Réglages et version en bas.',
     'Stats en tuiles, par familles (Score, Volées, Finition, Précision, Cricket, Résultats ou Exercices), avec les mêmes chiffres pour un X01 en partie et un X01 en solo : moyenne, 9 premières fléchettes, meilleure et pire volée, 100+ / 140+ / 180, bust, réussite au double de fin, plus grosse finition, manche la plus courte, triples, doubles touchés, bulls, hors cible.',

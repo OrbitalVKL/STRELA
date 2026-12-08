@@ -35,6 +35,7 @@ import { actions as drinkActions } from './drinks.js';
 import { weeklyAutoBackup } from './autobackup.js';
 import { honourScreen, badgeSheetHtml, closeBadgeSheet, actions as honourActions } from './honours.js';
 import { cricketScreen, cricketEnd, cricketDetail, cricketTurnFx, actions as cricketActions } from './screens/cricket.js';
+import { trainSortScreen, actions as trainSortActions } from './screens/trainsort.js';
 import { trainingHub, trainingScreen, trainingEnd, trainingDetail, mountTraining, actions as trainingActions, inputs as trainingInputs } from './screens/training.js';
 import { trainStatsScreen, actions as trainStatsActions, inputs as trainStatsInputs } from './screens/trainstats.js';
 import { trainSheetHtml, closeTrainSheet, actions as trainHonourActions } from './trainhonours.js';
@@ -88,6 +89,7 @@ const ROUTES = [
   // Lot 8 : entraînement solo, armurerie, conseils
   [/^\/enligne(?:\/(.+))?$/, onlineScreen], // lot 9.2 : partie en ligne
   [/^\/entrainement$/, trainingHub],
+  [/^\/entrainement\/tri$/, trainSortScreen], // 0.26.1 : séances à trier
   [/^\/entrainement\/jeu$/, trainingScreen],
   [/^\/entrainement\/fin$/, trainingEnd],
   [/^\/entrainement\/stats$/, trainStatsScreen],
@@ -111,7 +113,7 @@ const ACTIONS = {
   ...playerActions, ...newGameActions, ...gameActions, ...resultActions,
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
-  ...trainingActions, ...trainStatsActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
+  ...trainingActions, ...trainSortActions, ...trainStatsActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
   ...accountActions, ...friendsActions, ...infosActions,
 };
 const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...trainStatsInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs };

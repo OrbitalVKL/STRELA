@@ -25,7 +25,9 @@ export function lastAutoBackup() {
 
 /** Écrit la sauvegarde maintenant (appli Android, réglage OUI, au moins une partie, quelque chose de changé). */
 export function autoBackup({ force = false } = {}) {
-  if (store.maquette || !isApk() || !store.settings.autoBackup || !store.games.length) return false;
+  if (store.maquette || !isApk()) return false;
+  // `force` (avant une suppression, 0.26.1) : fait même si le réglage est coupé ou si aucune partie n'a été jouée.
+  if (!force && (!store.settings.autoBackup || !store.games.length)) return false;
   const sig = signature();
   if (!force && sig === get(SIG)) return false;
   const r = callJson('saveBackup', backupFileName(), JSON.stringify(exportBackup(BUILD.version)), false);
@@ -40,3 +42,6 @@ export function weeklyAutoBackup(now = Date.now()) {
   if (last && now - last.at < WEEK) return false;
   return autoBackup();
 }
+
+/** 0.26.1 : sauvegarde avant une suppression. Vrai s'il n'y a pas de sauvegarde possible ici (navigateur) ou si elle est faite. */
+export const backupBeforeDelete = () => store.maquette || !isApk() || autoBackup({ force: true });

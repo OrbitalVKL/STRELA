@@ -11,6 +11,11 @@ Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
   fichier et dans `docs/`. Mettre à jour « État » ci-dessous à la fin de chaque lot.
 - Travailler sur la branche de session, ouvrir une demande de fusion vers `main`, la fusionner dès que tout est vert
   (CI `ci / tests` et les 4 `ci / grille`) — voir « Aller vite » pour l'accord de Guillaume.
+- **Sous-agents (économie de tokens)** : lectures et recherches sur plus de 3 fichiers → `eclaireur` (Haiku) ; code →
+  `codeur` (Sonnet), une tâche à la fois avec spécification écrite ; avant chaque fusion → `relecteur` (Opus, contexte
+  neuf, sans l'historique). La session principale orchestre, décide et ne relit pas de gros fichiers elle-même. Ne
+  définis pas la variable `CLAUDE_CODE_SUBAGENT_MODEL` (elle écraserait le modèle de chaque agent). Garde un en-tête de
+  prompt stable pour profiter du cache. Définitions : `.claude/agents/`.
 - **Plus d'architecte (10/11/2026)** : Claude est autonome sur le projet — il décide des choix techniques, tient ce
   fichier et `docs/` à jour (c'est là que va ce qu'une session suivante doit savoir), et ne pose à Guillaume que les
   questions qui sont vraiment les siennes (goûts, usage, contenu).
@@ -234,6 +239,23 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.26.1 : lot A « Identité » — l'entraînement est au nom du profil principal)
+
+- **Règle** : une séance d'entraînement est toujours au nom du profil principal (`profilePlayer()`, réglage `profile`).
+  `trSetup()` ignore tout `player` mémorisé (purgé du réglage `training` au chargement, sans migration), `startTraining`
+  force le profil, plus de rangée de joueurs ni d'action `tr-player`. Les profils locaux ne servent qu'aux parties.
+  Séances d'amis inchangées (lecture seule). Cause : séance enregistrée à un autre joueur sans que Guillaume le voie.
+- **Séances à trier** : `#/entrainement/tri` (src/ui/screens/trainsort.js ; store.js › `trainingsToSort`,
+  `attachTrainingsToMe`) ; bandeau sur l'accueil de l'espace Entraînement tant qu'il en reste ; rattacher / supprimer
+  par séance ou en bloc, sauvegarde automatique avant suppression. Rien n'est modifié sans action. Détail d'une séance :
+  « Changer de profil » (profils locaux seulement, 2 appuis) rangé dans « Autres actions ».
+- **Sauvegarde** : `settings.profile` voyage déjà dans `display` ; ajouté : contrôle de l'id après REMPLACER TOUT, adoption
+  en FUSION si le téléphone n'a pas de profil, `player` du réglage `training` retiré. **Synchro** : seules les séances du
+  profil principal partent (docs/cloud.md « Identité de l'entraînement »). Tests : tests/identite-entrainement.test.js,
+  tests/identite-parcours.test.js. Aucune migration.
+- Préfixe d'actions `tri-` (le préfixe `ts-` est pris par les stats d'entraînement). Suite : lots B à F de la refonte des
+  stats (moteur unique, Stats › Parties, Stats › Entraînement, départs 101 et 201), chacun avec son propre prompt.
 
 ## État (version 0.26.0 : deux espaces Parties / Entraînement, stats en tuiles ; partie comptée dès la fin)
 

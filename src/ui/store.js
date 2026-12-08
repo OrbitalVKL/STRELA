@@ -153,7 +153,9 @@ export async function openStorage({ onVersionChange } = {}) {
   if (trBad) log('base', `${trBad} séance(s) d'entraînement illisible(s) : gardée(s) dans la base, non affichée(s)`);
   if (store.db.unreadable) log('base', `${store.db.unreadable} partie(s) illisible(s) : gardée(s) dans la base, non affichée(s)`);
   store.dartSets = (data.dartSets || []).map(dartSetRecord).filter(Boolean).sort((a, b) => a.createdAt - b.createdAt);
-  store.trSetup = data.settings.training && typeof data.settings.training === 'object' ? data.settings.training : null;
+  store.trSetup = cleanTrSetup(data.settings.training);
+  // 0.26.1 : un joueur mémorisé par une ancienne version est purgé du réglage (sans migration de la base).
+  if (store.trSetup && data.settings.training && 'player' in data.settings.training) write([{ store: 'settings', key: 'training', put: store.trSetup }]);
   if (data.settings.display) {
     Object.assign(store.settings, data.settings.display);
     mirrorSettings();
@@ -299,9 +301,9 @@ export function applyFriends(list) {
 
 // ------------------------------------------------------------------ parties partagées (lot 10, étape 4)
 /** Suppressions à faire suivre en ligne : seulement ce qui y est déjà parti (`cloudSync.sent`). */
-function noteDeleted(ids) {
+function noteDeleted(ids, { always = false } = {}) {
   const sent = (store.cloudSync && store.cloudSync.sent) || {};
-  const todo = ids.filter(id => sent[id]);
+  const todo = ids.filter(id => always || sent[id]);
   if (!todo.length) return;
   const deleted = [...new Set([...((store.cloudSync && store.cloudSync.deleted) || []), ...todo])];
   saveCloudKey('cloudSync', { ...(store.cloudSync || {}), deleted });
@@ -1108,8 +1110,9 @@ export function applyImport(backup, mode) {
   store.dartSets = [...plan.state.dartSets];
   store.trDraft = null;
   if (plan.state.soiree) store.soiree = plan.state.soiree; // lot 8 du 23/11 : soirée en cours de la sauvegarde
-  if (plan.state.trSetup) store.trSetup = plan.state.trSetup;
+  if (plan.state.trSetup) store.trSetup = cleanTrSetup(plan.state.trSetup);
   Object.assign(store.settings, plan.state.display);
+  if (mode === 'replace' && !('profile' in plan.state.display)) delete store.settings.profile;
   if (!store.maquette) mirrorSettings();
   write(plan.ops);
   // Lot 10 : parties reçues de la sauvegarde rangées comme au chargement ; celles des amis seront reçues de nouveau
@@ -1255,15 +1258,23 @@ export function saveTr() {
 }
 
 /** Derniers choix de l'écran Entraînement (joueur, jeu, mode, exercice, cible libre). */
+/** 0.26.1 : derniers choix de l'entraînement sans `player` (l'entraînement est toujours au nom du profil principal). */
+function cleanTrSetup(t) {
+  if (!t || typeof t !== 'object') return null;
+  const { player, ...rest } = t; // eslint-disable-line no-unused-vars
+  return rest;
+}
 export function saveTrSetup(patch) {
-  store.trSetup = { ...(store.trSetup || {}), ...patch };
+  store.trSetup = cleanTrSetup({ ...(store.trSetup || {}), ...patch }) || {};
   if (!store.maquette) write([{ store: 'settings', key: 'training', put: store.trSetup }]);
 }
 
 /** Démarre une séance ({ player, setId, mode, exercise, blocks? }) ; une séance en cours est d'abord rangée (arrêtée). */
 export function startTraining(setup, now = Date.now()) {
   if (store.tr) closeTraining({ stopped: true });
-  const rec = trainingRecord({ id: newId('t'), startedAt: now, endedAt: null, darts: [], rules: RULES_VERSION, ...setup });
+  // 0.26.1 : toujours au nom du profil principal, quoi qu'on demande (repli : le joueur demandé s'il n'y a pas de profil).
+  const me = profilePlayer();
+  const rec = trainingRecord({ id: newId('t'), startedAt: now, endedAt: null, darts: [], rules: RULES_VERSION, ...setup, ...(me ? { player: me.id } : {}) });
   store.tr = { ...rec, ui: freshTrUi() };
   write([{ store: 'trainings', put: trainingRecord(store.tr) }]);
   return store.tr;
@@ -1347,10 +1358,10 @@ export function closeTraining({ stopped = false } = {}, now = Date.now()) {
 }
 
 /** Supprime des séances (closes ou en cours). */
-export function deleteTrainings(ids) {
+export function deleteTrainings(ids, { online = false } = {}) {
   const owned = new Set(store.trainings.filter(r => r.owner).map(r => r.id));
   const gone = new Set(ids.filter(id => !owned.has(id)));
-  noteDeleted([...gone]);
+  noteDeleted([...gone], { always: online }); // `online` : séance peut-être en ligne sans être dans `sent` (remise à zéro)
   const before = store.trainings.length + (store.tr ? 1 : 0);
   store.trainings = store.trainings.filter(r => !gone.has(r.id));
   if (store.tr && gone.has(store.tr.id)) store.tr = null;
@@ -1380,6 +1391,30 @@ export function trChangeSet(setId) {
 }
 
 /**
+ * 0.26.1 : séances à trier — enregistrées (ici, non reçues) au nom d'un autre profil local que le profil principal.
+ * Un joueur d'ami ou distant n'en fait pas partie ; une séance en cours non plus.
+ */
+export function trainingsToSort() {
+  const me = profilePlayer();
+  if (!me) return [];
+  // Profil choisi mais archivé ou disparu : on ne sait plus qui est « moi », rien n'est proposé à trier.
+  const chosen = store.settings.profile;
+  if (chosen && chosen !== me.id) return [];
+  const local = new Set(store.players.filter(p => !p.friend && !p.remote).map(p => p.id));
+  return store.trainings.filter(r => !r.owner && r.player !== me.id && local.has(r.player))
+    .sort((a, b) => b.startedAt - a.startedAt);
+}
+/** Rattache des séances au profil principal (rien d'autre ne change) ; renvoie le nombre de séances rattachées. */
+export function attachTrainingsToMe(ids) {
+  const me = profilePlayer();
+  if (!me) return 0;
+  const ok = new Set(trainingsToSort().map(r => r.id));
+  let n = 0;
+  for (const id of ids) if (ok.has(id) && updateTraining(id, { player: me.id })) n++;
+  return n;
+}
+
+/**
  * Gestion d'une séance close (0.13.0) : note, mise de côté (hors stats et niveau), joueur, jeu d'une partie de la séance
  * (`run` : rang dans setRuns, `setId`). Renvoie la séance modifiée, ou null.
  */
@@ -1389,7 +1424,12 @@ export function updateTraining(id, patch) {
   let r = { ...store.trainings[i] };
   if ('note' in patch) r.note = String(patch.note || '');
   if ('excluded' in patch) { if (patch.excluded) r.excluded = true; else delete r.excluded; }
-  if ('player' in patch && store.players.some(p => p.id === patch.player)) r.player = patch.player;
+  if ('player' in patch && store.players.some(p => p.id === patch.player)) {
+    // 0.26.1 : une séance déjà en ligne qui quitte mon profil est retirée de chez les amis (suppression par le propriétaire).
+    const me = profilePlayer();
+    if (me && r.player === me.id && patch.player !== me.id) noteDeleted([r.id], { always: true });
+    r.player = patch.player;
+  }
   if ('run' in patch) {
     const runs = setRuns(r);
     const k = Number(patch.run);
@@ -1491,7 +1531,8 @@ export function saveSetup(patch) { saveSetting('setup', { ...(store.settings.set
 /** Joueur du profil (Réglages › Profil, entraînement sans mode soirée) : réglage `profile`, sinon le premier joueur actif. */
 export function profilePlayer() {
   const id = store.settings.profile;
-  return store.players.find(p => p.id === id && !p.archived) || activePlayers()[0] || null;
+  // 0.26.1 : le repli ne prend jamais un ami (`u:<uuid>`) ni un joueur distant : seulement un joueur local de ce téléphone.
+  return store.players.find(p => p.id === id && !p.archived) || activePlayers().find(p => !p.friend && !p.remote) || null;
 }
 /** Crée ou renomme le joueur du profil ; renvoie le joueur. */
 export function saveProfile({ name, avatar } = {}) {

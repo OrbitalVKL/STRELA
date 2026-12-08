@@ -2552,3 +2552,23 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 /* 0.26.0 : une case avec des verres (en bas à gauche) garde la place du pictogramme : BUST ne le chevauche plus. */
 .lt .c:has(.dk) b, .lt .c:has(.dk) small { padding-left: 26px; }
 .lt .c:has(.dk.two) b, .lt .c:has(.dk.two) small { padding-left: 30px; }
+/* 0.26.1 : bandeau « séances à trier » (accueil, espace Entraînement) et écran #/entrainement/tri. Jetons seulement. */
+.tsbanner { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; padding: 0 12px; border: var(--rule); color: var(--dim); font-size: 12px; letter-spacing: 0.03em; }
+.tsbanner .ico { flex: 0 0 18px; width: 18px; height: 18px; }
+.tsbanner span { flex: 1; min-width: 0; }
+.tsbanner b { color: var(--fg); letter-spacing: 0.08em; }
+.trsort .tsbulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.trsort .tsbulk .btn { width: auto; flex: 1 1 140px; }
+.trsort .tslist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.trsort .tsrow { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 12px; border: var(--rule); }
+.trsort .tscheck { position: relative; display: block; width: 28px; height: 28px; }
+.trsort .tscheck input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+.trsort .tsbox { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--fg); }
+.trsort .tscheck input:checked + .tsbox { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
+.trsort .tsbox .ico { width: 18px; height: 18px; }
+.trsort .tsbody { min-width: 0; display: grid; gap: 6px; }
+.trsort .tsbody .l1, .trsort .tsbody .l2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.trsort .tsbody .l2 { color: var(--dim); font-size: 12px; }
+.trsort .tsbody .who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.trsort .tsbody .res { flex: 0 0 auto; font-weight: 700; }
+.trsort .tsbtns { margin-top: 4px; }

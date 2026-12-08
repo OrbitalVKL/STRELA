@@ -53,7 +53,7 @@ describe('export pour une IA (8.2)', () => {
 describe('sauvegarde complète (8.1)', () => {
   test('soirée en cours et derniers choix de l\'entraînement exportés et relus', () => {
     const soiree = { id: 's1', startedAt: 1, players: ['p1'], drinks: {} };
-    const trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' };
+    const trSetup = { setId: 'ds-torpedo-22', mode: 'coach' }; // 0.26.1 : plus de joueur mémorisé
     const b = makeBackup({ players: [{ id: 'p1', name: 'A', avatar: { kind: 'initials', color: 0 } }], games: [], current: null, display: { theme: 'auto', modes: { train: true, soiree: false }, heatScale: 'couleur' }, lastSetup: null, trainings: [], dartSets: [], soiree, trSetup }, { app: 't' });
     assert.deepEqual(b.settings.training, trSetup);
     assert.equal(b.settings.soiree.id, 's1');
