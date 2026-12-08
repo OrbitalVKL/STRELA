@@ -76,7 +76,8 @@ test('Cricket de bout en bout : saisie, rechargement, VALIDER, fin, historique',
     // Un X01 ensuite : rien de cassé.
     await newGame(page, ['Alpha', 'Bravo']);
     assert.ok(await page.locator('.game.port').count());
-    await page.evaluate(() => { location.hash = '#/stats'; });
+    const pid0 = await page.evaluate(() => new Promise(res => { const r = indexedDB.open('strela'); r.onsuccess = () => { const q = r.result.transaction('players').objectStore('players').getAll(); q.onsuccess = () => { r.result.close(); res(q.result[0].id); }; }; }));
+    await page.evaluate(i => { location.hash = `#/stats/${i}`; }, pid0); // ancien lien : le profil du joueur
     await page.waitForSelector('[data-k="ckmpr"]');
     assert.deepEqual(errors, [], 'aucune erreur JS');
     await ctx.close();

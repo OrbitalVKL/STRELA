@@ -107,7 +107,8 @@ test('en ligne : salon, partie X01 à deux téléphones, coupure et reprise, his
     await B2.evaluate(() => { location.hash = '#/joueurs'; });
     await B2.waitForSelector('.list');
     assert.match(await B2.textContent('.screen'), /Adversaires en ligne/);
-    await B2.evaluate(() => { location.hash = '#/stats'; });
+    const pid0 = await B2.evaluate(() => new Promise(res => { const r = indexedDB.open('strela'); r.onsuccess = () => { const q = r.result.transaction('players').objectStore('players').getAll(); q.onsuccess = () => { r.result.close(); res(q.result[0].id); }; }; }));
+    await B2.evaluate(i => { location.hash = `#/stats/${i}`; }, pid0); // ancien lien : le profil du joueur
     await B2.waitForSelector('[data-act="stats-source"][data-arg="ligne"]');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await srv.close(); await sig.close(); }

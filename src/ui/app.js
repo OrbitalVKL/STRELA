@@ -25,6 +25,8 @@ import { aboutScreen, actions as aboutActions } from './screens/about.js';
 import { actions as sheetActions } from './screens/printsheet.js';
 import { soireeScreen, actions as soireeActions } from './screens/soiree.js';
 import { settings2Screen } from './screens/settings.js';
+import { statsRoute } from './screens/statsentry.js';
+import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets } from './statsui.js';
 import { stats2Screen, rankingScreen, actions as stats2Actions } from './screens/v2/stats2.js';
 import { history2List, leaveHistory2, actions as history2Actions } from './screens/v2/history2.js';
 import { dashboardScreen, indicatorScreen, recordsScreen, sessionsScreen, actions as infosActions } from './screens/infos.js';
@@ -73,7 +75,7 @@ const ROUTES = [
   [/^\/records(?:\/(.+))?$/, recordsScreen],
   [/^\/seances$/, sessionsScreen],
   [/^\/partie\/(.+)$/, historyDetail],
-  [/^\/stats(?:\/(.+))?$/, stats2Screen],
+  [/^\/stats(?:\/(.+))?$/, statsRoute], // lot C1a : entrée des Stats ; #/stats/<joueur> mène toujours au profil
   [/^\/classement$/, rankingScreen],
   [/^\/honneur$/, honourScreen],
   [/^\/cricket$/, cricketScreen],
@@ -114,9 +116,9 @@ const ACTIONS = {
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
   ...trainingActions, ...trainSortActions, ...trainStatsActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
-  ...accountActions, ...friendsActions, ...infosActions,
+  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions,
 };
-const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...trainStatsInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs };
+const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...trainStatsInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
 
 const app = document.getElementById('app');
 let lastPath = null;
@@ -168,7 +170,7 @@ function draw() {
   const path = decodeURIComponent(location.hash.replace(/^#/, ''));
   const returning = noteRoute(location.hash || '#/');
   voiceRoute(location.hash || '#/'); // lot 9.3 : l'écoute s'arrête en quittant l'écran de saisie
-  if (path !== lastPath) { leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
+  if (path !== lastPath) { closeStatsSheets(path); leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
   let html = null;
   let screenIdx = -1;
   for (const [i, [re, screen]] of ROUTES.entries()) {

@@ -22,6 +22,7 @@ import { makeBackup, parseBackup } from '../../data/backup.js';
 import { saveSetting } from '../store.js';
 import { seasonMock } from '../maquette.js';
 import { presetStats2 } from './v2/stats2.js';
+import { presetStatsUi } from '../statsui.js';
 import { presetHonour, presetBadgeSheet } from '../honours.js';
 import { presetDashFolds, presetDashTourAsk } from './v2/soireedash.js';
 import { presetHistory2 } from './v2/history2.js';
@@ -380,6 +381,10 @@ export const SCENES = {
   'conseils-lancer': () => '#/conseils/lancer',
   'conseils-types': () => '#/conseils/types',
 
+  // Lot C1a : socle des écrans Stats (entrée, feuille FILTRES, liste des joueurs).
+  'stats-entree': () => { seasonMock(); return '#/stats'; },
+  'stats-filtres': () => { seasonMock(); presetStatsUi({ filters: { period: '30j', start: 301 }, open: true, folds: ['essai-score'] }); return '#/stats/essai'; },
+  'stats-joueurs': () => { seasonMock(); presetStatsUi({ picker: true }); return '#/stats/essai'; },
   'v78-accueil': v78('#/'),
   'v78-accueil-soiree': v78('#/', () => { store.soiree = { id: 's1', startedAt: Date.now() - 2 * 3600e3, players: ['p1', 'p2', 'p3'], drinks: {} }; }),
   'v78-stats': v78('#/stats/p1'),
