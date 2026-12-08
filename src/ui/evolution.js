@@ -47,10 +47,10 @@ export function x01EvolutionHtml(r, previous, key) {
   const prev = previous.map(x01Of).filter(Boolean);
   const rows = compareX01(cur, prev);
   const line = prev.length ? summaryLine(rows) : '';
-  const head = prev.length ? `Comparée à ${plural(prev.length, 'partie précédente', 'parties précédentes')} de la période.` : 'Première partie de X01 en solo de la période : la comparaison viendra avec la suivante.';
+  const head = prev.length ? `Comparée à ton habitude : ${plural(prev.length, 'partie précédente', 'parties précédentes')}.` : 'Première partie de X01 en solo : la comparaison viendra avec la suivante.';
   const shown = rows.filter(x => x.value !== null && x.value !== undefined);
   return `<div class="sec">Évolution${infoBtn(`ev-${key}`)}</div>
-    ${infoBox(`ev-${key}`, `Chaque chiffre de cette partie, et une flèche : <b>▲ verte</b> mieux, <b>▼ rouge</b> moins bien que la moyenne de tes parties précédentes de la période (la valeur de référence est à côté). Touche (i) sur un chiffre pour son explication.`)}
+    ${infoBox(`ev-${key}`, `Chaque chiffre de cette partie, et une flèche : <b>▲ verte</b> mieux, <b>▼ rouge</b> moins bien que ton habitude, la moyenne de toutes tes parties précédentes (la valeur de référence est à côté). Touche (i) sur un chiffre pour son explication.`)}
     ${summaryHtml(line)}<p class="note">${esc(head)}</p>
     <ul class="evl">${shown.map(x => `<li data-k="${x.k}"><span>${esc(x.label)}${infoBtn(`ev-${key}-${x.k}`)}</span><b>${fmtOf(x.fmt)(x.value)}</b>${arrow(x.state, x.ref, fmtOf(x.fmt))}${infoBox(`ev-${key}-${x.k}`, esc(x.info))}</li>`).join('')}</ul>
     ${cur.spread !== null ? `<p class="note">Régularité : ${esc(spreadText(cur.spread))}.</p>` : ''}
@@ -91,7 +91,7 @@ export function targetCompareHtml(r, previous, key, fmtValue) {
   return `<div class="sec">Comparé aux séances précédentes${infoBtn(`tc-${key}`)}</div>
     ${infoBox(`tc-${key}`, 'Le score de l\'exercice comparé à la moyenne de tes séances précédentes du même exercice dans la période ; chaque secteur visé comparé à la séance précédente du même exercice. <b>▲ vert</b> mieux, <b>▼ rouge</b> moins bien.')}
     ${summaryHtml(line)}
-    ${ts.prevCount ? `<ul class="evl"><li data-k="value"><span>Score de l'exercice</span><b>${fmtValue(ts.value)}</b>${arrow(ts.valueState, ts.valueRef, fmtValue)}</li></ul>` : '<p class="note">Première séance de cet exercice dans la période : la comparaison viendra avec la suivante.</p>'}
+    ${ts.prevCount ? `<ul class="evl"><li data-k="value"><span>Score de l'exercice</span><b>${fmtValue(ts.value)}</b>${arrow(ts.valueState, ts.valueRef, fmtValue)}</li></ul>` : '<p class="note">Première séance de cet exercice : la comparaison viendra avec la suivante.</p>'}
     ${sectors.length > 1 || (sectors.length && ts.prevCount) ? `<table class="sectab trtab evsec"><thead><tr><th>Secteur visé</th><th>Réussite</th><th>Avant</th></tr></thead><tbody>
       ${sectors.map(s => `<tr><th class="ell">${esc(targetName(s))}</th><td>${pct(s.rate)}<small> · ${s.hits}/${s.darts}</small></td><td>${s.prev === null ? '' : `${pct(s.prev)} `}${arrow(s.state, s.prev, pct)}</td></tr>`).join('')}</tbody></table>` : ''}
     ${ts.best ? `<p class="note">${esc(sectorsText(ts))}</p>` : ''}

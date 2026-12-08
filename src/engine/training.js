@@ -864,7 +864,7 @@ export function analyzeGame(rec) {
       v.darts.forEach((d, i) => { finishFlags.push(suggestCheckout(left, st.setup.outMode, 1) ? (v.finish && i === v.darts.length - 1 ? 2 : 1) : 0); left -= dartValue(d); });
     }
     extra.finishFlags = finishFlags;
-    Object.assign(extra, { average: ps.average, first9: ps.first9, finishDarts: ps.doubleDarts, finishHits: ps.doubleHits, finishRate: ps.doubleRate,
+    Object.assign(extra, { average: ps.average, first9: ps.first9, finishDarts: ps.doubleDarts, finishHits: ps.doubleHits, finishRate: ps.doubleRate, checkoutRate: ps.checkoutRate,
       bestVisit: ps.bestVisit, ton: ps.ton, ton40: ps.ton40, max: ps.max, busts: ps.busts, remaining: st.done ? 0 : gs.remaining[0], legsDone: gs.legsWon[0] });
     extra.legs = gs.legs.map((l, i) => {
       const last = i === gs.legs.length - 1;
@@ -1025,8 +1025,15 @@ export function goalMet(rec, a, level) {
   return g.dir < 0 ? sv.v <= g.v : sv.v >= g.v - 1e-9;
 }
 
+/**
+ * Séances COMPTÉES (lot B, 0.27.0) : celles qui n'ont pas été mises de côté (`excluded`). Aide unique : tout chiffre, tout
+ * compte, toute courbe, tout record et tout niveau tirés de séances passent par elle (les listes de séances, elles,
+ * montrent aussi les séances mises de côté, marquées comme telles).
+ */
+export const countedTrainings = list => list.filter(r => !r.excluded);
+
 /** Séances closes, complètes et comptées (pas mises de côté) d'un joueur, de la plus ancienne à la plus récente. */
-export const completeSessions = (list, player) => list.filter(r => r.player === player && r.endedAt !== null && r.endedAt !== undefined && !r.stopped && !r.excluded)
+export const completeSessions = (list, player) => countedTrainings(list).filter(r => r.player === player && r.endedAt !== null && r.endedAt !== undefined && !r.stopped)
   .sort((a, b) => a.startedAt - b.startedAt);
 
 /**

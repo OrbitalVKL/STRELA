@@ -138,6 +138,8 @@ src/engine/indicators.js  indicateurs communs aux parties et à l'entraînement 
                           src/ui/screens/infos.js : espaces, stats en tuiles (#/tableau), fiche (#/indicateur), records,
                           historique des séances (#/seances)
 src/engine/padinput.js    saisie au pavé debout (0.19.1) : secteur entier / secteur touché (pur, tests/saisie-pave.test.js)
+src/engine/habit.js       habitude et comparaison uniques (lot B, 0.27.0) ; src/engine/glossary.js : libellés et définitions uniques,
+                          docs/glossaire-stats.md ; ranking.js › rankPlayers (parties X01 + Cricket)
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -240,6 +242,15 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.27.0 : lot B, moteur de stats unique et glossaire)
+
+- **Refonte des stats** : cahier docs/refonte-stats-2026-12.md, journal docs/avancement-refonte-stats.md (reprise), décisions
+  docs/decisions-refonte-stats.md (écarts de chiffres du lot B listés). Ordre : A (fait) → B → F → C → D.
+- **0.27.0** : règles uniques (pire volée = volées complètes hors finition et bust ; abandons hors taux de victoire ;
+  Cricket sans volée ouverte ; « Réussite au double de fin » ≠ « Fléchettes dans un double » ; séances mises de côté exclues
+  partout, `countedTrainings` ; habitude unique `habit.js` ; période par défaut « tout » ; un record = une date). Tout
+  libellé de stat vient de `glossary.js › label()`. Aucune migration. Reste pour C/D : `trainstats.js` garde ses libellés.
 
 ## État (version 0.26.1 : lot A « Identité » — l'entraînement est au nom du profil principal)
 

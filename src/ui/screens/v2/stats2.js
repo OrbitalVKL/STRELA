@@ -11,11 +11,12 @@ import { avatarHtml } from '../../avatars.js';
 import { playerStats, inPeriod, gameState } from '../../../engine/stats.js';
 import { drinkTally, averageByDrinks } from '../../../engine/alcohol.js';
 import { refresh, backFrom, go } from '../../nav.js';
+import { label, defOf } from '../../../engine/glossary.js';
 import { board, countOf, tally, currentPeriod, pickedBoard } from '../stats.js';
 import { gameDefis } from '../../../engine/defis.js';
 import { cricketPlayerStats } from '../../../engine/cricket.js';
 import { onesOf } from '../../../engine/soiree.js';
-import { VERSUS_METRICS, versusOf, eveningForm, eveningText, summaryLine } from '../../../engine/evolution.js';
+import { VERSUS_METRICS, versusOf, formOfEvening, eveningText, summaryLine } from '../../../engine/evolution.js';
 import { trend } from '../../../engine/trends.js';
 import { summaryHtml, arrow } from '../../evolution.js';
 
@@ -27,29 +28,24 @@ const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
  * classement), `fmt`, `dir` (1 : plus haut = mieux ; 0 : ni mieux ni pire, les verres), `info` (explication).
  */
 export const METRICS = Object.freeze([
-  { k: 'average', label: 'Moyenne', fmt: avg, dir: 1, game: s => s.average, all: s => s.average,
-    info: 'Moyenne sur 3 fléchettes : points marqués ÷ fléchettes lancées × 3. Un bust compte 0.' },
-  { k: 'first9', label: 'Moyenne des 9 premières fléchettes', chip: '9 premières fléchettes', fmt: avg, dir: 1, game: s => s.first9, all: s => s.first9,
-    info: 'Ton niveau de scoring en début de partie, avant que la fin de partie compte (même calcul que la moyenne, sur les 3 premières volées de chaque manche).' },
-  { k: 'winRate', label: 'Victoires', fmt: pct, dir: 1, all: s => (s.played ? s.won / s.played : null),
-    info: 'Parties gagnées ÷ parties jouées (abandonnées comprises).' },
-  { k: 'bestVisit', label: 'Meilleure volée', fmt: int, dir: 1, game: s => s.bestVisit, all: s => s.bestVisit,
-    info: 'Plus grand total d\'une volée.' },
-  { k: 'worstVisit', label: 'Pire volée', fmt: int, dir: 1, game: s => s.worstVisit,
+  { k: 'average', label: label('average'), fmt: avg, dir: 1, game: s => s.average, all: s => s.average, info: defOf('average') },
+  { k: 'first9', label: label('first9'), chip: '9 premières fléchettes', fmt: avg, dir: 1, game: s => s.first9, all: s => s.first9, info: defOf('first9') },
+  { k: 'winRate', label: label('won'), fmt: pct, dir: 1, all: s => (s.finished ? s.won / s.finished : null), info: defOf('winRate') },
+  { k: 'bestVisit', label: label('bestVisit'), fmt: int, dir: 1, game: s => s.bestVisit, all: s => s.bestVisit, info: defOf('bestVisit') },
+  { k: 'worstVisit', label: label('worstVisit'), fmt: int, dir: 1, game: s => s.worstVisit,
     all: s => (s.perGame.length ? s.perGame.reduce((n, r) => n + r.worst, 0) / s.perGame.length : null), allFmt: dec1, unit: 'moy. par partie',
-    info: 'Plus petit total d\'une volée, sans les bust (un bust n\'est pas une volée à 0) ni les volées de finition. Au classement : moyenne de la pire volée de chaque partie.' },
-  { k: 'tripleRate', label: 'Triples', fmt: pct, dir: 1, pct: true, game: s => s.tripleRate, all: s => s.tripleRate,
-    info: 'Fléchettes tombées dans un triple ÷ fléchettes lancées.' },
-  { k: 'doubleRate', label: 'Doubles', fmt: pct, dir: 1, pct: true, game: s => s.doubleRate, all: s => s.doubleRate,
-    info: 'Fléchettes qui ont fini la manche ÷ fléchettes lancées quand une seule pouvait finir.' },
-  { k: 'tons', label: '100+', fmt: dec1, dir: 1, game: s => s.ton + s.ton40 + s.max, all: s => (s.played ? (s.ton + s.ton40 + s.max) / s.played : null),
+    info: `${defOf('worstVisit')} Au classement : moyenne de la pire volée de chaque partie.` },
+  { k: 'tripleRate', label: label('tripleRate'), fmt: pct, dir: 1, pct: true, game: s => s.tripleRate, all: s => s.tripleRate, info: defOf('tripleRate') },
+  { k: 'checkoutRate', label: label('checkoutRate'), fmt: pct, dir: 1, pct: true, game: s => s.checkoutRate, all: s => s.checkoutRate, info: defOf('checkoutRate') },
+  { k: 'doubleHitRate', label: label('doubleHitRate'), fmt: pct, dir: 1, pct: true, game: s => s.doubleHitRate, all: s => s.doubleHitRate, info: defOf('doubleHitRate') },
+  { k: 'tons', label: label('tons'), fmt: dec1, dir: 1, game: s => s.ton + s.ton40 + s.max, all: s => (s.played ? (s.ton + s.ton40 + s.max) / s.played : null),
     gameFmt: int, unit: '/ partie', info: 'Volées de 100 et plus (180 compris). Au classement : par partie jouée.' },
-  { k: 'busts', label: 'Bust', fmt: dec1, dir: -1, game: s => s.busts, gameFmt: int, all: s => (s.played ? s.busts / s.played : null), unit: '/ partie',
+  { k: 'busts', label: label('busts'), fmt: dec1, dir: -1, game: s => s.busts, gameFmt: int, all: s => (s.played ? s.busts / s.played : null), unit: '/ partie',
     info: 'Volées en bust (le reste repasse au-dessus de zéro, ou à 1 en sortie double). Moins il y en a, mieux c\'est. Au classement : par partie jouée.' },
-  { k: 'max', label: '180', fmt: int, dir: 1, all: s => s.max, info: 'Nombre de 180 sur la période.' },
-  { k: 'bestFinish', label: 'Meilleure finition', fmt: int, dir: 1, all: s => s.bestFinish, info: 'Plus grand reste fini en une volée.' },
+  { k: 'max', label: label('max'), fmt: int, dir: 1, all: s => s.max, info: 'Nombre de 180 sur la période.' },
+  { k: 'bestFinish', label: label('bestFinish'), fmt: int, dir: 1, all: s => s.bestFinish, info: defOf('bestFinish') },
   // Lot 7.8 (retours du 20/11) : le classement « le plus de 1 » ; son détenteur est le roi des uns (KPI des stats).
-  { k: 'ones', label: 'Le plus de 1', fmt: int, dir: 0, top: 'ROI DES UNS', game: s => onesOf(s), gameFmt: int, all: s => onesOf(s),
+  { k: 'ones', label: label('ones'), fmt: int, dir: 0, top: 'ROI DES UNS (PÉRIODE)', game: s => onesOf(s), gameFmt: int, all: s => onesOf(s),
     info: 'Fléchettes tombées dans le 1 (simple, double ou triple) sur la période. Le premier du classement est le roi des uns. Ni mieux ni pire… en théorie.' },
   // 0.11.1 : défis réussis sur la période (classement et palmarès).
   { k: 'defis', label: 'Défis réussis', fmt: int, dir: 1, game: (s, g, id) => defisOf([g], id).ok, gameFmt: int, all: (s, games, id) => { const d = defisOf(games, id); return d.n ? d.ok : null; },
@@ -365,20 +361,21 @@ export function lastEvening(games, pid) {
   return mine.filter(g => (last.soiree ? g.soiree === last.soiree : !g.soiree && day(g.startedAt) === day(last.startedAt)));
 }
 
-/** Forme du soir : moyenne de sa dernière soirée contre sa moyenne habituelle (ses autres parties de la période). */
-export function formOf(games, pid) {
+/**
+ * Forme du soir : moyenne de sa dernière soirée contre son habitude (engine/habit.js : toutes ses parties d'avant, hors
+ * soirée en cours, sans filtre de période : `all` = toutes ses parties, `games` = celles de la période affichée).
+ */
+export function formOf(games, pid, all = games) {
   const ev = lastEvening(games, pid);
   if (!ev.length) return null;
-  const ids = new Set(ev.map(g => g.id));
-  const rest = games.filter(g => !ids.has(g.id));
-  const f = eveningForm(playerStats(ev, pid).average, playerStats(rest, pid).average, ev.length);
+  const f = formOfEvening(ev, all, pid);
   return f ? { ...f, at: ev[0].startedAt } : null;
 }
 function formHtml(games, pid) {
-  const f = formOf(games, pid);
+  const f = formOf(games, pid, bySource(allGames()));
   if (!f) return '';
   return `${sec('Forme du soir', 'forme')}
-    ${infoBox('forme', 'La moyenne de ta dernière soirée (ou de ton dernier jour de jeu) comparée à ta moyenne habituelle : tes autres parties de la période.')}
+    ${infoBox('forme', 'La moyenne de ta dernière soirée (ou de ton dernier jour de jeu) comparée à ton habitude : la moyenne de toutes tes parties d\'avant, sans tenir compte de la période.')}
     <ul class="evl"><li data-k="forme"><span>${esc(when(f.at))} · ${plural(f.games, 'partie', 'parties')}</span><b>${avg(f.tonight)}</b>${arrow(f.state, f.usual, avg)}</li></ul>
     <p class="note">${esc(eveningText(f))}</p>`;
 }
@@ -427,28 +424,29 @@ export function playerGamesHtml(pid) {
     <div class="pad">
       ${summaryHtml(multiSummary(st), 'Pas encore de tendance nette sur la période (il faut au moins quatre parties).')}
       ${formHtml(games, pid)}
-      ${infoBox('score', `<b>Moyenne</b> : ${metric('average').info} <b>Moyenne des 9 premières fléchettes</b> : ${metric('first9').info}`)}
+      ${infoBox('score', `<b>${label('average')}</b> : ${defOf('average')} <b>${label('first9')}</b> : ${defOf('first9')}`)}
       <div class="kpis" style="margin-top:12px">
-        ${k('average', 'Moyenne sur 3 fléchettes', avg(st.average), 'hero wide')}
-        ${k('first9', 'Moyenne des 9 premières fléchettes', avg(st.first9), 'w2')}${k('won', 'Victoires', `${st.won}<small> / ${st.played}</small>`)}
+        ${k('average', label('average'), avg(st.average), 'hero wide')}
+        ${k('first9', label('first9'), avg(st.first9), 'w2')}${k('won', label('won'), `${st.won}<small> / ${st.finished}</small>`)}
       </div>
+      ${st.abandoned ? `<p class="note">${plural(st.abandoned, 'partie abandonnée', 'parties abandonnées')} : hors des victoires et de leur total.</p>` : ''}
       <div class="pfolds">
       ${versusFold(games, pid)}
       ${pfold('pp-score', 'Score et volées', `meilleure ${st.bestVisit} · 100+ ${st.ton + st.ton40 + st.max}`, `
-        ${infoBox('pire', `<b>Pire volée</b> : ${metric('worstVisit').info}`)}
-        <div class="kpis">${k('bestVisit', 'Meilleure volée', st.bestVisit)}${k('worstVisit', `Pire volée ${infoBtn('pire')}`, st.worstVisit ?? '—')}
-          <div class="kpi wide tons"><div data-k="ton"><small>100+</small><b>${st.ton}</b></div><div data-k="ton40"><small>140+</small><b>${st.ton40}</b></div><div data-k="max"><small>180</small><b>${st.max}</b></div><div data-k="busts"><small>Bust</small><b>${st.busts}</b></div></div>
+        ${infoBox('pire', `<b>${label('worstVisit')}</b> : ${defOf('worstVisit')}`)}
+        <div class="kpis">${k('bestVisit', label('bestVisit'), st.bestVisit)}${k('worstVisit', `${label('worstVisit')} ${infoBtn('pire')}`, st.worstVisit ?? '—')}
+          <div class="kpi wide tons"><div data-k="ton"><small>${label('ton')}</small><b>${st.ton}</b></div><div data-k="ton40"><small>${label('ton40')}</small><b>${st.ton40}</b></div><div data-k="max"><small>${label('max')}</small><b>${st.max}</b></div><div data-k="busts"><small>${label('busts')}</small><b>${st.busts}</b></div></div>
           ${k('drinks', `Verres en ${plural(st.played, 'partie', 'parties')}`, `${drinkT.glasses}${drinkT.pints ? `<small> · ${plural(drinkT.pints, 'pinte', 'pintes')}</small>` : ''}`, 'wide')}</div>
         ${sec('Le plus de 1', 'uns')}
-        ${infoBox('uns', 'Fléchettes tombées dans le 1 sur la période. Le roi des uns est le joueur qui en a le plus (classement « Le plus de 1 »). Le badge Le Roi des Uns, lui, compte toutes les parties depuis toujours.')}
+        ${infoBox('uns', 'Fléchettes tombées dans le 1 sur la période. Le roi des uns est le joueur qui en a le plus (classement « Le plus de 1 »). Le badge « Roi des uns (à vie) », lui, compte toutes les parties depuis toujours, quelle que soit la période.')}
         ${onesKpi(games, pid, st)}`)}
-      ${pfold('pp-precision', 'Précision', `triples ${pct(st.tripleRate)} · doubles ${pct(st.doubleRate)}`, `
-        ${infoBox('precision', `<b>Triples</b> : ${metric('tripleRate').info} <b>Doubles</b> : ${metric('doubleRate').info}`)}
-        <div class="kpis">${k('triple', `Taux de triples ${infoBtn('precision')}`, pct(st.tripleRate))}${k('double', 'Taux de doubles', pct(st.doubleRate))}
-          ${k('t20', 'Triples 20', st.segments[20][2])}${k('bulls', 'Bulls (25 · 50)', st.segments[25][0] + st.segments[25][1])}
-          ${k('misses', 'Hors cible', `${st.segments.miss}<small> / ${st.segments.total} fl.</small>`, 'wide')}</div>`)}
+      ${pfold('pp-precision', 'Précision', `triples ${pct(st.tripleRate)} · doubles ${pct(st.doubleHitRate)}`, `
+        ${infoBox('precision', `<b>${label('tripleRate')}</b> : ${defOf('tripleRate')} <b>${label('doubleHitRate')}</b> : ${defOf('doubleHitRate')} <b>${label('checkoutRate')}</b> : ${defOf('checkoutRate')}`)}
+        <div class="kpis">${k('triple', `${label('tripleRate')} ${infoBtn('precision')}`, pct(st.tripleRate))}${k('double', label('doubleHitRate'), pct(st.doubleHitRate))}${k('checkout', label('checkoutRate'), pct(st.checkoutRate))}
+          ${k('t20', 'Triples 20', st.segments[20][2])}${k('bulls', `${label('bulls')} (25 · 50)`, st.segments[25][0] + st.segments[25][1])}
+          ${k('misses', label('offRate'), `${st.segments.miss}<small> / ${st.segments.total} fl.</small>`, 'wide')}</div>`)}
       ${pfold('pp-finition', 'Finition', `meilleure ${int(st.bestFinish)}`, `
-        <div class="kpis">${k('bestFinish', 'Meilleure finition', int(st.bestFinish))}${k('shortest', 'Manche la + courte', `${st.shortestLeg ?? '—'}${st.shortestLeg ? '<small> fl.</small>' : ''}`)}</div>`)}
+        <div class="kpis">${k('bestFinish', label('bestFinish'), int(st.bestFinish))}${k('shortest', label('shortestLeg'), `${st.shortestLeg ?? '—'}${st.shortestLeg ? '<small> fl.</small>' : ''}`)}</div>`)}
       ${pfold('pp-defis', 'Défis', d.n ? `${d.ok} réussis sur ${d.n}` : 'aucun', d.n ? `
         ${infoBox('defis', 'Défis tirés au sort pendant ses volées (option « Défis » au lancement), sur la période.')}
         <div class="kpis">${k('defisOk', `Défis réussis ${infoBtn('defis')}`, `${d.ok}<small> / ${d.n}</small>`)}${k('defisRate', 'Taux de réussite', pct(d.ok / d.n))}
@@ -490,7 +488,7 @@ function onesKpi(games, pid, st) {
   const me = !!king && rows.some(r => r.id === pid && r.vals.ones === king.vals.ones);
   const name = king ? esc(playerById(king.id).name) : '—';
   return `<div class="kpis"><div class="kpi" data-k="ones"><small>Fléchettes dans le 1</small><b>${mine}</b></div>
-    <div class="kpi king${me ? ' me' : ''}" data-k="king"><small>${ico('crown')} Roi des uns</small><b><span class="nm ell">${me ? esc(playerById(pid).name) : name}</span></b>
+    <div class="kpi king${me ? ' me' : ''}" data-k="king"><small>${ico('crown')} Roi des uns (période)</small><b><span class="nm ell">${me ? esc(playerById(pid).name) : name}</span></b>
       <small>${!king ? 'personne pour l\'instant' : `${plural(king.vals.ones, 'fléchette', 'fléchettes')} dans le 1${tie ? ` · ex æquo avec ${plural(tie, 'autre', 'autres')}` : ''}`}</small></div></div>`;
 }
 

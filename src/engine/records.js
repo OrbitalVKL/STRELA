@@ -5,36 +5,34 @@
 //   - manche la plus courte : moins de fléchettes pour gagner une manche ;
 //   - plus grosse finition : plus grand reste fini en une volée.
 import { computeState, STATUS } from './x01.js';
+import { x01Sources, x01Indicators } from './indicators.js';
 
-const best0 = () => ({ games: 0, bestVisit: 0, bestAverage: null, shortestLeg: null, bestFinish: 0 });
+/**
+ * Records datés (lot B, 0.27.0) : UNE seule fonction donne valeur + date + source d'un record, pour le profil, la vitrine
+ * et la page Records. À valeur égale, le record est celui de la PREMIÈRE partie qui l'a atteint (on ne bat pas un record
+ * en l'égalant). `x` = x01Indicators(sources, joueur) ; chaque entrée : { value, at (début de la partie), ref } ou null.
+ *   visit (meilleure volée), avg (meilleure moyenne d'une partie finie), leg (manche la plus courte, en fléchettes),
+ *   fin (plus grosse finition), first9 (meilleure moyenne des 9 premières fléchettes).
+ */
+export function recordsFromIndicators(x) {
+  const e = r => (r ? { value: r.value, at: r.at, ref: r.ref } : null);
+  return { visit: e(x.bestVisit), avg: e(x.bestAverage), leg: e(x.shortestLeg), fin: e(x.bestFinish), first9: e(x.bestFirst9) };
+}
 
-/** Records d'un joueur sur une liste de parties closes (abandonnées comprises pour les volées). */
+/** Records datés d'un joueur sur une liste de parties X01 (abandonnées comprises pour les volées). */
+export function recordsOf(games, playerId) {
+  const ok = games.filter(g => { try { computeState(g.config, g.darts); return true; } catch (e) { return false; } });
+  return recordsFromIndicators(x01Indicators(x01Sources('p', { games: ok }, playerId), playerId));
+}
+
+/** Records d'un joueur sur une liste de parties closes : { games, bestVisit, bestAverage, shortestLeg, bestFinish } (valeurs seules). */
 export function playerRecords(games, playerId) {
-  const r = best0();
-  for (const g of games) {
-    const p = g.config.players.indexOf(playerId);
-    if (p < 0) continue;
-    let s;
-    try { s = computeState(g.config, g.darts); } catch (e) { continue; }
-    const mine = s.visits.filter(v => v.player === p);
-    if (!mine.length) continue;
-    r.games += 1;
-    for (const v of mine) {
-      if (!v.bust && v.scored > r.bestVisit) r.bestVisit = v.scored;
-      if (v.finish && v.startRemaining > r.bestFinish) r.bestFinish = v.startRemaining;
-    }
-    if (s.status === STATUS.FINISHED && !g.abandoned) {
-      const darts = mine.reduce((n, v) => n + v.darts.length, 0);
-      const avg = darts ? (mine.reduce((n, v) => n + v.scored, 0) / darts) * 3 : null;
-      if (avg !== null && (r.bestAverage === null || avg > r.bestAverage)) r.bestAverage = avg;
-    }
-    for (const leg of s.legs) {
-      if (leg.winner !== p) continue;
-      const d = leg.visits.filter(v => v.player === p).reduce((n, v) => n + v.darts.length, 0);
-      if (r.shortestLeg === null || d < r.shortestLeg) r.shortestLeg = d;
-    }
-  }
-  return r;
+  const ok = games.filter(g => { try { computeState(g.config, g.darts); return true; } catch (e) { return false; } });
+  const r = recordsOf(ok, playerId);
+  return {
+    games: ok.filter(g => g.darts.length && g.config.players.includes(playerId) && computeState(g.config, g.darts).visits.some(v => v.player === g.config.players.indexOf(playerId))).length,
+    bestVisit: r.visit ? r.visit.value : 0, bestAverage: r.avg ? r.avg.value : null, shortestLeg: r.leg ? r.leg.value : null, bestFinish: r.fin ? r.fin.value : 0,
+  };
 }
 
 /** La volée close `v` bat-elle la meilleure volée du joueur (records `rec`) ? */

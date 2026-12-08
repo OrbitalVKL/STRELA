@@ -1,6 +1,10 @@
 // Strela — statistiques d'un joueur, toujours recalculées à partir des fléchettes (jamais stockées).
 // JS pur, sans dépendance ni affichage.
 //
+// Lot B (0.27.0) : ce fichier reste le NOYAU de calcul (playerStats, faceToFace) ; la PORTE D'ENTRÉE des écrans est
+// engine/indicators.js (x01Indicators, cricketIndicators), qui s'appuie sur lui et garde la source de chaque meilleure
+// ou pire valeur. Les noms et définitions des chiffres sont dans engine/glossary.js (docs/glossaire-stats.md).
+//
 // Une partie enregistrée = { id, startedAt (ms), config (X01), darts[], abandoned? }.
 // Les joueurs de `config.players` sont des identifiants ; les statistiques se demandent par identifiant.
 // Un joueur supprimé y figure sous un identifiant anonyme « ~<rang> » (players.js).
@@ -55,17 +59,21 @@ export function playerSummary(state, p, legNumber = null) {
 
 /**
  * Statistiques d'un joueur sur une liste de parties (déjà filtrées par période).
- *   average, first9, checkoutRate, doubleRate, bestFinish, shortestLeg, ton (100–139), ton40 (140–179),
+ *   average, first9, checkoutRate (« Réussite au double de fin » : finitions ÷ occasions de finir en une volée),
+ *   doubleHitRate (« Fléchettes dans un double » : doubles et bull 50 ÷ toutes les fléchettes), bestFinish, shortestLeg, ton (100–139), ton40 (140–179),
  *   max (180), played, won, legsPlayed, legsWon, segments (carte des impacts), timeline (moyenne par partie),
  *   headToHead (par adversaire : { played, won, lost }).
+ *   played (parties jouées, abandonnées comprises), abandoned (nombre d'abandonnées), finished (terminées) : une partie
+ *   abandonnée ne compte ni dans les victoires ni dans le dénominateur du taux de victoire (won ÷ finished).
+ *   doubleRate : ancien chiffre « fléchettes de finition », gardé pour l'analyse d'une séance (training.js), à ne plus afficher.
  *   Lot 7.7 : bestVisit (meilleure volée), worstVisit (pire volée ; lot 7.8 : hors bust et hors volée de finition ;
- *   null s'il n'y en a pas), perGame (par partie, de la plus récente à la plus ancienne : { gameId, at, startScore,
+ *   lot B : volées complètes de 3 fléchettes seulement ; null s'il n'y en a pas), perGame (par partie, de la plus récente à la plus ancienne : { gameId, at, startScore,
  *   worst, best, busts }). Lot 7.8 : busts, triples (fléchettes dans un triple), tripleRate (triples ÷ fléchettes).
  */
 export function playerStats(games, playerId) {
   const out = {
-    played: 0, won: 0, legsPlayed: 0, legsWon: 0, darts: 0, points: 0,
-    average: null, first9: null, checkoutRate: null, doubleRate: null,
+    played: 0, won: 0, abandoned: 0, finished: 0, legsPlayed: 0, legsWon: 0, darts: 0, points: 0,
+    average: null, first9: null, checkoutRate: null, doubleRate: null, doubleHitRate: null,
     checkoutChances: 0, checkouts: 0, doubleDarts: 0, doubleHits: 0,
     bestFinish: null, shortestLeg: null, ton: 0, ton40: 0, max: 0, bestVisit: 0, worstVisit: null, perGame: [], busts: 0, triples: 0, tripleRate: null,
     segments: emptySegments(), timeline: [], headToHead: {},
@@ -79,6 +87,7 @@ export function playerStats(games, playerId) {
     const s = gameState(game);
     const outMode = s.config.outMode;
     out.played += 1;
+    if (game.abandoned || s.status !== STATUS.FINISHED) out.abandoned += 1; else out.finished += 1;
     const winner = gameWinner(game);
     if (winner === playerId) out.won += 1;
     if (winner !== null) {
@@ -94,8 +103,8 @@ export function playerStats(games, playerId) {
     const mine = s.visits.filter(v => v.player === p);
     const g = avg3(mine);
     // Lot 7.8 (Guillaume) : un bust n'est pas une volée à 0, c'est un bust : ni lui ni la volée de finition ne comptent
-    // pour la pire volée.
-    const scoring = mine.filter(v => !v.finish && !v.bust);
+    // pour la pire volée. Lot B : seules les volées complètes (3 fléchettes) comptent.
+    const scoring = mine.filter(v => !v.finish && !v.bust && v.darts.length === 3);
     if (scoring.length) {
       const w = scoring.reduce((a, v) => (v.scored < a.scored ? v : a));
       out.worstVisit = out.worstVisit === null ? w.scored : Math.min(out.worstVisit, w.scored);
@@ -147,6 +156,10 @@ export function playerStats(games, playerId) {
   out.checkoutRate = out.checkoutChances ? out.checkouts / out.checkoutChances : null;
   out.doubleRate = out.doubleDarts ? out.doubleHits / out.doubleDarts : null;
   out.tripleRate = out.darts ? out.triples / out.darts : null; // lot 7.8 : fléchettes dans un triple ÷ fléchettes lancées
+  // Lot B : fléchettes dans un double (bull 50 compris) ÷ fléchettes lancées
+  let doubles = out.segments[25][1];
+  for (let i = 1; i <= 20; i++) doubles += out.segments[i][1];
+  out.doubleHitRate = out.darts ? doubles / out.darts : null;
   return out;
 }
 

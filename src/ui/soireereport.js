@@ -14,6 +14,7 @@
 import { PAGE_W, PAGE_H } from './sheet.js';
 import { mix } from './theme.js';
 import { litersText, drinksText } from '../engine/alcohol.js';
+import { label } from '../engine/glossary.js';
 import { DEFIS } from '../engine/defis.js';
 
 const LW = 794, LH = 1123, MX = 34;
@@ -425,7 +426,7 @@ function pageC(x, m, who) {
     ['MOYENNE', r => r.average, v => dec(v)],
     ['VOLÉES 100+', r => r.tons, v => String(v)],
     ['TAUX DE TRIPLES', r => r.tripleRate, v => pct(v)],
-    ['BUST', r => r.busts, v => String(v)],
+    [label('busts').toUpperCase(), r => r.busts, v => String(v)],
     ['VOLUME BU', r => r.tally.liters, v => (v ? litersText(v) : '0')], // 0.11.2 : verres et pintes à part, ici le volume
   ];
   const rh = Math.max(7, Math.min(11, (470 - metrics.length * 18) / (metrics.length * n)));
@@ -480,14 +481,14 @@ function pageD(x, m, who, extra) {
   const badgesOf = id => (extra.badges || []).filter(b => b.id === id).length;
   const rowsDef = [
     ['PARTIES · VICTOIRES', r => `${r.played} · ${r.won}`, r => r.won, 1],
-    ['MOYENNE', r => dec(r.average), r => r.average, 1], ['9 PREMIÈRES', r => dec(r.first9), r => r.first9, 1],
-    ['MEILLEURE VOLÉE', r => r.best || '—', r => r.best, 1], ['PIRE VOLÉE', r => r.worst ?? '—', r => r.worst, 1],
-    ['VOLÉES 100+', r => r.tons, r => r.tons, 1], ['VOLÉES 140+', r => r.ton40, r => r.ton40, 1], ['180', r => r.max, r => r.max, 1],
-    ['BUST', r => r.busts, r => r.busts, -1], ['TAUX DE TRIPLES', r => pct(r.tripleRate), r => r.tripleRate, 1],
-    ['TAUX DE DOUBLES', r => pct(r.doubleRate), r => r.doubleRate, 1], ['MEILLEURE FINITION', r => r.bestFinish || '—', r => r.bestFinish, 1],
-    ['MANCHE LA + COURTE', r => (r.shortestLeg ? `${r.shortestLeg} fl.` : '—'), r => (r.shortestLeg ? -r.shortestLeg : null), 1],
-    ['FLÉCHETTES', r => r.darts, r => r.darts, 0], ['DANS LE 1', r => r.ones, r => r.ones, 0], ['BULLS', r => r.bulls, r => r.bulls, 1],
-    ['TRIPLES 20', r => r.t20, r => r.t20, 1], ['HORS CIBLE', r => r.misses, r => r.misses, -1],
+    [label('average').toUpperCase(), r => dec(r.average), r => r.average, 1], [label('first9').toUpperCase(), r => dec(r.first9), r => r.first9, 1],
+    [label('bestVisit').toUpperCase(), r => r.best || '—', r => r.best, 1], [label('worstVisit').toUpperCase(), r => r.worst ?? '—', r => r.worst, 1],
+    [label('tons').toUpperCase(), r => r.tons, r => r.tons, 1], [`VOLÉES ${label('ton40')}`, r => r.ton40, r => r.ton40, 1], [label('max'), r => r.max, r => r.max, 1],
+    [label('busts').toUpperCase(), r => r.busts, r => r.busts, -1], [label('tripleRate').toUpperCase(), r => pct(r.tripleRate), r => r.tripleRate, 1],
+    [label('doubleHitRate').toUpperCase(), r => pct(r.doubleHitRate), r => r.doubleHitRate, 1], [label('checkoutRate').toUpperCase(), r => pct(r.checkoutRate), r => r.checkoutRate, 1], [label('bestFinish').toUpperCase(), r => r.bestFinish || '—', r => r.bestFinish, 1],
+    [label('shortestLeg').toUpperCase(), r => (r.shortestLeg ? `${r.shortestLeg} fl.` : '—'), r => (r.shortestLeg ? -r.shortestLeg : null), 1],
+    ['FLÉCHETTES', r => r.darts, r => r.darts, 0], [label('ones').toUpperCase(), r => r.ones, r => r.ones, 0], [label('bulls').toUpperCase(), r => r.bulls, r => r.bulls, 1],
+    ['TRIPLES 20', r => r.t20, r => r.t20, 1], [label('offRate').toUpperCase(), r => r.misses, r => r.misses, -1],
     ['DÉFIS RÉUSSIS', r => (r.defisOk + r.defisKo ? `${r.defisOk} / ${r.defisOk + r.defisKo}` : '—'), r => r.defisOk, 1],
     ['BADGES', r => badgesOf(r.id), r => badgesOf(r.id), 1], ['VERRES 25 CL', r => r.tally.glasses, r => r.tally.glasses, 0], ['PINTES', r => r.tally.pints, r => r.tally.pints, 0],
   ];

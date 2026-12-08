@@ -145,20 +145,25 @@ export function cricketStandings(state) {
     || legsOf[b] - legsOf[a] || closed[b] - closed[a] || better(state.scores[a], state.scores[b]));
 }
 
-/** Résumé d'un joueur dans une partie : { darts, marks, mpr, points, closed (cibles fermées en tout), best (meilleure volée en marques) }. */
+/**
+ * Résumé d'un joueur dans une partie : { darts, marks, mpr, points, closed (cibles fermées en tout), best (meilleure volée en
+ * marques) }. Lot B : la volée ouverte (state.visit, pas finie) n'est PAS comptée, comme dans les indicateurs.
+ */
 export function cricketSummary(state, p) {
-  const mine = state.visits.filter(v => v.player === p);
-  const openMine = state.visit && state.visit.player === p ? [state.visit] : [];
-  const all = [...mine, ...openMine];
+  const all = state.visits.filter(v => v.player === p);
   const darts = all.reduce((n, v) => n + v.darts.length, 0);
   const marks = all.reduce((n, v) => n + v.marks, 0);
   return { darts, marks, mpr: darts ? (marks / darts) * 3 : null, points: all.reduce((n, v) => n + v.points, 0),
-    closed: all.reduce((n, v) => n + v.closed.length, 0), best: mine.reduce((m, v) => Math.max(m, v.marks), 0) };
+    closed: all.reduce((n, v) => n + v.closed.length, 0), best: all.reduce((m, v) => Math.max(m, v.marks), 0) };
 }
 
-/** Stats Cricket d'un joueur sur des parties closes : { played, won, mpr, best, darts, marks }. */
+/**
+ * Stats Cricket d'un joueur sur des parties closes : { played, won, abandoned, finished, mpr, best, darts, marks }.
+ * Une partie abandonnée compte dans `played` et `abandoned` mais ni dans les victoires ni dans `finished` (dénominateur
+ * du taux de victoire).
+ */
 export function cricketPlayerStats(games, id) {
-  let played = 0, won = 0, darts = 0, marks = 0, best = 0;
+  let played = 0, won = 0, abandoned = 0, darts = 0, marks = 0, best = 0;
   for (const g of games) {
     const p = g.config.players.indexOf(id);
     if (p < 0) continue;
@@ -167,8 +172,9 @@ export function cricketPlayerStats(games, id) {
     const sum = cricketSummary(s, p);
     if (!sum.darts) continue;
     played += 1;
-    if (!g.abandoned && s.status === 'finished' && s.winner === p) won += 1;
+    if (g.abandoned || s.status !== 'finished') abandoned += 1;
+    else if (s.winner === p) won += 1;
     darts += sum.darts; marks += sum.marks; best = Math.max(best, sum.best);
   }
-  return { played, won, darts, marks, mpr: darts ? (marks / darts) * 3 : null, best };
+  return { played, won, abandoned, finished: played - abandoned, darts, marks, mpr: darts ? (marks / darts) * 3 : null, best };
 }

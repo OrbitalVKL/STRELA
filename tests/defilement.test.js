@@ -20,6 +20,7 @@ test('défilements gardés d’un rendu à l’autre et au retour ; liens sans b
     await page.goto(`${srv.url}?maquette#/sommaire`);
     await page.waitForFunction(() => window.__strela);
     await show(page, { scene: 'v78-stats-zoom' }); // courbe zoomée ×4 : elle défile
+    await page.click('[data-act="period"][data-arg="30j"]'); // lot B : la période par défaut est « tout » ; ce test veut la courbe de 30 jours
     await page.waitForSelector('.chscroll');
     const pos = () => page.evaluate(() => ({
       y: Math.round(window.scrollY),

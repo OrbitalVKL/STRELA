@@ -10,7 +10,7 @@ import { boardSvg } from '../board.js';
 import { refresh, go, backFrom } from '../nav.js';
 import { isDeletedId } from '../../engine/players.js';
 
-let period = '30j';
+let period = 'tout'; // lot B : période par défaut unique (comme infos.js, trainstats.js et le profil)
 /** Lot 7.8 : partagés avec la refonte (screens/v2/stats2.js). */
 export const currentPeriod = () => period;
 export const pickedBoard = () => picked.board;

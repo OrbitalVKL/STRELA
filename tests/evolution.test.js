@@ -54,8 +54,9 @@ describe('X01 en solo : fiche Évolution', () => {
     assert.equal(summaryLine(compareX01(cur, prev)), 'En progrès sur ta moyenne et le nombre de volées pour finir, en recul sur le hors cible.');
     assert.equal(summaryLine([]), '');
   });
+  // lot B : un libellé peut finir par une abréviation (« Moyenne / 3 fl. », du glossaire), pas par une phrase
   test('chaque chiffre a un libellé en clair et une explication', () => {
-    for (const m of X01_METRICS) { assert.ok(m.label.length > 3 && !/\./.test(m.label), m.label); assert.match(m.info, /\.$/); }
+    for (const m of X01_METRICS) { assert.ok(m.label.length > 3 && !/[a-z]{3}\.$/.test(m.label), m.label); assert.match(m.info, /\.$/); }
   });
 });
 

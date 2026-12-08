@@ -5,6 +5,9 @@
 // par reste dans la manche en cours ou finale (le plus petit en tête). Deux joueurs encore à égalité (mêmes manches,
 // même reste) partagent la place.
 
+import { playerStats } from './stats.js';
+import { cricketPlayerStats } from './cricket.js';
+
 /**
  * Classement : [{ player (rang dans la configuration), place (1, 2…), finished, legsWon, remaining }], du premier au
  * dernier.
@@ -105,4 +108,27 @@ export function visitStanding(x, others) {
   if (best <= VISIT_RANK_TOP) return { kind: 'best', rank: best };
   if (worst <= VISIT_RANK_TOP) return { kind: 'worst', rank: worst };
   return null;
+}
+
+// ------------------------------------------------------------------ classement de plusieurs parties, Cricket compris (lot B)
+
+/**
+ * Classement de joueurs sur des parties X01 (`games`) et des parties de Cricket (`ckGames`), pour une soirée ou une
+ * période : une ligne par joueur, du premier au dernier.
+ *   { id, played, won, finished, abandoned (X01 et Cricket réunis), winRate (won ÷ finished, null sans partie terminée),
+ *     x01: { played, won, average }, cricket: { played, won, mpr } }
+ * Ordre : plus de victoires, puis meilleur taux de victoire, puis moyenne X01, puis MPR. Les abandons ne comptent ni en
+ * victoire ni dans le taux (docs/decisions-refonte-stats.md).
+ */
+export function rankPlayers(games, ckGames = []) {
+  const ids = [...new Set([...games, ...ckGames].flatMap(g => g.config.players))];
+  const rows = ids.map(id => {
+    const x = playerStats(games, id), c = cricketPlayerStats(ckGames, id);
+    const finished = x.finished + c.finished;
+    const won = x.won + c.won;
+    return { id, played: x.played + c.played, won, finished, abandoned: x.abandoned + c.abandoned, winRate: finished ? won / finished : null,
+      x01: { played: x.played, won: x.won, average: x.average }, cricket: { played: c.played, won: c.won, mpr: c.mpr } };
+  }).filter(r => r.played > 0);
+  const n = v => (v === null || v === undefined ? -1 : v);
+  return rows.sort((a, b) => b.won - a.won || n(b.winRate) - n(a.winRate) || n(b.x01.average) - n(a.x01.average) || n(b.cricket.mpr) - n(a.cricket.mpr));
 }

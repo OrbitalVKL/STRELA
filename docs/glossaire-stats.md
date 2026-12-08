@@ -1,0 +1,45 @@
+# Glossaire des chiffres (lot B, 0.27.0)
+
+Une notion = un nom, une formule, une source dans le code. Les écrans lisent leurs libellés dans `src/engine/glossary.js` (`label('clé')`) ; ce document en est la version lisible (tests/glossaire.test.js vérifie que chaque clé du glossaire y figure avec son nom). Définitions détaillées et cas limites : [statistiques.md](statistiques.md). Décisions de la refonte : [decisions-refonte-stats.md](decisions-refonte-stats.md).
+
+Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
+
+| Clé | Nom à l'écran | Sens | Formule | Source dans le code |
+|---|---|---|---|---|
+| `average` | Moyenne / 3 fl. | ↑ | Points marqués pour 3 fléchettes : total des points (un bust compte 0) ÷ fléchettes lancées × 3. | `stats.js › playerStats.average` |
+| `first9` | Moyenne des 9 premières | ↑ | Même calcul que la moyenne, sur les 3 premières volées du joueur dans chaque manche : le rythme du début, avant la finition. | `stats.js › playerStats.first9` |
+| `bestAverage` | Meilleure moyenne | ↑ | La meilleure moyenne sur 3 fléchettes d'une partie (ou séance) terminée. | `indicators.js › x01Indicators.bestAverage` |
+| `bestVisit` | Meilleure volée | ↑ | La volée de 3 fléchettes qui a rapporté le plus (bust exclus). À valeur égale, la première atteinte. | `indicators.js › x01Indicators.bestVisit` |
+| `worstVisit` | Pire volée | ↑ | La volée la plus basse parmi les volées complètes de 3 fléchettes, hors volée de finition et hors bust. | `indicators.js › x01Indicators.worstVisit` |
+| `won` | Victoires | ↑ | Parties terminées gagnées. Une partie abandonnée n'est jamais une victoire ; le taux de victoire se calcule sur les parties terminées. | `stats.js › playerStats.won` |
+| `played` | Parties | · | Parties jouées, abandonnées comprises (dont terminées : `finished`, abandonnées : `abandoned`). | `stats.js › playerStats.played` |
+| `winRate` | Taux de victoire | ↑ | Parties gagnées ÷ parties terminées. Les abandons ne comptent ni en victoire ni dans le total. | `stats.js › playerStats (won ÷ finished)` |
+| `abandoned` | Abandons | · | Parties arrêtées avant la fin : leurs volées comptent dans les moyennes, mais pas dans les victoires ni les face-à-face. | `stats.js › playerStats.abandoned` |
+| `checkoutRate` | Réussite au double de fin | ↑ | Volées commencées avec un reste qu'on pouvait finir en 3 fléchettes, et part de celles qui ont fini la manche. | `stats.js › playerStats.checkoutRate` |
+| `doubleHitRate` | Fléchettes dans un double | ↑ | Fléchettes tombées dans un double (bull 50 compris) ÷ toutes les fléchettes lancées. | `stats.js › playerStats.doubleHitRate` |
+| `tripleRate` | Fléchettes dans un triple | ↑ | Fléchettes tombées dans un triple ÷ toutes les fléchettes lancées. | `stats.js › playerStats.tripleRate` |
+| `busts` | Busts | ↓ | Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double) : elles comptent 0 point. | `stats.js › playerStats.busts` |
+| `offRate` | Hors cible | ↓ | Part des fléchettes tombées hors de la cible (à côté, sur le bord ou par terre). | `indicators.js › x01Indicators.offRate` |
+| `bestFinish` | Plus grosse finition | ↑ | Le plus grand reste fini en une seule volée. | `indicators.js › x01Indicators.bestFinish` |
+| `shortestLeg` | Manche la plus courte | ↓ | Le moins de fléchettes lancées par le joueur dans une manche qu'il a gagnée. | `indicators.js › x01Indicators.shortestLeg` |
+| `tons` | Volées à 100+ | ↑ | Volées de 100 points et plus, 140+ et 180 compris (ton + ton40 + max). | `indicators.js › x01Indicators.tons` |
+| `ton` | 100+ | ↑ | Volées de 100 à 139 points. | `stats.js › playerStats.ton` |
+| `ton40` | 140+ | ↑ | Volées de 140 à 179 points. | `stats.js › playerStats.ton40` |
+| `max` | 180 | ↑ | Volées à 180 : le maximum. | `stats.js › playerStats.max` |
+| `mpr` | MPR | ↑ | Marques par volée de 3 fléchettes au Cricket : marques posées ÷ fléchettes lancées × 3 (une volée pas finie ne compte pas). | `indicators.js › cricketIndicators.mpr` |
+| `marks` | Marques | ↑ | Marques posées au Cricket : simple 1, double 2, triple 3 ; bull 25 = 1, 50 = 2 ; celles qui rapportent des points comptent aussi. | `indicators.js › cricketIndicators.marks` |
+| `ones` | Le plus de 1 | · | Fléchettes tombées dans le 1 (simple, double ou triple) sur la période. Ni mieux ni pire… en théorie. | `soiree.js › onesOf` |
+| `kingOfOnes` | Roi des uns (à vie) | · | Badge à rangs : fléchettes dans le 1 cumulées depuis toujours (le classement « Le plus de 1 », lui, suit la période affichée). | `badges.js › BADGES.uns` |
+| `bulls` | Bulls | ↑ | Fléchettes tombées dans le bull (25 ou 50). | `indicators.js › x01Indicators.bulls` |
+| `habit` | Habitude | · | Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période. | `habit.js › habit / habitOf` |
+
+## Règles communes
+
+- **Abandons** : une partie abandonnée compte dans « Parties » (`played`) et dans `abandoned`, jamais dans les victoires ni dans le total du taux de victoire (`finished`). Face-à-face : listée à part.
+- **Volée ouverte** (Cricket) : une volée pas finie ne compte pas, ni dans les marques ni dans le MPR.
+- **Séances mises de côté** (`excluded`) : exclues de tout chiffre, compte, niveau et record (`countedTrainings`, engine/training.js).
+- **Habitude** (`habit`) : `habit(values)` = moyenne des valeurs connues ; `habitOf(kind, liste, joueur, options)` = moyenne de toutes les parties précédentes du joueur hors soirée en cours (séances : toutes les séances précédentes du même exercice, hors celle affichée) ; `compare(valeur, habitude, sens)` → { value, habit, delta, sense: 'mieux' | 'moins' | 'egal' | null }. Source : `src/engine/habit.js`.
+- **Forme du soir** : moyenne de la soirée comparée à l'habitude (`formOfEvening`, engine/evolution.js), même base aux Stats et au tableau de bord de soirée.
+- **Record** : valeur + date + source viennent d'une seule fonction (`recordsOf`, engine/records.js) ; à valeur égale, la première partie qui l'a atteint.
+- **Période par défaut** : « tout » partout (Stats, infos, entraînement, profil).
+- **Roi des uns** : le classement « Le plus de 1 » suit la période affichée ; le badge « Roi des uns (à vie) » cumule toutes les parties.

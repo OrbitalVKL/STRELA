@@ -2,6 +2,12 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.27.0', date: '2026-12-08', title: 'Un seul calcul, un seul nom par chiffre', items: [
+    'Les chiffres sont calculés au même endroit pour tous les écrans : une notion = un nom = une formule. « Fléchettes dans un double » (bull compris) et « Réussite au double de fin » sont maintenant deux chiffres distincts ; l\'ancien « Doubles » a disparu.',
+    'Les parties abandonnées ne comptent plus ni comme victoires ni dans le total du taux de victoire ; elles sont signalées à part. La pire volée ne retient que les volées complètes de 3 fléchettes, sans bust ni finition. Au Cricket, une volée pas finie n\'est plus comptée.',
+    'Les séances mises de côté sont exclues partout (comptes du profil compris). Un record a une seule date, celle de la première partie qui l\'a atteint.',
+    '« Habitude » : ta moyenne sur toutes tes parties d\'avant, sans tenir compte de la période, sert de repère pour la forme du soir et pour comparer une séance. La période des stats est « tout » par défaut. Le badge devient « Roi des uns (à vie) ».',
+  ] },
   { v: '0.26.1', date: '2026-12-08', title: 'L\'entraînement est toujours à ton nom', items: [
     'L\'entraînement se note toujours au nom de ton profil principal : plus aucun choix de joueur, plus de séance enregistrée à quelqu\'un d\'autre par mégarde. Les autres profils du téléphone ne servent qu\'aux parties.',
     'Séances à trier : si des séances ont déjà été enregistrées au nom d\'un autre profil, un bandeau discret apparaît à l\'accueil de l\'Entraînement. Tu les rattaches à ton profil ou tu les supprimes, une par une ou toutes ensemble ; rien ne change sans ton choix.',

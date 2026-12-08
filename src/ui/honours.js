@@ -9,7 +9,8 @@ import { store, playerById, allGames, profilePlayer, isOpenFinished } from './st
 import { esc, ico, topBar, plural, shortDate, when, OUT_SHORT } from './dom.js';
 import { avatarHtml } from './avatars.js';
 import { honours, playerBadges, badgesOfGame, badgeWhere, badgeByKey, badgeLabel, BADGES, TIER_NAMES } from '../engine/badges.js';
-import { playerRecords } from '../engine/records.js';
+import { label } from '../engine/glossary.js';
+import { recordsOf } from '../engine/records.js';
 import { gameState } from '../engine/stats.js';
 import { formatDart } from '../engine/darts.js';
 import { selectLogCell } from './screens/history.js';
@@ -52,12 +53,10 @@ export function vitrineHtml(pid, sec, infoBox, fold = null) {
   const h = allHonours();
   const badges = playerBadges(h, pid);
   const got = badges.filter(b => b.earned).length;
-  const rec = playerRecords(allGames(), pid);
-  const dateOf = key => { const at = h.recordsAt[pid] && h.recordsAt[pid][key]; return at ? shortDate(at) : ''; };
-  const row = (label, value, key) => (value === null || value === undefined || value === 0 ? ''
-    : `<li><span class="rl">${label}</span><b>${value}</b><small>${dateOf(key)}</small></li>`);
-  const recs = [row('Meilleure volée', rec.bestVisit, 'visit'), row('Meilleure moyenne', rec.bestAverage === null ? null : fmt1(rec.bestAverage), 'avg'),
-    row('Manche la plus courte', rec.shortestLeg === null ? null : `${rec.shortestLeg} fl.`, 'leg'), row('Plus grosse finition', rec.bestFinish, 'fin')].join('');
+  const rec = recordsOf(allGames(), pid); // lot B : valeur, date et source d'un record viennent de la même fonction
+  const row = (label, r, fmt = String) => (!r || !r.value ? '' : `<li><span class="rl">${label}</span><b>${fmt(r.value)}</b><small>${shortDate(r.at)}</small></li>`);
+  const recs = [row(label('bestVisit'), rec.visit), row('Meilleure moyenne', rec.avg, fmt1),
+    row(label('shortestLeg'), rec.leg, v => `${v} fl.`), row(label('bestFinish'), rec.fin)].join('');
   return `${sec('Records et badges', 'vitrine', `<span class="n">${got} / ${BADGES.length}</span>`)}
     ${infoBox('vitrine', 'Depuis toujours, quelle que soit la période choisie. Date d\'un record : la partie où il a été établi. Badges du mois : gagnés à la fin du mois, ×n s\'il a été gagné plusieurs fois. Badges à rangs (carrés) : bronze, argent puis or, cumulés sur toutes les parties ; le chiffre est le total, puis le seuil du rang suivant. Les badges pas encore gagnés sont en discret, avec ce qu\'il faut faire. Touchez BADGES pour les déplier, puis un badge pour sa signification, et la partie et la volée où il a été gagné.')}
     ${recs ? `<ul class="vrecs">${recs}</ul>` : ''}

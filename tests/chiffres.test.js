@@ -19,16 +19,16 @@
 //                    → 752 / 16 × 3 = 141,0
 //   finition       : volées commencées sur une finition jouable : 121 (raté), 21 (bust), 21 (gagné), 121 (gagné,
 //                    sortie simple) → 2 / 4 = 50 %
-//   doubles        : fléchettes lancées quand une seule pouvait finir : D10 à 20 (touché), 1 à 1 en sortie simple
-//                    (touché) → 2 / 2 = 100 %
+//   doubles        : lot B, « Fléchettes dans un double » = doubles (bull compris) ÷ toutes les fléchettes : D10 seul,
+//                    1 / 18 = 5,6 % → 6 % (avant le lot B : « Doubles » = fléchettes de finition, 2 / 2 = 100 %)
 //   meilleure finition 121 ; manche la plus courte 6 fl. ; 100+ : 100 et 121 → 2 ; 140+ : 171 → 1 ; 180 : 2
-//   victoires 2 / 3 ; face-à-face : Bravo 1 victoire, 0 défaite (partie 2 abandonnée : ne compte pas) ; Charlie
+//   victoires 2 / 2 (lot B : la partie 2 abandonnée n'est ni gagnée ni comptée dans le total) ; face-à-face : Bravo 1 victoire, 0 défaite (partie 2 abandonnée : ne compte pas) ; Charlie
 //   supprimé n'est plus un adversaire.
 //   lot 7.7 : meilleure volée 180 ; pire volée 100 (lot 7.8 : ni le bust ni les finitions ne comptent) ; pire volée
 //   de chaque partie, de la plus récente : partie 3 : 180, partie 2 : 171, partie 1 : 100.
 //   0.8.0 (écran des stats refondu, plus de taux de finition) : triples : partie 1 : T20 T20 T20, T20 → 4 ; partie 2 :
 //   T19 ×3 → 3 ; partie 3 : T20 ×3, T20 T20 → 5 ; 12 / 18 fléchettes = 67 % ; bust : 1 ; verres : 0 en 3 parties.
-// Bravo : (242 + 180) / 12 × 3 = 105,5 (9 premières : idem) ; finition 0 / 1 = 0 % ; doubles : aucune occasion « — » ;
+// Bravo : (242 + 180) / 12 × 3 = 105,5 (9 premières : idem) ; finition 0 / 1 = 0 % ; doubles : aucun sur 12 fléchettes = 0 % ;
 //   100+ : 1 ; 180 : 1 ; victoires 0 / 2 ; meilleure volée 180, pire volée 60 (partie 1 : 60, 120, 62) ; triples :
 //   T20 T20 puis T20 (partie 1), T20 ×3 (partie 2) → 6 / 12 = 50 % ; bust : 0.
 // Historique (0.8.0) : les 3 parties du jour dans un même groupe, de la plus récente à la plus ancienne.
@@ -128,7 +128,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     await page.click('[data-act="period"][data-arg="tout"]');
     await openFolds(page);
     assert.deepEqual(await kpis(page), {
-      average: '128,8', first9: '141,0', won: '2 / 3', triple: '67 %', double: '100 %',
+      average: '128,8', first9: '141,0', won: '2 / 2', triple: '67 %', checkout: '50 %', double: '6 %', // lot B : abandons hors du total ; deux doubles distincts (docs/decisions-refonte-stats.md)
       bestFinish: '121', shortest: '6 fl.', bestVisit: '180', worstVisit: '100', ton: '2', ton40: '1', max: '2', busts: '1',
       drinks: '0',
       // Lot 7.8 : fléchettes dans le 1 (partie 1 : « 1 D10 », partie 3 : « T20 T20 1 ») ; Bravo en a 2 aussi (« T20 1 1 »),
@@ -170,7 +170,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, id.Bravo);
     await openFolds(page);
     assert.deepEqual(await kpis(page), {
-      average: '105,5', first9: '105,5', won: '0 / 2', triple: '50 %', double: '—',
+      average: '105,5', first9: '105,5', won: '0 / 1', triple: '50 %', checkout: '0 %', double: '0 %',
       bestFinish: '—', shortest: '—', bestVisit: '180', worstVisit: '60', ton: '1', ton40: '0', max: '1', busts: '0',
       drinks: '0', ones: '2', king: 'Bravo', // lot 7.8 : à égalité avec Alpha, roi des uns lui aussi
       // 0.11.1 : triples 20 : 2 + 1 + 3 ; un 0 sur 12 fléchettes (le « 20 » de la partie abandonnée n'est pas une volée

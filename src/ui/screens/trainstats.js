@@ -24,7 +24,7 @@ import { honoursOf } from '../trainhonours.js';
 import { buildAiExport, aiFileName } from '../../engine/aiexport.js';
 import { drawTrainReport, trainReportBase } from '../trainreport.js';
 import { heatScale } from '../heat.js';
-import { heatCounts, levelOf, LEVELS, goalOf } from '../../engine/training.js';
+import { heatCounts, levelOf, LEVELS, goalOf, countedTrainings } from '../../engine/training.js';
 import { TRAIN_BADGES, TIER_NAMES } from '../../engine/trainbadges.js';
 import { dartSetSummary } from '../../engine/dartsets.js';
 import { playerStats } from '../../engine/stats.js';
@@ -56,7 +56,7 @@ const an = r => { const k = `${r.id}:${r.darts.length}:${(r.blocks || []).length
 
 /** Séances du joueur sur les filtres (lot 8 du 23/11, 3.4 : jamais une séance sans fléchette saisie). */
 export function sessionsOf(pid, f = { set: ui.set, exercise: ui.exercise, bounds: bounds() }) {
-  return allTrainings().filter(r => r.player === pid && !r.excluded && r.darts.length > 0 && inPeriod(r.startedAt, f.bounds) && (!f.set || setsUsed(r).includes(f.set)) && (!f.exercise || r.exercise === f.exercise))
+  return countedTrainings(allTrainings()).filter(r => r.player === pid && r.darts.length > 0 && inPeriod(r.startedAt, f.bounds) && (!f.set || setsUsed(r).includes(f.set)) && (!f.exercise || r.exercise === f.exercise))
     .sort((a, b) => a.startedAt - b.startedAt);
 }
 /** Rangs des fléchettes d'une séance lancées avec le jeu `setId` (toutes sans filtre, ou sans changement de jeu). */
@@ -488,7 +488,7 @@ export function exportData(pid = ui.player) {
       return { at: r.startedAt, title: (EXERCISES[r.exercise] || EXERCISES.libre).name, sets: setsUsed(r).map(id => (id ? (anySetById(id) || { name: 'Jeu inconnu' }).name : 'sans jeu noté')).join(' puis '), darts: r.darts.length,
         result: sv ? `${fmtValue(sv)} (${sv.label.toLowerCase()})` : '—', dist: x.dist, spread: x.points >= 3 ? x.spread : null, rate: x.rate, bias: bias ? bias.text.replace(/^Tes fléchettes partent /, '').replace(/\.$/, '') : '', entry: entryOf(r), notes: r.note || '',
         dartsText: r.darts.map(trainingDartLabel).join(' ') }; }),
-    games: ps ? { n: games.length, average: ps.average, tripleRate: ps.tripleRate ?? null, doubleRate: (ds => (ds.length ? ds.filter(x => x.multiplier === 2).length / ds.length : null))(games.flatMap(g => gameDarts(g, pid))), finishRate: ps.doubleRate ?? null,
+    games: ps ? { n: games.length, average: ps.average, tripleRate: ps.tripleRate ?? null, doubleHitRate: ps.doubleHitRate ?? null, finishRate: ps.checkoutRate ?? null,
       list: games.map(g => { const s1 = playerStats([g], pid); return { at: g.startedAt, label: `${g.config.startScore} ${g.config.outMode === 'single' ? 'simple' : 'double'} · ${g.config.players.length} joueurs`, average: s1.average, result: s1.won ? 'gagnée' : g.abandoned ? 'abandonnée' : 'perdue' }; }) } : null,
     badges: h.badges.map(x => ({ name: TRAIN_BADGES[x.key].name, tier: x.tier, tierName: TIER_NAMES[x.tier], value: x.value === null ? '—' : String(Math.round(x.value * 100) / 100) })),
     kpis: [{ label: 'Précision', value: cm(distOf(parts)) }, { label: 'Groupement', value: cm(spread) }, { label: 'Dans la cible', value: pctOf(tN ? hits / tN : null) }, { label: 'Séances', value: String(sessions.length) }, { label: 'Fléchettes', value: String(sessions.reduce((n, r) => n + r.darts.length, 0)) }],

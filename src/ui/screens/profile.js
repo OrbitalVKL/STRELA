@@ -9,11 +9,12 @@ import { esc, ico, topBar, plural, shortDate, avg } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { refresh, backFrom, go } from '../nav.js';
 import { playerStats } from '../../engine/stats.js';
-import { playerRecords } from '../../engine/records.js';
+import { label } from '../../engine/glossary.js';
+import { recordsOf } from '../../engine/records.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
 import { playerBadges, BADGES, TIER_NAMES } from '../../engine/badges.js';
 import { TRAIN_BADGES, TRAIN_BADGE_KEYS, badgeValueText, tierText } from '../../engine/trainbadges.js';
-import { levelOf, LEVELS } from '../../engine/training.js';
+import { levelOf, LEVELS, countedTrainings } from '../../engine/training.js';
 import { allHonours, badgeOpen, tierHtml } from '../honours.js';
 import { honoursOf } from '../trainhonours.js';
 import { playerGamesHtml, bestList, defisOf } from './v2/stats2.js';
@@ -75,7 +76,7 @@ export function profileRoute(id, tab = '') {
 
 function profileScreen(p, tab) {
   const games = allGames().filter(g => g.config.players.includes(p.id));
-  const trs = allTrainings().filter(r => r.player === p.id);
+  const trs = countedTrainings(allTrainings()).filter(r => r.player === p.id); // lot B : séances mises de côté exclues du compte
   const sub = [games.length ? plural(games.length, 'partie', 'parties') : '', trs.length ? plural(trs.length, 'séance', 'séances') : '',
     p.friend ? seenText(p) : ''].filter(Boolean).join(' · ') || 'aucune partie pour l\'instant';
   const edit = editable(p) ? `<a class="pedit" href="#/joueur/${esc(p.id)}/modifier">${ico('settings')} MODIFIER</a>` : '';
@@ -94,21 +95,18 @@ function resumeHtml(p) {
   const games = allGames();
   const st = playerStats(games, p.id);
   const ck = cricketPlayerStats(allCkGames(), p.id);
-  const trs = allTrainings().filter(r => r.player === p.id);
+  const trs = countedTrainings(allTrainings()).filter(r => r.player === p.id);
   const b = badgeCounts(p.id);
   const cell = (k, label, value) => `<div data-k="${k}"><small>${label}</small><b>${value}</b></div>`;
   const cells = [];
-  if (st.played) cells.push(cell('average', 'Moyenne', avg(st.average)), cell('played', 'Parties', st.played), cell('won', 'Victoires', st.won), cell('bestVisit', 'Meill. volée', st.bestVisit));
-  else if (ck.played) cells.push(cell('played', 'Parties', ck.played), cell('won', 'Victoires', ck.won));
+  if (st.played) cells.push(cell('average', label('average'), avg(st.average)), cell('played', label('played'), st.played), cell('won', label('won'), st.won), cell('bestVisit', label('bestVisit'), st.bestVisit));
+  else if (ck.played) cells.push(cell('played', label('played'), ck.played), cell('won', label('won'), ck.won));
   if (trs.length) cells.push(cell('level', 'Niveau entr.', `<span class="lvw">${LEVELS[levelOf(allTrainings(), p.id).level]}</span>`));
   cells.push(cell('badges', 'Badges', `${b.got}<small> / ${b.total}</small>`));
-  const rec = playerRecords(games, p.id);
-  const h = allHonours();
-  const dateOf = key => { const at = h.recordsAt[p.id] && h.recordsAt[p.id][key]; return at ? shortDate(at) : ''; };
-  const row = (label, value, key) => (value === null || value === undefined || value === 0 ? ''
-    : `<li><span class="rl">${label}</span><b>${value}</b><small>${dateOf(key)}</small></li>`);
-  const recs = [row('Meilleure volée', rec.bestVisit, 'visit'), row('Meilleure moyenne', rec.bestAverage === null ? null : avg(rec.bestAverage), 'avg'),
-    row('Manche la plus courte', rec.shortestLeg === null ? null : `${rec.shortestLeg} fl.`, 'leg'), row('Plus grosse finition', rec.bestFinish, 'fin')].join('');
+  const rec = recordsOf(games, p.id); // lot B : valeur, date et source d'un record viennent de la même fonction
+  const row = (label, r, fmt = String) => (!r || !r.value ? '' : `<li><span class="rl">${label}</span><b>${fmt(r.value)}</b><small>${shortDate(r.at)}</small></li>`);
+  const recs = [row(label('bestVisit'), rec.visit), row('Meilleure moyenne', rec.avg, avg),
+    row(label('shortestLeg'), rec.leg, v => `${v} fl.`), row(label('bestFinish'), rec.fin)].join('');
   const recent = recentRewards(p).slice(0, 3);
   const rivals = Object.entries(st.headToHead).sort((a, c) => c[1].played - a[1].played).slice(0, 3).map(([oid, x]) => {
     const o = playerById(oid);

@@ -28,7 +28,7 @@ export const BADGES = Object.freeze([
   { key: 'champion', name: 'Champion du mois', desc: 'Le plus de victoires d\'un mois (3 au moins)', icon: 'trophy', monthly: true },
   { key: 'bustking', name: 'Roi du bust du mois', desc: 'Le plus de bust d\'un mois (3 au moins)', icon: 'close', monthly: true },
   // Lot 7.8 : badges à rangs, cumulés sur toutes les parties (seuils bronze, argent, or). `what` : ce qui est compté.
-  { key: 'uns', name: 'Le Roi des Uns', desc: 'Fléchettes dans le 1', what: ['fléchette dans le 1', 'fléchettes dans le 1'], icon: 'crown', tiers: [50, 150, 400] },
+  { key: 'uns', name: 'Roi des uns (à vie)', desc: 'Fléchettes dans le 1', what: ['fléchette dans le 1', 'fléchettes dans le 1'], icon: 'crown', tiers: [50, 150, 400] },
   { key: 'sniper', name: 'Le Sniper', desc: 'Bulls (25 ou 50)', what: ['bull', 'bulls'], icon: 'sniper', tiers: [25, 100, 250] },
   { key: 'fermier', name: 'Le Fermier du 60', desc: 'Triples 20', what: ['triple 20', 'triples 20'], icon: 'fork', tiers: [50, 200, 500] },
   { key: 'notaire', name: 'Le Notaire', desc: 'Parties gagnées sur un double', what: ['partie gagnée sur un double', 'parties gagnées sur un double'], icon: 'seal', tiers: [10, 50, 150] },

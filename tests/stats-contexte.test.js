@@ -24,7 +24,7 @@ test('stats contextuelles : X01 solo, exercice à cible, multijoueur', { skip, t
     assert.ok(await page.locator('.evl li[data-k="avg"] .evd').count(), 'moyenne comparée');
     assert.match(t, /moins de 20[\s\S]*20 à 39[\s\S]*40 à 59[\s\S]*60 et plus/);
     assert.doesNotMatch(t, /DÉRIVE|Précision · écart/);
-    assert.match(t, /MOYENNE DES 9 PREMIÈRES FLÉCHETTES/);
+    assert.match(t, /MOYENNE DES 9 PREMIÈRES/);
     // Stats du X01 en solo : résumé, Évolution sur la période, courbe d'un chiffre de la fiche.
     t = await text('v96-stats-x01-busts');
     assert.ok(await page.locator('.evsum').count(), 'résumé en clair');
