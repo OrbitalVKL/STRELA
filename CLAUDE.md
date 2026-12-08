@@ -23,8 +23,9 @@ Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
   - **Proposer en images d'abord** : pour un choix de présentation, faire 2 ou 3 propositions en images (page HTML/SVG
     hors dépôt, capture Playwright, envoyées à Guillaume) au lieu de coder la maquette ; ne coder que ce qu'il retient.
   - **Regrouper** : plusieurs demandes dans une même branche et une seule publication.
-  - **Publier** : Guillaume a demandé que je publie dès que c'est vert, mais l'outil refuse encore la fusion tant qu'il ne
-    l'a pas écrit dans la conversation : lui demander « publie » dès que la CI est verte (une phrase, sans rapport).
+  - **Publier** (08/12/2026, par écrit de Guillaume) : fusionner et publier dès que `ci / tests` et les 4 `ci / grille` sont
+    verts, **sans redemander** ; si l'outil de fusion refuse, retenter, vérifier les droits, noter le blocage dans le journal
+    d'avancement et continuer sur une branche empilée. Refonte des stats en cours : docs/refonte-stats-2026-12.md.
   - **CI** : la grille de chevauchement complète tourne en 4 parts parallèles (job `grille`) ; le job `tests` ne la lance
     pas (`STRELA_GRILLE=aucune`) ; l'émulateur ne tourne sur une demande de fusion que si elle touche la partie native
     (android/, native.js, back.js, android-check, manifeste, sw.js, ci.yml) ; Pages et APK prennent la grille réduite
