@@ -23,6 +23,15 @@ export function inPeriod(games, period, now = Date.now()) {
   return days ? games.filter(g => g.startedAt >= now - days * DAY) : [...games];
 }
 
+/** Filtre « départ » (0.27.1) : parties X01 (`config.startScore`) ou séances de jeu X01 (`game.startScore`) d'un seul départ
+ * (101, 201, 301, 501, 701). `start` vide, 0, 'tous' ou 'all' = tout garder. Les parties d'un autre jeu (Cricket) n'ont pas de départ :
+ * elles sont écartées dès qu'un départ est demandé. Pure, ne modifie pas la liste. */
+export function filterByStart(games, start) {
+  if (!start || start === 'tous' || start === 'all') return [...games];
+  const n = Number(start);
+  return games.filter(g => ((g.config && g.config.startScore) ?? (g.game && g.game.startScore)) === n);
+}
+
 /** État X01 d'une partie (mis en cache sur l'objet, la liste des fléchettes ne change pas). */
 export function gameState(game) {
   if (!game._state || game._state.dartCount !== game.darts.length) {

@@ -1,4 +1,4 @@
-// Strela — règles X01 (301 / 501 / 701), sans dépendance ni affichage.
+// Strela — règles X01 (101 / 201 / 301 / 501 / 701), sans dépendance ni affichage.
 //
 // Principe : l'état d'une partie n'est jamais stocké, il se recalcule entièrement à partir de
 // sa configuration et de la liste ordonnée de ses fléchettes. ANNULER = retirer la dernière
@@ -17,7 +17,7 @@
 
 import { dartError, dartValue, isDouble, makeDart } from './darts.js';
 
-export const START_SCORES = Object.freeze([301, 501, 701]);
+export const START_SCORES = Object.freeze([101, 201, 301, 501, 701]);
 export const OUT_SINGLE = 'single';
 export const OUT_DOUBLE = 'double';
 export const MIN_PLAYERS = 1;
@@ -56,12 +56,12 @@ export class X01Error extends Error {
 
 /**
  * Configuration validée et figée.
- *   startScore : 301 | 501 | 701
+ *   startScore : 101 | 201 | 301 | 501 | 701
  *   outMode    : 'single' | 'double'
  *   legsToWin  : entier ≥ 1 (1 par défaut)
  *   players    : 1 à 8 identifiants distincts, dans l'ordre de jeu (le moteur ne les interprète pas)
  *   starts     : (lot 9, handicap, facultatif) score de départ de chaque joueur, dans l'ordre de `players`
- *                (301 | 501 | 701) ; absent = `startScore` pour tous. N'apparaît que si les scores diffèrent.
+ *                (101 à 701) ; absent = `startScore` pour tous. N'apparaît que si les scores diffèrent.
  */
 export function normalizeConfig(config) {
   if (config === null || typeof config !== 'object') throw new X01Error(X01_ERRORS.CONFIG_INVALID);

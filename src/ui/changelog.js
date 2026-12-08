@@ -2,6 +2,10 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.27.1', date: '2026-12-08', title: 'Départs 101 et 201', items: [
+    'Nouvelle partie, partie en ligne et entraînement X01 solo : deux départs de plus, 101 et 201, pour des parties courtes. Le handicap fait le tour des cinq départs.',
+    'Ces parties comptent dans les stats X01 comme les autres ; les anciennes parties ne changent pas.',
+  ] },
   { v: '0.27.0', date: '2026-12-08', title: 'Un seul calcul, un seul nom par chiffre', items: [
     'Les chiffres sont calculés au même endroit pour tous les écrans : une notion = un nom = une formule. « Fléchettes dans un double » (bull compris) et « Réussite au double de fin » sont maintenant deux chiffres distincts ; l\'ancien « Doubles » a disparu.',
     'Les parties abandonnées ne comptent plus ni comme victoires ni dans le total du taux de victoire ; elles sont signalées à part. La pire volée ne retient que les volées complètes de 3 fléchettes, sans bust ni finition. Au Cricket, une volée pas finie n\'est plus comptée.',
