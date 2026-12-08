@@ -42,7 +42,7 @@ chiffres lus à l'écran et comparés à des valeurs calculées à la main (le c
 | MPR (Cricket, lot B) | marques ÷ fléchettes × 3 ; la volée ouverte (pas finie) n'est pas comptée |
 | Habitude (lot B) | moyenne de toutes les parties précédentes du joueur, hors soirée en cours ; séances : toutes les séances précédentes du même exercice, hors celle affichée et hors mises de côté ; sans filtre de période |
 | Forme du soir (lot B) | moyenne de la soirée comparée à l'habitude (même base aux Stats et au tableau de bord de soirée) |
-| Record (lot B) | valeur, date et source d'une seule fonction (`recordsOf`) ; à valeur égale, la première partie qui l'a atteint |
+| Record (lot B) | valeur, date et source d'une seule fonction (`recordsOfPlayer`) ; à valeur égale, la première partie qui l'a atteint |
 | Moyenne d'une partie (évolution, face-à-face) | moyenne sur 3 fléchettes du joueur dans cette partie |
 | Carte des segments | chaque fléchette lancée, par zone (simple, double, triple, 25, 50, à côté) |
 

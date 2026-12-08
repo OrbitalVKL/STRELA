@@ -11,7 +11,7 @@ import { avatarHtml } from '../../avatars.js';
 import { playerStats, inPeriod, gameState } from '../../../engine/stats.js';
 import { drinkTally, averageByDrinks } from '../../../engine/alcohol.js';
 import { refresh, backFrom, go } from '../../nav.js';
-import { label, defOf } from '../../../engine/glossary.js';
+import { label, shortLabel, defOf } from '../../../engine/glossary.js';
 import { board, countOf, tally, currentPeriod, pickedBoard } from '../stats.js';
 import { gameDefis } from '../../../engine/defis.js';
 import { cricketPlayerStats } from '../../../engine/cricket.js';
@@ -303,8 +303,9 @@ function cricketBlock(pid) {
   const mpr = c.mpr === null ? '—' : (Math.round(c.mpr * 100) / 100).toFixed(2).replace('.', ',');
   return `${sec('Cricket', 'cricket')}
     ${infoBox('cricket', '<b>MPR</b> : marques par volée de 3 fléchettes (celles qui ferment une cible et celles qui rapportent des points). <b>Meilleure volée</b> : le plus de marques en une volée (9 au plus). Le Cricket est compté à part : il n\'entre dans aucun autre chiffre de cette page.')}
-    <div class="kpis"><div class="kpi" data-k="ckmpr"><small>MPR</small><b>${mpr}</b></div><div class="kpi" data-k="ckwon"><small>Victoires</small><b>${c.won}<small> / ${c.played}</small></b></div>
-      <div class="kpi" data-k="ckbest"><small>Meilleure volée</small><b>${c.best}<small> marques</small></b></div><div class="kpi" data-k="ckdarts"><small>Fléchettes</small><b>${c.darts}</b></div></div>`;
+    <div class="kpis"><div class="kpi" data-k="ckmpr"><small>MPR</small><b>${mpr}</b></div><div class="kpi" data-k="ckwon"><small>Victoires</small><b>${c.won}<small> / ${c.finished}</small></b></div>
+      <div class="kpi" data-k="ckbest"><small>Meilleure volée</small><b>${c.best}<small> marques</small></b></div><div class="kpi" data-k="ckdarts"><small>Fléchettes</small><b>${c.darts}</b></div></div>
+    ${c.abandoned ? `<p class="note">${plural(c.abandoned, 'partie abandonnée', 'parties abandonnées')} : hors des victoires et de leur total.</p>` : ''}`;
 }
 
 /**
@@ -440,11 +441,11 @@ export function playerGamesHtml(pid) {
         ${sec('Le plus de 1', 'uns')}
         ${infoBox('uns', 'Fléchettes tombées dans le 1 sur la période. Le roi des uns est le joueur qui en a le plus (classement « Le plus de 1 »). Le badge « Roi des uns (à vie) », lui, compte toutes les parties depuis toujours, quelle que soit la période.')}
         ${onesKpi(games, pid, st)}`)}
-      ${pfold('pp-precision', 'Précision', `triples ${pct(st.tripleRate)} · doubles ${pct(st.doubleHitRate)}`, `
+      ${pfold('pp-precision', 'Précision', `triples ${pct(st.tripleRate)} · ${shortLabel('doubleHitRate').toLowerCase()} ${pct(st.doubleHitRate)}`, `
         ${infoBox('precision', `<b>${label('tripleRate')}</b> : ${defOf('tripleRate')} <b>${label('doubleHitRate')}</b> : ${defOf('doubleHitRate')} <b>${label('checkoutRate')}</b> : ${defOf('checkoutRate')}`)}
         <div class="kpis">${k('triple', `${label('tripleRate')} ${infoBtn('precision')}`, pct(st.tripleRate))}${k('double', label('doubleHitRate'), pct(st.doubleHitRate))}${k('checkout', label('checkoutRate'), pct(st.checkoutRate))}
           ${k('t20', 'Triples 20', st.segments[20][2])}${k('bulls', `${label('bulls')} (25 · 50)`, st.segments[25][0] + st.segments[25][1])}
-          ${k('misses', label('offRate'), `${st.segments.miss}<small> / ${st.segments.total} fl.</small>`, 'wide')}</div>`)}
+          ${k('misses', label('misses'),`${st.segments.miss}<small> / ${st.segments.total} fl.</small>`, 'wide')}</div>`)}
       ${pfold('pp-finition', 'Finition', `meilleure ${int(st.bestFinish)}`, `
         <div class="kpis">${k('bestFinish', label('bestFinish'), int(st.bestFinish))}${k('shortest', label('shortestLeg'), `${st.shortestLeg ?? '—'}${st.shortestLeg ? '<small> fl.</small>' : ''}`)}</div>`)}
       ${pfold('pp-defis', 'Défis', d.n ? `${d.ok} réussis sur ${d.n}` : 'aucun', d.n ? `
@@ -458,7 +459,7 @@ export function playerGamesHtml(pid) {
         ${fold('worst', 'Pire volée de chaque partie', st.perGame.length, worstPerGame(st.perGame))}`)}
       ${pfold('pp-face', 'Face-à-face', plural(heads.length, 'adversaire', 'adversaires'), h2h ? `<ul class="h2h">${h2h}</ul>` : '')}
       ${pfold('pp-verres', 'Au fil des verres', 'moyenne selon les verres bus', drinks)}
-      ${pfold('pp-cricket', 'Cricket', ck.played ? `MPR ${ck.mpr === null ? '—' : (Math.round(ck.mpr * 100) / 100).toFixed(2).replace('.', ',')} · ${ck.won} / ${ck.played}` : '', cricketBlock(pid))}
+      ${pfold('pp-cricket', 'Cricket', ck.played ? `MPR ${ck.mpr === null ? '—' : (Math.round(ck.mpr * 100) / 100).toFixed(2).replace('.', ',')} · ${ck.won} / ${ck.finished}${ck.abandoned ? ` · ${plural(ck.abandoned, 'abandon', 'abandons')}` : ''}` : '', cricketBlock(pid))}
       ${pfold('pp-cible', 'Carte de la cible', `${st.segments.total} fl. · ${st.segments.miss} à côté`, `
         ${infoBox('cible', 'Chaque fléchette lancée sur la période, par zone : plus la case est foncée, plus elle a été touchée.')}
         ${board(st.segments, { counts: true })}

@@ -10,7 +10,7 @@ import { avatarHtml } from '../avatars.js';
 import { refresh, backFrom, go } from '../nav.js';
 import { playerStats } from '../../engine/stats.js';
 import { label } from '../../engine/glossary.js';
-import { recordsOf } from '../../engine/records.js';
+import { recordsOfPlayer } from '../../engine/records.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
 import { playerBadges, BADGES, TIER_NAMES } from '../../engine/badges.js';
 import { TRAIN_BADGES, TRAIN_BADGE_KEYS, badgeValueText, tierText } from '../../engine/trainbadges.js';
@@ -103,7 +103,7 @@ function resumeHtml(p) {
   else if (ck.played) cells.push(cell('played', label('played'), ck.played), cell('won', label('won'), ck.won));
   if (trs.length) cells.push(cell('level', 'Niveau entr.', `<span class="lvw">${LEVELS[levelOf(allTrainings(), p.id).level]}</span>`));
   cells.push(cell('badges', 'Badges', `${b.got}<small> / ${b.total}</small>`));
-  const rec = recordsOf(games, p.id); // lot B : valeur, date et source d'un record viennent de la même fonction
+  const rec = recordsOfPlayer(games, p.id); // lot B : valeur, date et source d'un record viennent de la même fonction
   const row = (label, r, fmt = String) => (!r || !r.value ? '' : `<li><span class="rl">${label}</span><b>${fmt(r.value)}</b><small>${shortDate(r.at)}</small></li>`);
   const recs = [row(label('bestVisit'), rec.visit), row('Meilleure moyenne', rec.avg, avg),
     row(label('shortestLeg'), rec.leg, v => `${v} fl.`), row(label('bestFinish'), rec.fin)].join('');

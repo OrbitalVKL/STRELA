@@ -14,7 +14,7 @@
 import { PAGE_W, PAGE_H } from './sheet.js';
 import { mix } from './theme.js';
 import { litersText, drinksText } from '../engine/alcohol.js';
-import { label } from '../engine/glossary.js';
+import { label, shortLabel } from '../engine/glossary.js';
 import { DEFIS } from '../engine/defis.js';
 
 const LW = 794, LH = 1123, MX = 34;
@@ -487,8 +487,8 @@ function pageD(x, m, who, extra) {
     [label('busts').toUpperCase(), r => r.busts, r => r.busts, -1], [label('tripleRate').toUpperCase(), r => pct(r.tripleRate), r => r.tripleRate, 1],
     [label('doubleHitRate').toUpperCase(), r => pct(r.doubleHitRate), r => r.doubleHitRate, 1], [label('checkoutRate').toUpperCase(), r => pct(r.checkoutRate), r => r.checkoutRate, 1], [label('bestFinish').toUpperCase(), r => r.bestFinish || '—', r => r.bestFinish, 1],
     [label('shortestLeg').toUpperCase(), r => (r.shortestLeg ? `${r.shortestLeg} fl.` : '—'), r => (r.shortestLeg ? -r.shortestLeg : null), 1],
-    ['FLÉCHETTES', r => r.darts, r => r.darts, 0], [label('ones').toUpperCase(), r => r.ones, r => r.ones, 0], [label('bulls').toUpperCase(), r => r.bulls, r => r.bulls, 1],
-    ['TRIPLES 20', r => r.t20, r => r.t20, 1], [label('offRate').toUpperCase(), r => r.misses, r => r.misses, -1],
+    ['FLÉCHETTES', r => r.darts, r => r.darts, 0], [shortLabel('ones').toUpperCase(), r => r.ones, r => r.ones, 0], [label('bulls').toUpperCase(), r => r.bulls, r => r.bulls, 1],
+    ['TRIPLES 20', r => r.t20, r => r.t20, 1], [label('misses').toUpperCase(), r => r.misses, r => r.misses, -1],
     ['DÉFIS RÉUSSIS', r => (r.defisOk + r.defisKo ? `${r.defisOk} / ${r.defisOk + r.defisKo}` : '—'), r => r.defisOk, 1],
     ['BADGES', r => badgesOf(r.id), r => badgesOf(r.id), 1], ['VERRES 25 CL', r => r.tally.glasses, r => r.tally.glasses, 0], ['PINTES', r => r.tally.pints, r => r.tally.pints, 0],
   ];

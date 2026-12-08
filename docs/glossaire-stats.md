@@ -20,6 +20,7 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `tripleRate` | Fléchettes dans un triple | ↑ | Fléchettes tombées dans un triple ÷ toutes les fléchettes lancées. | `stats.js › playerStats.tripleRate` |
 | `busts` | Busts | ↓ | Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double) : elles comptent 0 point. | `stats.js › playerStats.busts` |
 | `offRate` | Hors cible | ↓ | Part des fléchettes tombées hors de la cible (à côté, sur le bord ou par terre). | `indicators.js › x01Indicators.offRate` |
+| `misses` | Fléchettes hors cible | ↓ | Nombre de fléchettes tombées hors de la cible (à côté, sur le bord ou par terre). | `indicators.js › x01Indicators.misses` |
 | `bestFinish` | Plus grosse finition | ↑ | Le plus grand reste fini en une seule volée. | `indicators.js › x01Indicators.bestFinish` |
 | `shortestLeg` | Manche la plus courte | ↓ | Le moins de fléchettes lancées par le joueur dans une manche qu'il a gagnée. | `indicators.js › x01Indicators.shortestLeg` |
 | `tons` | Volées à 100+ | ↑ | Volées de 100 points et plus, 140+ et 180 compris (ton + ton40 + max). | `indicators.js › x01Indicators.tons` |
@@ -40,6 +41,6 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 - **Séances mises de côté** (`excluded`) : exclues de tout chiffre, compte, niveau et record (`countedTrainings`, engine/training.js).
 - **Habitude** (`habit`) : `habit(values)` = moyenne des valeurs connues ; `habitOf(kind, liste, joueur, options)` = moyenne de toutes les parties précédentes du joueur hors soirée en cours (séances : toutes les séances précédentes du même exercice, hors celle affichée) ; `compare(valeur, habitude, sens)` → { value, habit, delta, sense: 'mieux' | 'moins' | 'egal' | null }. Source : `src/engine/habit.js`.
 - **Forme du soir** : moyenne de la soirée comparée à l'habitude (`formOfEvening`, engine/evolution.js), même base aux Stats et au tableau de bord de soirée.
-- **Record** : valeur + date + source viennent d'une seule fonction (`recordsOf`, engine/records.js) ; à valeur égale, la première partie qui l'a atteint.
+- **Record** : valeur + date + source viennent d'une seule fonction (`recordsOfPlayer`, engine/records.js) ; à valeur égale, la première partie qui l'a atteint.
 - **Période par défaut** : « tout » partout (Stats, infos, entraînement, profil).
 - **Roi des uns** : le classement « Le plus de 1 » suit la période affichée ; le badge « Roi des uns (à vie) » cumule toutes les parties.

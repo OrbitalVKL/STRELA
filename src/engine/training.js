@@ -864,7 +864,7 @@ export function analyzeGame(rec) {
       v.darts.forEach((d, i) => { finishFlags.push(suggestCheckout(left, st.setup.outMode, 1) ? (v.finish && i === v.darts.length - 1 ? 2 : 1) : 0); left -= dartValue(d); });
     }
     extra.finishFlags = finishFlags;
-    Object.assign(extra, { average: ps.average, first9: ps.first9, finishDarts: ps.doubleDarts, finishHits: ps.doubleHits, finishRate: ps.doubleRate, checkoutRate: ps.checkoutRate,
+    Object.assign(extra, { average: ps.average, first9: ps.first9, finishDarts: ps.doubleDarts, finishHits: ps.doubleHits, finishRate: ps.doubleRate, checkoutRate: ps.checkoutRate, checkouts: ps.checkouts, checkoutChances: ps.checkoutChances,
       bestVisit: ps.bestVisit, ton: ps.ton, ton40: ps.ton40, max: ps.max, busts: ps.busts, remaining: st.done ? 0 : gs.remaining[0], legsDone: gs.legsWon[0] });
     extra.legs = gs.legs.map((l, i) => {
       const last = i === gs.legs.length - 1;

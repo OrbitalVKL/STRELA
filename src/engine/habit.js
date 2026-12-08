@@ -28,7 +28,10 @@ export function previousGames(games, pid, { exclude = [], eveningId = null, befo
 
 /** Séances précédentes du même joueur et du même exercice que `rec`, hors `rec` et hors mises de côté, de la plus ancienne. */
 export function previousSessions(list, rec) {
+  // X01 en solo : on ne compare qu'à départ égal (301 avec 301) ; sans départ lisible sur la séance, ancien comportement.
+  const start = rec.exercise === 'x01' && rec.game && Number.isFinite(rec.game.startScore) ? rec.game.startScore : null;
   return countedTrainings(list).filter(x => x.id !== rec.id && x.player === rec.player && x.exercise === rec.exercise && x.darts.length
+    && (start === null || (x.game && x.game.startScore === start))
     && Number.isFinite(x.endedAt) && x.startedAt < rec.startedAt).sort((a, b) => a.startedAt - b.startedAt);
 }
 

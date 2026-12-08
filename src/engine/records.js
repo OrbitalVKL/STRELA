@@ -20,7 +20,7 @@ export function recordsFromIndicators(x) {
 }
 
 /** Records datés d'un joueur sur une liste de parties X01 (abandonnées comprises pour les volées). */
-export function recordsOf(games, playerId) {
+export function recordsOfPlayer(games, playerId) {
   const ok = games.filter(g => { try { computeState(g.config, g.darts); return true; } catch (e) { return false; } });
   return recordsFromIndicators(x01Indicators(x01Sources('p', { games: ok }, playerId), playerId));
 }
@@ -28,7 +28,7 @@ export function recordsOf(games, playerId) {
 /** Records d'un joueur sur une liste de parties closes : { games, bestVisit, bestAverage, shortestLeg, bestFinish } (valeurs seules). */
 export function playerRecords(games, playerId) {
   const ok = games.filter(g => { try { computeState(g.config, g.darts); return true; } catch (e) { return false; } });
-  const r = recordsOf(ok, playerId);
+  const r = recordsOfPlayer(ok, playerId);
   return {
     games: ok.filter(g => g.darts.length && g.config.players.includes(playerId) && computeState(g.config, g.darts).visits.some(v => v.player === g.config.players.indexOf(playerId))).length,
     bestVisit: r.visit ? r.visit.value : 0, bestAverage: r.avg ? r.avg.value : null, shortestLeg: r.leg ? r.leg.value : null, bestFinish: r.fin ? r.fin.value : 0,

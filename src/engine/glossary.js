@@ -34,6 +34,8 @@ export const GLOSSARY = Object.freeze({
     def: 'Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double) : elles comptent 0 point.' },
   offRate: { label: 'Hors cible', short: 'Hors cible', unit: '%', dir: -1, src: 'indicators.js › x01Indicators.offRate',
     def: 'Part des fléchettes tombées hors de la cible (à côté, sur le bord ou par terre).' },
+  misses: { label: 'Fléchettes hors cible', short: 'Hors cible', unit: 'fl.', dir: -1, src: 'indicators.js › x01Indicators.misses',
+    def: 'Nombre de fléchettes tombées hors de la cible (à côté, sur le bord ou par terre).' },
   bestFinish: { label: 'Plus grosse finition', short: 'Plus grosse fin.', unit: 'pts', dir: 1, src: 'indicators.js › x01Indicators.bestFinish',
     def: 'Le plus grand reste fini en une seule volée.' },
   shortestLeg: { label: 'Manche la plus courte', short: 'Manche courte', unit: 'fl.', dir: -1, src: 'indicators.js › x01Indicators.shortestLeg',

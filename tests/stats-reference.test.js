@@ -80,9 +80,9 @@ test('cricketIndicators : parties et séances solo, mêmes valeurs que cricketPl
 });
 
 test('RÈGLE i : un record = une valeur, une date, une source (la première partie qui l\'atteint)', async () => {
-  const { recordsOf, playerRecords } = await import('../src/engine/records.js');
+  const { recordsOfPlayer, playerRecords } = await import('../src/engine/records.js');
   const { honours } = await import('../src/engine/badges.js');
-  const r = recordsOf(games, 'A');
+  const r = recordsOfPlayer(games, 'A');
   assert.deepEqual({ value: r.visit.value, at: r.visit.at, ref: r.visit.ref }, { value: 180, at: 1000, ref: { kind: 'game', id: 'g1', visit: 0 } },
     'quatre volées à 180 : le record est celui de g1, la première');
   assert.deepEqual([r.fin.value, r.fin.at, r.leg.value, r.leg.at, r.avg.value, r.avg.at], [22, 1000, 7, 1000, 129, 1000]);

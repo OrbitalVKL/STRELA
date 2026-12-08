@@ -28,6 +28,7 @@ import { heatCounts, levelOf, LEVELS, goalOf, countedTrainings } from '../../eng
 import { TRAIN_BADGES, TIER_NAMES } from '../../engine/trainbadges.js';
 import { dartSetSummary } from '../../engine/dartsets.js';
 import { playerStats } from '../../engine/stats.js';
+import { label as glossLabel } from '../../engine/glossary.js';
 import { trainingDartLabel } from '../../engine/training.js';
 import { deliverFile } from './printsheet.js';
 import { pdfFromJpegs, sheetFonts } from '../sheet.js';
@@ -331,10 +332,11 @@ export function trainStatsHtml(pid) {
   const kpis = [];
   if (ui.source !== 'parties' && exIsGame()) {
     const gp = played.map(r => gameSetPart(r));
-    const fin = gp.reduce((n, x) => n + x.fin, 0), finHits = gp.reduce((n, x) => n + x.finHits, 0);
+    // Lot B (revue) : « Réussite au double de fin » (par chance de finir en une volée), le même chiffre que le détail d'une séance.
+    const fin = played.reduce((n, r) => n + (an(r).extra.checkoutChances || 0), 0), finHits = played.reduce((n, r) => n + (an(r).extra.checkouts || 0), 0);
     kpis.push(ui.exercise === 'x01' ? k('average', 'Moyenne sur 3 fléchettes', dec1(gameValue(gp)), 'hero wide') : k('mpr', 'Marques par volée (MPR)', dec2(gameValue(gp)), 'hero wide'));
     kpis.push(k('sessions', 'Séances', String(sessions.length)));
-    if (ui.exercise === 'x01') kpis.push(k('finish', 'Finition', fin ? `${pctOf(finHits / fin)}<small> · ${finHits}/${fin}</small>` : '—'));
+    if (ui.exercise === 'x01') kpis.push(k('finish', glossLabel('checkoutRate'), fin ? `${pctOf(finHits / fin)}<small> · ${finHits}/${fin}</small>` : '—'));
   } else if (ui.source !== 'parties') {
     const d = distOf(parts);
     kpis.push(k('prec', 'Précision · écart moyen à la cible', d === null ? '—' : `${dec1(d / 10)}<small> cm</small>`, 'hero wide'));
