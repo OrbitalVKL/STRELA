@@ -75,7 +75,7 @@ await page.setContent(`<!doctype html><html data-theme="dark"><head><base href="
   .rule2 { align-self: stretch; height: 1px; background: var(--faint); }
 </style></head><body><div class="g"><div class="art">${icon}</div>
 <div class="txt"><div class="band">STRELA</div><div class="sub">Compteur de fléchettes X01</div><div class="rule2"></div>
-<div class="dim2">301 · 501 · 701 — hors ligne, tout reste sur le téléphone</div></div></div></body></html>`);
+<div class="dim2">101 à 701 — hors ligne, tout reste sur le téléphone</div></div></div></body></html>`);
 await page.evaluate(() => document.fonts.ready);
 await page.waitForTimeout(300);
 writeFileSync(join(OUT, 'presentation-1024x500.jpg'), await page.screenshot({ type: 'jpeg', quality: 92 }));

@@ -16,7 +16,7 @@
 //                   reject { seq, id, reason }                  (demande refusée)
 //                   kick { seq, reason }                        (exclu du salon)
 
-export const PROTO = 1;
+export const PROTO = 2; // 2 : départs 101 et 201 (un invité plus ancien est refusé « version »)
 export const MAX_PHONES = 4;
 
 /** Alphabet des codes de salon : sans 0 / O, 1 / I / L, ni voyelles (pas de mots). */

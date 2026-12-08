@@ -18,6 +18,18 @@
 import { dartError, dartValue, isDouble, makeDart } from './darts.js';
 
 export const START_SCORES = Object.freeze([101, 201, 301, 501, 701]);
+/** Départ minimal pour les records « manche la plus courte », « meilleure moyenne », « meilleur départ » (0.27.1) :
+ * un 101 ou un 201 compte dans les autres stats mais ferait des records trop faciles. */
+export const RECORD_MIN_START = 301;
+/** La partie (config) compte-t-elle pour ces trois records, pour le joueur de rang `p` ? Départ de base ≥ 301 et, au
+ * handicap, départ du joueur ≥ 301 aussi (un joueur parti de 101 finirait en 3 fléchettes). */
+export function countsForRecords(config, p = -1) {
+  if (!config || !(config.startScore >= RECORD_MIN_START)) return false;
+  if (Array.isArray(config.starts) && p >= 0 && !(config.starts[p] >= RECORD_MIN_START)) return false;
+  return true;
+}
+/** Départ suivant au bouton de handicap (newgame.js) : 101 → 201 → 301 → 501 → 701 → 101. Valeur inconnue → 101. */
+export const nextStart = cur => START_SCORES[(START_SCORES.indexOf(cur) + 1) % START_SCORES.length];
 export const OUT_SINGLE = 'single';
 export const OUT_DOUBLE = 'double';
 export const MIN_PLAYERS = 1;

@@ -1,7 +1,8 @@
 // Départs 101 et 201 (0.27.1) : moteur, configurations acceptées, sauvegarde, anciennes parties, filtre « départ ».
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeState, START_SCORES, X01Error, EVENTS } from '../src/engine/x01.js';
+import { computeState, START_SCORES, X01Error, EVENTS, nextStart } from '../src/engine/x01.js';
+import { x01Indicators, x01Sources } from '../src/engine/indicators.js';
 import { suggestCheckout } from '../src/engine/checkout.js';
 import { playerStats, filterByStart } from '../src/engine/stats.js';
 import { cleanGame } from '../src/engine/training.js';
@@ -79,4 +80,51 @@ test('sauvegarde : aller-retour d\'une partie à 101 et d\'une ancienne à 301',
   const plan = importPlan({ players: [], games: [], current: null, display: {}, lastSetup: null }, b, 'replace');
   assert.deepEqual(plan.state.games.map(g => g.config.startScore), [101, 301]);
   assert.equal(plan.state.lastSetup.startScore, 201);
+});
+
+test('finitions : 101 en double (T17 + bull), 201 en double impossible, 101 en sortie simple', () => {
+  assert.deepEqual(suggestCheckout(101, 'double', 3).map(d => [d.segment, d.multiplier]), [[17, 3], [25, 2]]);
+  assert.equal(suggestCheckout(201, 'double', 3), null, '201 dépasse 170');
+  const simple = suggestCheckout(101, 'single', 3);
+  assert.ok(simple && simple.length <= 3);
+  assert.equal(simple.reduce((n, d) => n + (d.segment === 25 ? 25 * d.multiplier : d.segment * d.multiplier), 0), 101);
+});
+
+test('handicap : le bouton fait le tour des cinq départs', () => {
+  const tour = [];
+  let v = 101;
+  for (let i = 0; i < 6; i++) { tour.push(v); v = nextStart(v); }
+  assert.deepEqual(tour, [101, 201, 301, 501, 701, 101]);
+  assert.equal(nextStart(401), 101, 'valeur inconnue : repart de 101');
+  const s = computeState(cfg(501, { players: ['A', 'B', 'C', 'D', 'E'], starts: [101, 201, 301, 501, 701] }));
+  assert.deepEqual(s.remaining, [101, 201, 301, 501, 701]);
+});
+
+test('filterByStart au handicap : départ du joueur demandé, sinon celui de la partie, non numérique = tout', () => {
+  const g = { id: 'h', config: cfg(501, { starts: [101, 701] }) };
+  assert.equal(filterByStart([g], 101, 'A').length, 1);
+  assert.equal(filterByStart([g], 701, 'A').length, 0);
+  assert.equal(filterByStart([g], 701, 'B').length, 1);
+  assert.equal(filterByStart([g], 501).length, 1, 'sans joueur : config.startScore');
+  assert.equal(filterByStart([g], 101).length, 0);
+  assert.equal(filterByStart([g], 'abc').length, 1, 'valeur non numérique : tout garder');
+});
+
+test('records : une partie à 101 ou 201 ne bat ni manche courte, ni moyenne, ni meilleur départ', () => {
+  const mk = (id, startedAt, start, darts) => ({ id, startedAt, endedAt: startedAt + 1, config: cfg(start, { players: ['A'] }), darts: ds(darts), validated: 9, abandoned: false });
+  const long = mk('g1', 1000, 501, 'T20 T20 T20  T20 T20 T20  T20 T20 T20  T20 T20 S1  D20 D20 D20  S1 S1 S1  T1 T1 D1');
+  const g501 = mk('g2', 2000, 301, 'T20 T20 S20  T20 T20 D20');
+  const g101 = mk('g3', 3000, 101, 'T20 T11 D4');
+  const x = x01Indicators(x01Sources('p', { games: [long, g501, g101].filter(g => { try { computeState(g.config, g.darts); return true; } catch (e) { return false; } }) }, 'A'), 'A');
+  assert.notEqual(x.shortestLeg && x.shortestLeg.ref.id, 'g3');
+  assert.notEqual(x.bestAverage && x.bestAverage.ref.id, 'g3');
+  assert.notEqual(x.bestFirst9 && x.bestFirst9.ref.id, 'g3');
+  const seul = x01Indicators(x01Sources('p', { games: [g101] }, 'A'), 'A');
+  assert.equal(seul.shortestLeg, null);
+  assert.equal(seul.bestAverage, null);
+  assert.equal(seul.bestFirst9, null);
+  assert.ok(seul.bestVisit, 'la meilleure volée compte toujours');
+  const hand = mk('g4', 4000, 501, 'T20 T11 D4');
+  hand.config = { ...hand.config, starts: [101] };
+  assert.equal(x01Indicators(x01Sources('p', { games: [hand] }, 'A'), 'A').shortestLeg, null, 'handicap : départ du joueur à 101');
 });

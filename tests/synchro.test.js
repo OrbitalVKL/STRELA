@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toCloud, fromCloud, fingerprint, mapRecordIds, cloudType } from '../src/engine/sync.js';
-import { CLOUD_FORMAT } from '../src/engine/cloud.js';
+import { CLOUD_FORMAT, CLOUD_FORMAT_MAX } from '../src/engine/cloud.js';
 
 const ME = 'aaaaaaaa-0000-4000-8000-000000000001';
 const MATH = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -56,7 +56,7 @@ test('réception chez Mathilde : elle-même, son ami, un joueur sans compte, un 
 
 test('réception : suppression, format trop récent, illisible', () => {
   assert.deepEqual(fromCloud({ id: 'g1', etat: 'supprimee', createur: ME, donnees: null }, { me: MATH }), { action: 'delete', id: 'g1', createur: ME });
-  assert.deepEqual(fromCloud({ id: 'g2', etat: 'terminee', fmt: CLOUD_FORMAT + 1, donnees: {} }, { me: MATH }), { action: 'tooNew', id: 'g2', fmt: CLOUD_FORMAT + 1 });
+  assert.deepEqual(fromCloud({ id: 'g2', etat: 'terminee', fmt: CLOUD_FORMAT_MAX + 1, donnees: {} }, { me: MATH }), { action: 'tooNew', id: 'g2', fmt: CLOUD_FORMAT_MAX + 1 });
   assert.equal(fromCloud({ id: 'g3', etat: 'terminee', fmt: 1, donnees: { kind: 'game', rec: { id: 'autre' } } }, { me: MATH }).action, 'skip');
   assert.equal(fromCloud({ id: 'g4', etat: 'terminee', fmt: 1, donnees: { kind: 'game', rec: { id: 'g4', config: {} } } }, { me: MATH }).action, 'skip');
   assert.equal(fromCloud(null).action, 'skip');
@@ -70,4 +70,21 @@ test('empreintes et traduction', () => {
   const g = mapRecordIds({ ...game, online: { code: 'BCD23', me: 'pG', host: 'pTsia' } }, 'game', { pG: 'x', pTsia: 'y' });
   assert.deepEqual(g.online, { code: 'BCD23', me: 'x', host: 'y' });
   assert.deepEqual(g.drinks, { y: [{ t: 5 }] });
+});
+
+test('format : un départ 101 ou 201 part en fmt 2, le reste en fmt 1 ; un client ancien répond tooNew', () => {
+  const at = (startScore, extra = {}) => toCloud({ ...game, config: { ...game.config, startScore, ...extra } }, 'game');
+  assert.equal(at(501).fmt, 1);
+  assert.equal(at(301).fmt, 1);
+  assert.equal(at(101).fmt, 2);
+  assert.equal(at(201).fmt, 2);
+  assert.equal(at(501, { starts: [501, 101, 501] }).fmt, 2, 'handicap : un départ à 101');
+  const tr = { id: 't1', startedAt: 1, endedAt: 2, player: 'pG', exercise: 'x01', mode: 'jeu', darts: [] };
+  assert.equal(toCloud({ ...tr, game: { startScore: 201 } }, 'training').fmt, 2);
+  assert.equal(toCloud({ ...tr, game: { startScore: 501 } }, 'training').fmt, 1);
+  assert.equal(CLOUD_FORMAT_MAX, 2);
+  const row = { ...at(101), createur: ME, maj: 1, id: 'g1', donnees: { ...at(101).donnees, rec: { ...game, config: { ...game.config, startScore: 101 } } } };
+  assert.equal(fromCloud(row, { me: MATH }).action, 'put', 'client à jour : lu');
+  assert.deepEqual(fromCloud(row, { me: MATH, maxFormat: 1 }), { action: 'tooNew', id: 'g1', fmt: 2 }, 'client ancien : trop récent');
+  assert.equal(fromCloud({ ...row, fmt: 3 }, { me: MATH }).action, 'tooNew');
 });

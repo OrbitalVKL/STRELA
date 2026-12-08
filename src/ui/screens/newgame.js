@@ -6,7 +6,7 @@ import { store, activePlayers, playerById, startGame, currentState, startCricket
 import { rulesText } from './cricket.js';
 import { esc, ico, topBar } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
-import { START_SCORES, MAX_PLAYERS } from '../../engine/x01.js';
+import { START_SCORES, MAX_PLAYERS, nextStart } from '../../engine/x01.js';
 import { go, refresh } from '../nav.js';
 
 function draft() {
@@ -118,7 +118,7 @@ export const actions = {
     const d = draft();
     d.starts = { ...(d.starts || {}) };
     const cur = d.starts[id] || d.startScore;
-    d.starts[id] = START_SCORES[(START_SCORES.indexOf(cur) + 1) % START_SCORES.length];
+    d.starts[id] = nextStart(cur);
     refresh();
   },
   out(v) { draft().outMode = v; refresh(); },

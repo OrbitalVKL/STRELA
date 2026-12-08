@@ -22,7 +22,7 @@ Compteur de fléchettes X01 hors ligne : saisie rapide, finitions, stats.
 ## Description longue (4 000 caractères au plus)
 
 ```
-Strela compte vos parties de fléchettes en X01 (301, 501, 701), sans compte, sans publicité et sans connexion : tout reste sur le téléphone.
+Strela compte vos parties de fléchettes en X01 (101 à 701), sans compte, sans publicité et sans connexion : tout reste sur le téléphone.
 
 SAISIE RAPIDE
 • Un pavé de grandes touches pour les simples, doubles et triples, utilisable d'une main entre deux volées.
