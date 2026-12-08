@@ -13,7 +13,7 @@ import { store, saveCloudKey, profilePlayer, applyReceived, friendPlayers, finis
 import { addSyncStep, cloudAccount } from './cloud.js';
 import { log } from './journal.js';
 import { toCloud, fromCloud, fingerprint } from '../engine/sync.js';
-import { CLOUD_FORMAT } from '../engine/cloud.js';
+import { CLOUD_FORMAT_MAX } from '../engine/cloud.js';
 
 const cs = () => store.cloudSync || {};
 /** 0.24.1 : version de la reprise complète faite une fois (monter ce nombre = tout recevoir de nouveau chez tous). */
@@ -114,16 +114,19 @@ async function receive(call, me) {
   // ancienne fiche) ; `full` : bouton RESYNCHRONISER de la fiche d'un ami. Rien en double : chaque reçue remplace la
   // copie d'ici de même identifiant.
   const full = cs().full || (cs().resync || 0) < RESYNC;
-  if (full || cs().friendsKey !== friendsKey || (tooNew && tooNew <= CLOUD_FORMAT)) cursor = { maj: 0, id: '' };
+  if (full || cs().friendsKey !== friendsKey || (tooNew && tooNew <= CLOUD_FORMAT_MAX)) cursor = { maj: 0, id: '' };
   const me0 = profilePlayer();
   const friends = Object.fromEntries(friendPlayers().map(p => [p.friend, p.id]));
+  // Lignes d'un format que ce client ne lit pas : le curseur avance quand même, mais `tooNew` (format le plus haut vu)
+  // fait tout relire dès qu'une mise à jour sait le lire (ligne 117).
+  let newestFmt = 0;
   let total = 0, newer = 0, games = 0, trs = 0, deleted = 0;
   const byFriend = {};
   for (let page = 0; page < 50; page++) {
     const r = await call('strela_recevoir', { p_depuis: cursor.maj, p_apres_id: cursor.id });
     const rows = (r && Array.isArray(r.parties)) ? r.parties : [];
     const items = rows.map(row => fromCloud(row, { me, meLocal: me0 ? me0.id : null, friends }));
-    newer += items.filter(x => x.action === 'tooNew').length;
+    for (const x of items) if (x.action === 'tooNew') { newer++; newestFmt = Math.max(newestFmt, x.fmt || 0); }
     const c = applyReceived(items);
     total += c.put + c.deleted;
     games += c.games; trs += c.trainings; deleted += c.deleted;
@@ -133,7 +136,7 @@ async function receive(call, me) {
     saveCs({ cursor, friendsKey });
     if (!rows.length || (r && r.complet)) break;
   }
-  saveCs({ tooNew: newer ? CLOUD_FORMAT + 1 : null, tooNewCount: newer, resync: RESYNC, full: false, ...(full ? { fullAt: Date.now() } : {}) });
+  saveCs({ tooNew: newer ? Math.max(newestFmt, CLOUD_FORMAT_MAX + 1) : null, tooNewCount: newer, resync: RESYNC, full: false, ...(full ? { fullAt: Date.now() } : {}) });
   if (total) log('cloud', `réception : ${games} partie(s), ${trs} séance(s)${deleted ? `, ${deleted} suppression(s)` : ''}${full ? ' (tout repris)' : ''}`);
   for (const [uuid, k] of Object.entries(byFriend)) {
     const p = store.players.find(q => q.friend === uuid);

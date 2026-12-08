@@ -7,7 +7,21 @@
 // ami) devient « u:<uuid> » et les joueurs sans compte gardent l'identifiant de leur téléphone, tous deux rangés en
 // joueurs distants (comme les adversaires en ligne du lot 9.2).
 
-import { CLOUD_FORMAT, isUuid } from './cloud.js';
+import { CLOUD_FORMAT, CLOUD_FORMAT_MAX, isUuid } from './cloud.js';
+
+/** Départs que les clients d'avant le format 2 ne savent pas lire. */
+const NEW_STARTS = [101, 201];
+
+/**
+ * Format d'un enregistrement : 2 si un départ vaut 101 ou 201 (départ de la partie, départ de handicap `starts`, ou
+ * départ du jeu X01 d'une séance), sinon 1 : les anciens clients continuent de tout recevoir.
+ */
+export function recordFormat(rec, kind) {
+  const starts = kind === 'training'
+    ? [rec.game && rec.game.startScore]
+    : [rec.config && rec.config.startScore, ...((rec.config && Array.isArray(rec.config.starts)) ? rec.config.starts : [])];
+  return starts.some(v => NEW_STARTS.includes(v)) ? 2 : CLOUD_FORMAT;
+}
 
 /** Empreinte d'une valeur (FNV-1a 32 bits sur son JSON) : ce qui a déjà été envoyé tel quel n'est pas renvoyé. */
 export function fingerprint(x) {
@@ -51,7 +65,7 @@ export function toCloud(rec, kind, { links = {}, names = {} } = {}) {
     id: rec.id,
     type: cloudType(rec, kind),
     jeu: kind === 'training' ? String(rec.exercise || '') : rec.config.game === 'cricket' ? 'cricket' : 'x01',
-    fmt: CLOUD_FORMAT,
+    fmt: recordFormat(rec, kind),
     etat: rec.abandoned || rec.stopped ? 'abandonnee' : 'terminee',
     debut: rec.startedAt,
     fin: rec.endedAt ?? rec.startedAt,
@@ -66,11 +80,11 @@ export function toCloud(rec, kind, { links = {}, names = {} } = {}) {
  *   | { action: 'put', id, kind, rec (identifiants traduits, `owner` = créateur sauf si c'est moi), remotes: [{ id, name, avatar }] }
  *   ctx.me : mon UUID ; ctx.meLocal : identifiant local du joueur de mon profil ; ctx.friends : { UUID → identifiant local }
  */
-export function fromCloud(row, { me, meLocal = null, friends = {} } = {}) {
+export function fromCloud(row, { me, meLocal = null, friends = {}, maxFormat = CLOUD_FORMAT_MAX } = {}) {
   if (!row || typeof row.id !== 'string') return { action: 'skip', id: null, why: 'illisible' };
   const id = row.id;
   if (row.etat === 'supprimee') return { action: 'delete', id, createur: row.createur };
-  if (Number.isInteger(row.fmt) && row.fmt > CLOUD_FORMAT) return { action: 'tooNew', id, fmt: row.fmt };
+  if (Number.isInteger(row.fmt) && row.fmt > maxFormat) return { action: 'tooNew', id, fmt: row.fmt };
   const d = row.donnees;
   if (!d || typeof d !== 'object' || !d.rec || typeof d.rec !== 'object' || (d.kind !== 'game' && d.kind !== 'training')) return { action: 'skip', id, why: 'illisible' };
   const kind = d.kind;

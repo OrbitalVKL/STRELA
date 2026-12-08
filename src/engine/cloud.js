@@ -9,6 +9,8 @@
 
 /** Format des données envoyées en ligne (colonne fmt) : à augmenter quand leur forme change, sans casser l'ancienne. */
 export const CLOUD_FORMAT = 1;
+/** Plus haut format que ce client sait lire (0.27.x : 2 = départs 101 et 201). Un client plus ancien répond « trop récent ». */
+export const CLOUD_FORMAT_MAX = 2;
 
 const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
 

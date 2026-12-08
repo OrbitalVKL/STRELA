@@ -114,7 +114,7 @@ function resumeHtml(p) {
   }).join('');
   return `<div class="pad presume">
     <div class="pmini">${cells.join('')}</div>
-    ${recs ? `${sec('Records', 'records')}${infoBox('records', 'Depuis toujours, sur toutes ses parties de 301 · 501 · 701 (celles d\'un ami jouées chez lui comprises). Date : la partie où le record a été établi.')}<ul class="vrecs">${recs}</ul>` : ''}
+    ${recs ? `${sec('Records', 'records')}${infoBox('records', 'Depuis toujours, sur toutes ses parties de 101 à 701 (celles d\'un ami jouées chez lui comprises). Date : la partie où le record a été établi.')}<ul class="vrecs">${recs}</ul>` : ''}
     ${st.played ? `${sec('Meilleures volées')}${bestList(games, p.id, 5)}` : ''}
     ${sec('Derniers badges', null, `<a class="n more" href="${profileHref(p.id, 'badges')}">tous les badges ›</a>`)}
     ${recent.length ? `<ul class="badges">${recent.map(rewardTile).join('')}</ul>` : '<p class="note">Pas encore de badge : ils arrivent avec les parties et les séances.</p>'}

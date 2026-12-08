@@ -4,7 +4,7 @@
 //   - meilleure moyenne d'une partie (sur 3 fléchettes, partie terminée) ;
 //   - manche la plus courte : moins de fléchettes pour gagner une manche ;
 //   - plus grosse finition : plus grand reste fini en une volée.
-import { computeState, STATUS } from './x01.js';
+import { computeState, STATUS, countsForRecords } from './x01.js';
 import { x01Sources, x01Indicators } from './indicators.js';
 
 /**
@@ -48,14 +48,15 @@ export function gameRecords(rec, s, p) {
   const mine = s.visits.filter(v => v.player === p);
   const top = mine.filter(v => !v.bust).reduce((m, v) => Math.max(m, v.scored), 0);
   if (top > rec.bestVisit && top >= 60) out.push({ key: 'visit', label: 'Meilleure volée', value: String(top), before: String(rec.bestVisit) });
-  if (s.status === STATUS.FINISHED) {
+  const forRecords = countsForRecords(s.config, p); // 0.27.1 : moyenne et manche courte, départs ≥ 301 seulement
+  if (forRecords && s.status === STATUS.FINISHED) {
     const darts = mine.reduce((n, v) => n + v.darts.length, 0);
     const avg = darts ? (mine.reduce((n, v) => n + v.scored, 0) / darts) * 3 : null;
     if (avg !== null && rec.bestAverage !== null && avg > rec.bestAverage) out.push({ key: 'average', label: 'Meilleure moyenne', value: fmt1(avg), before: fmt1(rec.bestAverage) });
   }
   for (const leg of s.legs) {
-    if (leg.winner !== p) continue;
-    const d = leg.visits.filter(v => v.player === p).reduce((n, v) => n + v.darts.length, 0);
+    if (!forRecords || leg.winner !== p) continue;
+    const d =leg.visits.filter(v => v.player === p).reduce((n, v) => n + v.darts.length, 0);
     if (rec.shortestLeg !== null && d < rec.shortestLeg) { out.push({ key: 'leg', label: 'Manche la plus courte', value: `${d} fl.`, before: `${rec.shortestLeg} fl.` }); break; }
   }
   const fin = mine.filter(v => v.finish).reduce((m, v) => Math.max(m, v.startRemaining), 0);

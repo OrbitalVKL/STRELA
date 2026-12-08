@@ -10,7 +10,7 @@
 --     aucune écriture directe ;
 --   - un compte = un profil (identifiant choisi par le téléphone, stable) ; plusieurs connexions anonymes (téléphones,
 --     réinstallation) peuvent s'y rattacher avec le code secret de récupération (seule son empreinte est gardée ici).
--- Format des données envoyées : colonne fmt (1 aujourd'hui) ; une appli plus ancienne ignore ce qu'elle ne connaît pas.
+-- Format des données envoyées : colonne fmt (1 ; 2 pour les départs 101 et 201, 0.27) ; une appli plus ancienne ignore ce qu'elle ne connaît pas.
 
 -- ------------------------------------------------------------------ tables
 create table if not exists public.profil (

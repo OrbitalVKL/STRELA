@@ -11,8 +11,8 @@ const at = (config, text) => computeState(config, ds(text));
 
 // ------------------------------------------------------------------------------------------ configuration
 describe('configuration', () => {
-  test('les trois scores de départ', () => {
-    for (const startScore of [301, 501, 701]) {
+  test('les cinq scores de départ', () => {
+    for (const startScore of [101, 201, 301, 501, 701]) {
       const c = cfg({ startScore });
       const s = computeState(c, []);
       assert.deepEqual(s.remaining, [startScore, startScore]);
@@ -30,7 +30,7 @@ describe('configuration', () => {
       assert.equal(after.dartNumber, 2);
       assert.equal(after.lastEvent, EVENTS.DART);
     }
-    assert.deepEqual(START_SCORES, [301, 501, 701]);
+    assert.deepEqual(START_SCORES, [101, 201, 301, 501, 701]);
   });
 
   test('manches à gagner : 1 par défaut', () => {

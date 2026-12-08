@@ -27,7 +27,7 @@ la liste enregistrée la garde pour marquer l'impact.
 
 ## Partie
 
-Configuration : `{ startScore: 301|501|701, outMode: 'single'|'double', legsToWin = 1, players: [ids] }`
+Configuration : `{ startScore: 101|201|301|501|701, outMode: 'single'|'double', legsToWin = 1, players: [ids] }`
 (1 à 8 identifiants distincts dans l'ordre de jeu ; le moteur ne les interprète pas).
 
 **Le seul état stocké est la liste ordonnée des fléchettes.** Tout le reste se recalcule :
@@ -165,3 +165,11 @@ fin de partie à N manches, ANNULER dans tous les cas imposés, partie de 501 re
 bords de secteurs, limites des anneaux triple et double, 25 et 50, hors cible, aller-retour fléchette → centre →
 fléchette pour les 62 zones. Suppression : parties gardées / effacées, entrées intactes, stats des autres inchangées,
 plus de face-à-face avec le joueur supprimé, deux joueurs supprimés dans une même partie.
+
+## Départs 101 et 201 (0.27.1)
+
+`START_SCORES = [101, 201, 301, 501, 701]` : une seule liste, lue par le moteur, `cleanGame` (entraînement), les écrans
+Nouvelle partie, En ligne et Entraînement. Aucune migration : les anciennes parties gardent leur départ. Sur un départ
+court, « moyenne des 9 premières » = les fléchettes disponibles des 3 premières volées de la manche (null s'il n'y en a
+aucune). `filterByStart(games, start)` (engine/stats.js) garde les parties (ou séances) d'un départ ; l'écran des stats
+le branchera au lot C.

@@ -29,3 +29,14 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   restent sur les autres lignes. Raison : un chiffre n'apparaît qu'une fois par écran.
 - Doublons restants des écrans de Stats (résumés de blocs repliés, versusFold) : traités au lot C quand l'écran est refait.
 - Cricket : un joueur dont seules les fléchettes sont dans la volée ouverte n'a pas « joué » (≠ X01) ; à noter au glossaire au lot C.
+
+## Lot F (0.27.1) — départs 101 et 201 : décisions de la revue
+
+- **Records** : « manche la plus courte », « meilleure moyenne » et « meilleur départ » (9 premières fléchettes) ne
+  considèrent que les parties dont le départ de base est ≥ 301 (`countsForRecords`, engine/x01.js) ; au handicap, le départ du
+  joueur doit l'être aussi (un joueur parti de 101 finirait en 3 fléchettes). Les 101 et 201 comptent dans toutes les autres
+  stats (moyenne, volées, finitions, victoires). Valable pour indicators.js, records.js (fin de partie) et badges.js (événements).
+- **Synchro** : un enregistrement dont un départ vaut 101 ou 201 part en `fmt: 2`, les autres en `fmt: 1` ; le client lit
+  jusqu'à `CLOUD_FORMAT_MAX = 2`. Un ancien client répond « trop récent » et relit tout après sa mise à jour (`cloudSync.tooNew`).
+- **En ligne** : `PROTO` passe à 2 (invité ancien refusé « mettez l'appli à jour »).
+- **filterByStart** : au handicap, filtre sur le départ du joueur demandé (3e paramètre) sinon sur `config.startScore`.

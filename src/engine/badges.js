@@ -5,7 +5,7 @@
 // - lot 7.8 (retours du 20/11) : badges à rangs (bronze, argent, or) cumulés sur toutes les parties, rétroactifs (tout
 //   est recalculé) ; chaque badge garde la partie et la volée où il a été gagné (fenêtre d'un badge) ;
 // - les événements du tableau d'honneur : badges gagnés (chaque rang) et records battus (à partir de la 2e partie).
-import { computeState, STATUS } from './x01.js';
+import { computeState, STATUS, countsForRecords } from './x01.js';
 import { unitsOf } from './alcohol.js';
 import { gameDefis } from './defis.js';
 
@@ -154,9 +154,10 @@ export function honours(games, now = Date.now(), { accounts = new Set() } = {}) 
       // Records battus (à partir de la 2e partie), avant de mettre les meilleurs à jour.
       const top = mine.filter(v => !v.bust).reduce((m, v) => Math.max(m, v.scored), 0);
       const darts = mine.reduce((n, v) => n + v.darts.length, 0);
-      const avg = finished && darts ? (mine.reduce((n, v) => n + v.scored, 0) / darts) * 3 : null;
+      const forRecords = countsForRecords(g.config, p); // 0.27.1 : moyenne et manche courte seulement si le départ est ≥ 301
+      const avg = forRecords && finished && darts ? (mine.reduce((n, v) => n + v.scored, 0) / darts) * 3 : null;
       const legs = s.legs.filter(l => l.winner === p).map(l => l.visits.filter(v => v.player === p).reduce((n, v) => n + v.darts.length, 0));
-      const leg = legs.length ? Math.min(...legs) : null;
+      const leg = forRecords && legs.length ? Math.min(...legs) : null;
       const fin = mine.filter(v => v.finish).reduce((m, v) => Math.max(m, v.startRemaining), 0);
       if (r.games > 1) {
         if (top > r.best.visit && top >= 60) events.push({ at, id, kind: 'record', key: 'visit', label: 'Meilleure volée', value: String(top), before: String(r.best.visit) });

@@ -405,7 +405,7 @@ export function playerGamesHtml(pid) {
   const head = `<div class="pad" style="margin-top:12px">${periodSeg()}</div>`;
   if (!st.played) {
     const ck = cricketBlock(pid);
-    if (ck) return `<div class="stats2">${head}<div class="pad"><p class="note">Aucune partie de 301 · 501 · 701 sur cette période.</p>${ck}</div></div>`;
+    if (ck) return `<div class="stats2">${head}<div class="pad"><p class="note">Aucune partie de 101 à 701 sur cette période.</p>${ck}</div></div>`;
     return `<div class="stats2">${head}<div class="empty"><div class="big">AUCUNE PARTIE</div><p><span class="nm">${esc(p.name)}</span> n'a pas joué sur cette période.</p>
       ${currentPeriod() !== 'tout' ? '<button type="button" class="btn primary" data-act="period" data-arg="tout">VOIR DEPUIS TOUJOURS</button>' : ''}</div></div>`;
   }

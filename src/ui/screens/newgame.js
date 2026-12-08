@@ -1,4 +1,4 @@
-// Nouvelle partie : joueurs touchés dans l'ordre de passage (ordre visible et corrigeable), 301 / 501 / 701,
+// Nouvelle partie : joueurs touchés dans l'ordre de passage (ordre visible et corrigeable), 101 à 701,
 // sortie simple ou double, manches à gagner. Les derniers réglages sont repris. LANCER bien visible.
 // Lot 10 : jeu X01 ou Cricket (mode avec points, sans points, cut-throat) ; le Cricket n'a ni score de départ, ni
 // sortie, ni handicap, ni défis, ni « jusqu'au bout ».
@@ -6,7 +6,7 @@ import { store, activePlayers, playerById, startGame, currentState, startCricket
 import { rulesText } from './cricket.js';
 import { esc, ico, topBar } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
-import { START_SCORES, MAX_PLAYERS } from '../../engine/x01.js';
+import { START_SCORES, MAX_PLAYERS, nextStart } from '../../engine/x01.js';
 import { go, refresh } from '../nav.js';
 
 function draft() {
@@ -28,7 +28,7 @@ export function newGame() {
   const full = d.players.length >= MAX_PLAYERS;
   const seg = (act, value, label, cur) => `<button type="button" data-act="${act}" data-arg="${value}" aria-pressed="${value === cur}">${label}</button>`;
 
-  // Lot 9 : handicap — un score de départ par joueur (301 / 501 / 701), touché pour passer au suivant.
+  // Lot 9 : handicap — un score de départ par joueur (101 à 701), touché pour passer au suivant.
   const hc = !!d.handicap;
   const startOf = id => (d.starts && d.starts[id]) || d.startScore;
   const order = chosen.length
@@ -73,7 +73,7 @@ export function newGame() {
         <button type="button" data-act="legs" data-arg="1" ${legs >= 9 ? 'disabled' : ''} aria-label="Plus">+</button></div>
       <p class="note">Le premier à lancer change à chaque manche.</p>`;
   const gameSeg = `<div class="sec">Jeu</div>
-      <div class="seg">${seg('game', 'x01', '301 · 501 · 701', ck ? 'cricket' : 'x01')}${seg('game', 'cricket', 'Cricket', ck ? 'cricket' : 'x01')}</div>`;
+      <div class="seg">${seg('game', 'x01', '101 à 701', ck ? 'cricket' : 'x01')}${seg('game', 'cricket', 'Cricket', ck ? 'cricket' : 'x01')}</div>`;
   return `<div class="screen has-dock">${topBar('Nouvelle partie', '#/')}
     <div class="pad">
       ${busyNote}
@@ -91,7 +91,7 @@ export function newGame() {
       <div class="seg">${START_SCORES.map(s => seg('score', s, s, d.startScore)).join('')}</div>
       <div class="sec">Handicap</div>
       <div class="seg">${seg('handicap', 'non', 'Non', hc ? 'oui' : 'non')}${seg('handicap', 'oui', 'Oui', hc ? 'oui' : 'non')}</div>
-      <p class="note">${hc ? 'Touchez le score à côté d\'un joueur pour changer son départ (301, 501, 701) : les plus forts partent de plus loin.' : 'Oui : un score de départ par joueur, pour des parties serrées entre joueurs de niveaux différents.'}</p>
+      <p class="note">${hc ? 'Touchez le score à côté d\'un joueur pour changer son départ (101 à 701) : les plus forts partent de plus loin.' : 'Oui : un score de départ par joueur, pour des parties serrées entre joueurs de niveaux différents.'}</p>
       <div class="sec">Sortie</div>
       <div class="seg">${seg('out', 'single', 'Simple', d.outMode)}${seg('out', 'double', 'Double', d.outMode)}</div>
       ${legsHtml}
@@ -118,7 +118,7 @@ export const actions = {
     const d = draft();
     d.starts = { ...(d.starts || {}) };
     const cur = d.starts[id] || d.startScore;
-    d.starts[id] = START_SCORES[(START_SCORES.indexOf(cur) + 1) % START_SCORES.length];
+    d.starts[id] = nextStart(cur);
     refresh();
   },
   out(v) { draft().outMode = v; refresh(); },

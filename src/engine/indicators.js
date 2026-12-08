@@ -7,6 +7,7 @@
 // volée dans state.visits, à partir de 0 ; absent quand la valeur porte sur toute la partie).
 
 import { computeCricket } from './cricket.js';
+import { countsForRecords } from './x01.js';
 import { playerStats, gameState } from './stats.js';
 import { gameConfig, sessionValue, countedTrainings, EXERCISES } from './training.js';
 
@@ -88,8 +89,9 @@ export function x01Indicators(sources, pid) {
       if (v.finish && (!out.bestFinish || v.startRemaining > out.bestFinish.value)) out.bestFinish = { value: v.startRemaining, darts: v.darts, at: g.startedAt, ref: ref(i), ...where };
     });
     if (!any) continue;
+    const rec = countsForRecords(g.config, p); // 0.27.1 : pas de record sur un départ 101 ou 201
     for (const leg of state.legs) {
-      if (leg.winner !== p) continue;
+      if (!rec || leg.winner !== p) continue;
       const mine = leg.visits.filter(v => v.player === p);
       const n = mine.reduce((k, v) => k + v.darts.length, 0);
       const last = state.visits.indexOf(mine[mine.length - 1]);
@@ -98,8 +100,8 @@ export function x01Indicators(sources, pid) {
     const one = playerStats([g], pid);
     const finished = state.status === 'finished' && !g.abandoned;
     const whole = { at: g.startedAt, ref: ref(), startScore: g.config.startScore };
-    if (finished && one.average !== null && (!out.bestAverage || one.average > out.bestAverage.value)) out.bestAverage = { value: one.average, ...whole };
-    if (one.first9 !== null && (!out.bestFirst9 || one.first9 > out.bestFirst9.value)) out.bestFirst9 = { value: one.first9, ...whole };
+    if (rec && finished && one.average !== null && (!out.bestAverage || one.average > out.bestAverage.value)) out.bestAverage = { value: one.average, ...whole };
+    if (rec && one.first9 !== null && (!out.bestFirst9 || one.first9 > out.bestFirst9.value)) out.bestFirst9 = { value: one.first9, ...whole };
     out.series.push({
       ref: ref(), at: g.startedAt, startScore: g.config.startScore, won: finished && state.winner === p,
       average: one.average, first9: one.first9, best: one.bestVisit, worst: one.worstVisit, busts: one.busts,

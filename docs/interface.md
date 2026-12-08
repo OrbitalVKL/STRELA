@@ -1272,3 +1272,8 @@ sur maquettes : **A « deux espaces »**, avec « un menu d'accueil clair avec l
   confirmée. Bandeau `.tsbanner` sous l'action principale de l'espace Entraînement de l'accueil, tant qu'il reste des
   séances (`trainingsToSort()` : non reçues, d'un autre profil local, ni ami ni distant).
 - Sommaire : scènes `v261-…`. Tests : tests/identite-entrainement.test.js, tests/identite-parcours.test.js.
+
+## Version 0.27.1 : départs 101 et 201
+
+Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l'entraînement X01) ; libellé du jeu
+« 101 à 701 » ; le handicap par joueur fait le tour des 5 départs. Rien d'autre ne change à l'écran.
