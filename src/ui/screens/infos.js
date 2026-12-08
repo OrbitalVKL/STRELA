@@ -13,7 +13,8 @@ import { avatarHtml } from '../avatars.js';
 import { go, refresh, backFrom } from '../nav.js';
 import { inPeriod } from '../../engine/stats.js';
 import { x01Sources, cricketSources, x01Indicators, cricketIndicators, exerciseBests } from '../../engine/indicators.js';
-import { levelOf, LEVELS, sessionValue, isGameSession, EXERCISES } from '../../engine/training.js';
+import { label, defOf } from '../../engine/glossary.js';
+import { levelOf, LEVELS, sessionValue, isGameSession, countedTrainings, EXERCISES } from '../../engine/training.js';
 import { statsPlayers } from './v2/stats2.js';
 import { aimKpis, trainPlayers } from './trainstats.js';
 import { fmtValue, sessionTitle, sessionFlags } from './training.js';
@@ -77,7 +78,7 @@ function dataOf(sp, pid, period = ui.period) {
   const src = { games: inPeriod(allGames(), period), ckGames: inPeriod(allCkGames(), period), trainings: trs };
   const x = x01Indicators(x01Sources(sp, src, pid), pid);
   const c = cricketIndicators(cricketSources(sp, src, pid), pid);
-  const mine = trs.filter(r => r.player === pid && !r.excluded);
+  const mine = countedTrainings(trs).filter(r => r.player === pid);
   return { sp, pid, x, c, ex: sp === 'e' ? exerciseBests(mine, pid) : [], aim: sp === 'e' ? aimKpis(mine) : null, sessions: mine.length };
 }
 
@@ -89,26 +90,26 @@ const dist = v => (v === null || v === undefined ? '—' : `${avg(v / 10)}<small
 // mieux, -1 moins c'est mieux ; rec(d) : valeur avec sa source ; list : 'visits' (meilleures et pires volées), 'ck' ;
 // sp : espace où elle existe (les deux sinon) ; info : explication de la fiche.
 const IND = {
-  average: { fam: 'score', label: 'Moyenne / 3 fl.', v: d => n1(d.x.average), ser: 'average', dir: 1, fmt: n1, sub: d => (d.x.played ? plural(d.x.played, d.sp === 'e' ? 'séance' : 'partie', d.sp === 'e' ? 'séances' : 'parties') : 'aucune'), info: 'Points marqués pour 3 fléchettes, sur toutes les volées (un bust compte 0).' },
-  first9: { fam: 'score', label: '9 premières fl.', v: d => n1(d.x.first9), ser: 'first9', dir: 1, fmt: n1, sub: () => 'moyenne / 3 fl.', info: 'Moyenne sur 3 fléchettes des 3 premières volées de chaque manche : le rythme du début, avant la finition.' },
-  bestAverage: { fam: 'score', label: 'Meilleure moyenne', v: d => (d.x.bestAverage ? n1(d.x.bestAverage.value) : '—'), rec: d => d.x.bestAverage, ser: 'average', dir: 1, fmt: n1, info: 'La meilleure moyenne sur 3 fléchettes d\'une partie finie.' },
+  average: { fam: 'score', label: label('average'), v: d => n1(d.x.average), ser: 'average', dir: 1, fmt: n1, sub: d => (d.x.played ? plural(d.x.played, d.sp === 'e' ? 'séance' : 'partie', d.sp === 'e' ? 'séances' : 'parties') : 'aucune'), info: 'Points marqués pour 3 fléchettes, sur toutes les volées (un bust compte 0).' },
+  first9: { fam: 'score', label: label('first9'), v: d => n1(d.x.first9), ser: 'first9', dir: 1, fmt: n1, sub: () => 'moyenne / 3 fl.', info: 'Moyenne sur 3 fléchettes des 3 premières volées de chaque manche : le rythme du début, avant la finition.' },
+  bestAverage: { fam: 'score', label: label('bestAverage'), v: d => (d.x.bestAverage ? n1(d.x.bestAverage.value) : '—'), rec: d => d.x.bestAverage, ser: 'average', dir: 1, fmt: n1, info: 'La meilleure moyenne sur 3 fléchettes d\'une partie finie.' },
   bestFirst9: { fam: 'score', label: 'Meilleur départ', v: d => (d.x.bestFirst9 ? n1(d.x.bestFirst9.value) : '—'), rec: d => d.x.bestFirst9, ser: 'first9', dir: 1, fmt: n1, info: 'La meilleure moyenne des 9 premières fléchettes d\'une partie.' },
-  bestVisit: { fam: 'volees', label: 'Meilleure volée', v: d => (d.x.bestVisit ? String(d.x.bestVisit.value) : '—'), rec: d => d.x.bestVisit, ser: 'best', dir: 1, fmt: n0, list: 'visits', info: 'La volée de 3 fléchettes qui a rapporté le plus (bust exclus).' },
+  bestVisit: { fam: 'volees', label: label('bestVisit'), v: d => (d.x.bestVisit ? String(d.x.bestVisit.value) : '—'), rec: d => d.x.bestVisit, ser: 'best', dir: 1, fmt: n0, list: 'visits', info: 'La volée de 3 fléchettes qui a rapporté le plus (bust exclus).' },
   tons: { fam: 'volees', label: '100+ · 140+ · 180', v: d => `${d.x.ton} · ${d.x.ton40} · ${d.x.max}`, sub: d => `${plural(d.x.tons, 'volée', 'volées')} à 100 ou plus`, ser: 'tons', dir: 1, fmt: n0, small: true, info: 'Volées de 100 à 139, de 140 à 179, et à 180 (le maximum).' },
-  worstVisit: { fam: 'volees', label: 'Pire volée', v: d => (d.x.worstVisit ? String(d.x.worstVisit.value) : '—'), rec: d => d.x.worstVisit, ser: 'worst', dir: 1, fmt: n0, list: 'worst', info: 'La volée complète (3 fléchettes) la plus basse, sans les bust ni la volée de finition.' },
-  busts: { fam: 'volees', label: 'Bust', v: d => String(d.x.busts), sub: d => (d.x.bustsPerGame === null ? '' : `${avg(d.x.bustsPerGame)} par ${d.sp === 'e' ? 'séance' : 'partie'}`), ser: 'busts', dir: -1, fmt: n0, info: 'Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double).' },
-  checkout: { fam: 'finition', label: 'Réussite au double de fin', v: d => pct(d.x.checkoutRate), sub: d => `${d.x.checkouts} sur ${plural(d.x.checkoutChances, 'chance', 'chances')}`, ser: 'checkoutRate', dir: 1, fmt: pct, info: 'Volées commencées avec un reste qu\'on pouvait finir en 3 fléchettes, et part de celles qui ont fini.' },
-  bestFinish: { fam: 'finition', label: 'Plus grosse finition', v: d => (d.x.bestFinish ? String(d.x.bestFinish.value) : '—'), rec: d => d.x.bestFinish, dir: 1, fmt: n0, info: 'Le plus grand reste fini en une volée.' },
-  shortestLeg: { fam: 'finition', label: 'Manche la plus courte', v: d => (d.x.shortestLeg ? `${d.x.shortestLeg.value}<small> fl.</small>` : '—'), rec: d => d.x.shortestLeg, dir: -1, fmt: n0, info: 'Le moins de fléchettes pour gagner une manche.' },
-  triples: { fam: 'precision', label: 'Triples', v: d => pct(d.x.tripleRate), sub: () => 'des fléchettes', ser: 'tripleRate', dir: 1, fmt: pct, info: 'Part des fléchettes plantées dans un triple.' },
-  doubles: { fam: 'precision', label: 'Doubles touchés', v: d => pct(d.x.doubleHitRate), sub: () => 'des fléchettes (50 compris)', ser: 'doubleHitRate', dir: 1, fmt: pct, info: 'Part des fléchettes plantées dans un double, le 50 compris (la réussite au double de fin est un autre chiffre, famille Finition).' },
-  bulls: { fam: 'precision', label: 'Bulls (25 · 50)', v: d => String(d.x.bulls), sub: () => 'fléchettes au centre', dir: 1, fmt: n0, info: 'Fléchettes dans le 25 ou le 50.' },
-  off: { fam: 'precision', label: 'Hors cible', v: d => pct(d.x.offRate), sub: () => 'des fléchettes', dir: -1, fmt: pct, info: 'Part des fléchettes tombées hors de la cible.' },
-  mpr: { fam: 'cricket', label: 'MPR (marques / volée)', v: d => (d.c.mpr === null ? '—' : d.c.mpr.toFixed(2).replace('.', ',')), sub: d => plural(d.c.played, d.sp === 'e' ? 'séance' : 'partie', d.sp === 'e' ? 'séances' : 'parties'), ser: 'mpr', cser: true, dir: 1, fmt: v => (v === null ? '—' : v.toFixed(2).replace('.', ',')), info: 'Marques par volée de 3 fléchettes au Cricket.' },
+  worstVisit: { fam: 'volees', label: label('worstVisit'), v: d => (d.x.worstVisit ? String(d.x.worstVisit.value) : '—'), rec: d => d.x.worstVisit, ser: 'worst', dir: 1, fmt: n0, list: 'worst', info: defOf('worstVisit') },
+  busts: { fam: 'volees', label: label('busts'), v: d => String(d.x.busts), sub: d => (d.x.bustsPerGame === null ? '' : `${avg(d.x.bustsPerGame)} par ${d.sp === 'e' ? 'séance' : 'partie'}`), ser: 'busts', dir: -1, fmt: n0, info: 'Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double).' },
+  checkout: { fam: 'finition', label: label('checkoutRate'), v: d => pct(d.x.checkoutRate), sub: d => `${d.x.checkouts} sur ${plural(d.x.checkoutChances, 'chance', 'chances')}`, ser: 'checkoutRate', dir: 1, fmt: pct, info: 'Volées commencées avec un reste qu\'on pouvait finir en 3 fléchettes, et part de celles qui ont fini.' },
+  bestFinish: { fam: 'finition', label: label('bestFinish'), v: d => (d.x.bestFinish ? String(d.x.bestFinish.value) : '—'), rec: d => d.x.bestFinish, dir: 1, fmt: n0, info: 'Le plus grand reste fini en une volée.' },
+  shortestLeg: { fam: 'finition', label: label('shortestLeg'), v: d => (d.x.shortestLeg ? `${d.x.shortestLeg.value}<small> fl.</small>` : '—'), rec: d => d.x.shortestLeg, dir: -1, fmt: n0, info: 'Le moins de fléchettes pour gagner une manche.' },
+  triples: { fam: 'precision', label: label('tripleRate'), v: d => pct(d.x.tripleRate), sub: () => 'des fléchettes', ser: 'tripleRate', dir: 1, fmt: pct, info: 'Part des fléchettes plantées dans un triple.' },
+  doubles: { fam: 'precision', label: label('doubleHitRate'), v: d => pct(d.x.doubleHitRate), sub: () => 'des fléchettes (50 compris)', ser: 'doubleHitRate', dir: 1, fmt: pct, info: 'Part des fléchettes plantées dans un double, le 50 compris (la réussite au double de fin est un autre chiffre, famille Finition).' },
+  bulls: { fam: 'precision', label: `${label('bulls')} (25 · 50)`, v: d => String(d.x.bulls), sub: () => 'fléchettes au centre', dir: 1, fmt: n0, info: 'Fléchettes dans le 25 ou le 50.' },
+  off: { fam: 'precision', label: label('offRate'), v: d => pct(d.x.offRate), sub: () => 'des fléchettes', dir: -1, fmt: pct, info: 'Part des fléchettes tombées hors de la cible.' },
+  mpr: { fam: 'cricket', label: `${label('mpr')} (marques / volée)`, v: d => (d.c.mpr === null ? '—' : d.c.mpr.toFixed(2).replace('.', ',')), sub: d => plural(d.c.played, d.sp === 'e' ? 'séance' : 'partie', d.sp === 'e' ? 'séances' : 'parties'), ser: 'mpr', cser: true, dir: 1, fmt: v => (v === null ? '—' : v.toFixed(2).replace('.', ',')), info: 'Marques par volée de 3 fléchettes au Cricket.' },
   ckBest: { fam: 'cricket', label: 'Meilleure volée', v: d => (d.c.bestVisit ? `${d.c.bestVisit.value}<small> marq.</small>` : '—'), rec: d => d.c.bestVisit, ser: 'best', cser: true, dir: 1, fmt: n0, list: 'ck', info: 'La volée de Cricket qui a donné le plus de marques.' },
-  ckWon: { fam: 'cricket', sp: 'p', label: 'Victoires au Cricket', v: d => (d.c.played ? pct(d.c.won / d.c.played) : '—'), sub: d => `${d.c.won} sur ${d.c.played}`, info: 'Parties de Cricket gagnées.' },
-  won: { fam: 'resultats', sp: 'p', label: 'Victoires', v: d => (d.x.played ? pct(d.x.won / d.x.played) : '—'), sub: d => `${d.x.won} sur ${plural(d.x.played, 'partie', 'parties')} X01`, info: 'Parties X01 gagnées.' },
-  played: { fam: 'resultats', sp: 'p', label: 'Parties jouées', v: d => String(d.x.played + d.c.played), sub: d => `${d.x.played} X01 · ${d.c.played} Cricket` },
+  ckWon: { fam: 'cricket', sp: 'p', label: 'Victoires au Cricket', v: d => (d.c.finished ? pct(d.c.won / d.c.finished) : '—'), sub: d => `${d.c.won} sur ${d.c.finished}${d.c.abandoned ? ` (${plural(d.c.abandoned, 'abandon', 'abandons')} à part)` : ''}`, info: 'Parties de Cricket gagnées.' },
+  won: { fam: 'resultats', sp: 'p', label: label('won'), v: d => (d.x.finished ? pct(d.x.won / d.x.finished) : '—'), sub: d => `${d.x.won} sur ${plural(d.x.finished, 'partie', 'parties')} X01${d.x.abandoned ? ` (${plural(d.x.abandoned, 'abandon', 'abandons')} à part)` : ''}`, info: 'Parties X01 gagnées.' },
+  played: { fam: 'resultats', sp: 'p', label: label('played'), v: d => String(d.x.played + d.c.played), sub: d => `${d.x.played} X01 · ${d.c.played} Cricket` },
   level: { fam: 'exercices', sp: 'e', label: 'Niveau', v: d => `<span class="lvw">${LEVELS[levelOf(allTrainings(), d.pid).level]}</span>`, sub: d => plural(d.sessions, 'séance', 'séances'), href: () => '#/entrainement', info: 'Le niveau de l\'entraînement coaché.' },
   prec: { fam: 'exercices', sp: 'e', label: 'Précision', v: d => dist(d.aim.prec), sub: () => 'écart moyen à la cible', dir: -1 },
   rate: { fam: 'exercices', sp: 'e', label: 'Dans la cible', v: d => pct(d.aim.rate), sub: d => plural(d.aim.n, 'exercice', 'exercices'), dir: 1 },
@@ -262,7 +263,7 @@ function exerciseScreen(d, key, back, who) {
   const row = d.ex.find(x => x.key === key);
   const name = (EXERCISES[key] || {}).name || 'Exercice';
   if (!row) return `<div class="screen kfiche">${topBar(name, back)}<p class="note pad">Aucune séance de cet exercice sur la période.</p></div>`;
-  const ser = allTrainings().filter(r => r.player === d.pid && r.exercise === key && !r.excluded && !r.stopped && inPeriod([r], ui.period).length)
+  const ser = countedTrainings(allTrainings()).filter(r => r.player === d.pid && r.exercise === key && !r.stopped && inPeriod([r], ui.period).length)
     .sort((a, b) => a.startedAt - b.startedAt).map(r => { const sv = sessionValue(r); return sv ? { v: sv.v, at: r.startedAt, ref: { kind: 'training', id: r.id } } : null; }).filter(Boolean);
   const fmt = v => fmtValue({ v, fmt: row.fmt });
   const sorted = [...ser].sort((a, b) => (b.v - a.v) * row.dir || b.at - a.at).slice(0, 5);
@@ -286,11 +287,11 @@ export function recordsScreen(arg = '') {
   const bestOf = (ser, k) => ser.filter(s => s[k] !== null && s[k] !== undefined).reduce((m, s) => (!m || s[k] > m[k] ? s : m), null);
   const recs = [];
   const add = (label, value, x, go2 = null) => { if (x) recs.push({ label, value, sub: srcText(x, sp) || shortDate(x.at), href: refHref(x.ref), go: go2 || (x.ref.visit !== undefined ? 'VOIR LA VOLÉE' : sp === 'e' ? 'VOIR LA SÉANCE' : 'VOIR LA PARTIE') }); };
-  add('Meilleure volée', d.x.bestVisit && String(d.x.bestVisit.value), d.x.bestVisit);
-  add('Meilleure moyenne', d.x.bestAverage && n1(d.x.bestAverage.value), d.x.bestAverage);
-  add('Plus grosse finition', d.x.bestFinish && String(d.x.bestFinish.value), d.x.bestFinish);
-  add('Manche la plus courte', d.x.shortestLeg && `${d.x.shortestLeg.value}<small> fl.</small>`, d.x.shortestLeg);
-  add('Meilleur départ (9 fl.)', d.x.bestFirst9 && n1(d.x.bestFirst9.value), d.x.bestFirst9);
+  add(label('bestVisit'), d.x.bestVisit && String(d.x.bestVisit.value), d.x.bestVisit);
+  add(label('bestAverage'), d.x.bestAverage && n1(d.x.bestAverage.value), d.x.bestAverage);
+  add(label('bestFinish'), d.x.bestFinish && String(d.x.bestFinish.value), d.x.bestFinish);
+  add(label('shortestLeg'), d.x.shortestLeg && `${d.x.shortestLeg.value}<small> fl.</small>`, d.x.shortestLeg);
+  add(`Meilleur départ (${label('first9').toLowerCase()})`, d.x.bestFirst9 && n1(d.x.bestFirst9.value), d.x.bestFirst9);
   const tons = bestOf(d.x.series, 'tons');
   if (tons && tons.tons > 0) add(`Le plus de 100+ ${sp === 'e' ? 'en une séance' : 'en une partie'}`, String(tons.tons), { at: tons.at, ref: tons.ref, startScore: tons.startScore });
   add('Cricket · meilleure volée', d.c.bestVisit && `${d.c.bestVisit.value}<small> marq.</small>`, d.c.bestVisit);

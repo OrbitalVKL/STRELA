@@ -20,7 +20,7 @@ describe('export pour une IA (8.2)', () => {
     trends: [{ name: 'Toutes', n: 5, prec: trend([50, 45, 40, 35], -1), spread: trend([30, 30]) }],
     exercises: [{ name: 'Groupement', n: 2, last: '44 %', best: '56 %', goal: '50 %' }],
     sessions: [{ at: now - 86400000, title: 'Groupement', sets: '22 g torpedo', darts: 9, result: '44 % (dans la cible)', dist: 42, spread: 31, rate: 0.44, bias: 'à gauche du 20 (2,1 cm en moyenne)', entry: 'pavé', notes: 'fatigué | tard', dartsText: '20 INT. T20 HORS' }],
-    games: { n: 1, average: 41.2, tripleRate: 0.1, doubleRate: 0.05, finishRate: 0.2, list: [{ at: now - 3600000, label: '501 double · 3 joueurs', average: 41.2, result: 'gagnée' }] },
+    games: { n: 1, average: 41.2, tripleRate: 0.1, doubleHitRate: 0.05, finishRate: 0.2, list: [{ at: now - 3600000, label: '501 double · 3 joueurs', average: 41.2, result: 'gagnée' }] },
     badges: [{ name: 'Assidu', tier: 0, value: '2' }],
   };
   test('un seul fichier : le prompt en tête, puis les données lisibles', () => {

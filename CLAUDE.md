@@ -23,8 +23,9 @@ Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
   - **Proposer en images d'abord** : pour un choix de présentation, faire 2 ou 3 propositions en images (page HTML/SVG
     hors dépôt, capture Playwright, envoyées à Guillaume) au lieu de coder la maquette ; ne coder que ce qu'il retient.
   - **Regrouper** : plusieurs demandes dans une même branche et une seule publication.
-  - **Publier** : Guillaume a demandé que je publie dès que c'est vert, mais l'outil refuse encore la fusion tant qu'il ne
-    l'a pas écrit dans la conversation : lui demander « publie » dès que la CI est verte (une phrase, sans rapport).
+  - **Publier** (08/12/2026, par écrit de Guillaume) : fusionner et publier dès que `ci / tests` et les 4 `ci / grille` sont
+    verts, **sans redemander** ; si l'outil de fusion refuse, retenter, vérifier les droits, noter le blocage dans le journal
+    d'avancement et continuer sur une branche empilée. Refonte des stats en cours : docs/refonte-stats-2026-12.md.
   - **CI** : la grille de chevauchement complète tourne en 4 parts parallèles (job `grille`) ; le job `tests` ne la lance
     pas (`STRELA_GRILLE=aucune`) ; l'émulateur ne tourne sur une demande de fusion que si elle touche la partie native
     (android/, native.js, back.js, android-check, manifeste, sw.js, ci.yml) ; Pages et APK prennent la grille réduite
@@ -137,6 +138,8 @@ src/engine/indicators.js  indicateurs communs aux parties et à l'entraînement 
                           src/ui/screens/infos.js : espaces, stats en tuiles (#/tableau), fiche (#/indicateur), records,
                           historique des séances (#/seances)
 src/engine/padinput.js    saisie au pavé debout (0.19.1) : secteur entier / secteur touché (pur, tests/saisie-pave.test.js)
+src/engine/habit.js       habitude et comparaison uniques (lot B, 0.27.0) ; src/engine/glossary.js : libellés et définitions uniques,
+                          docs/glossaire-stats.md ; ranking.js › rankPlayers (parties X01 + Cricket)
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -239,6 +242,15 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.27.0 : lot B, moteur de stats unique et glossaire)
+
+- **Refonte des stats** : cahier docs/refonte-stats-2026-12.md, journal docs/avancement-refonte-stats.md (reprise), décisions
+  docs/decisions-refonte-stats.md (écarts de chiffres du lot B listés). Ordre : A (fait) → B → F → C → D.
+- **0.27.0** : règles uniques (pire volée = volées complètes hors finition et bust ; abandons hors taux de victoire ;
+  Cricket sans volée ouverte ; « Réussite au double de fin » ≠ « Fléchettes dans un double » ; séances mises de côté exclues
+  partout, `countedTrainings` ; habitude unique `habit.js` ; période par défaut « tout » ; un record = une date). Tout
+  libellé de stat vient de `glossary.js › label()`. Aucune migration. Reste pour C/D : `trainstats.js` garde ses libellés.
 
 ## État (version 0.26.1 : lot A « Identité » — l'entraînement est au nom du profil principal)
 

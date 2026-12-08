@@ -9,6 +9,9 @@
 import { trainingState, analyze, direction, BIAS_MM, isHit, zoneLabelOf } from './training.js';
 import { MISS, BULL } from './darts.js';
 import { trend } from './trends.js';
+import { habit, habitOf, compare } from './habit.js';
+import { label, defOf } from './glossary.js';
+import { playerStats } from './stats.js';
 
 const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const sd = xs => { const m = mean(xs); return xs.length > 1 ? Math.sqrt(mean(xs.map(x => (x - m) ** 2))) : null; };
@@ -39,6 +42,7 @@ export function x01SoloMetrics(rec) {
   const vs = gs.visits;
   const full = vs.filter(v => !v.bust);
   const fullVisits = full.filter(v => v.darts.length === 3 || v.finish);
+  const worstComplete = full.filter(v => v.darts.length === 3 && !v.finish);
   const tiers = TIERS.map(() => 0);
   for (const v of full) tiers[tierOf(v.scored)]++;
   const off = rec.darts.filter(d => d.segment === MISS).length;
@@ -69,9 +73,10 @@ export function x01SoloMetrics(rec) {
     low: per3(low),
     finAtt: x.finishDarts || 0,
     finHits: x.finishHits || 0,
-    finRate: x.finishDarts ? x.finishHits / x.finishDarts : null,
+    finRate: x.checkoutRate ?? null, // lot B : « Réussite au double de fin » (glossaire), plus les fléchettes de finition
     best: full.length ? Math.max(...full.map(v => v.scored)) : null,
-    worst: fullVisits.filter(v => v.darts.length === 3).length ? Math.min(...fullVisits.filter(v => v.darts.length === 3).map(v => v.scored)) : null,
+    // Pire volée (lot B) : volées complètes de 3 fléchettes, hors volée de finition et hors bust (comme stats.js).
+    worst: worstComplete.length ? Math.min(...worstComplete.map(v => v.scored)) : null,
   };
 }
 
@@ -80,41 +85,39 @@ export function x01SoloMetrics(rec) {
  * le résumé, écart sous lequel on dit « pareil ».
  */
 export const X01_METRICS = Object.freeze([
-  { k: 'avg', label: 'Moyenne par volée', short: 'ta moyenne', dir: 1, fmt: 'dec1', eps: 0.5,
-    info: 'Points marqués pour 3 fléchettes, sur toute la partie (une volée bust compte 0).' },
+  { k: 'avg', label: label('average'), short: 'ta moyenne', dir: 1, fmt: 'dec1', eps: 0.5,
+    info: `${defOf('average')} Sur toute la partie.` },
   { k: 'finishVisits', label: 'Volées pour finir', short: 'le nombre de volées pour finir', dir: -1, fmt: 'int', eps: 0.5,
     info: 'Combien de volées il t\'a fallu pour finir la partie (seulement les parties finies).' },
   { k: 'finishDarts', label: 'Fléchettes pour finir', short: 'les fléchettes pour finir', dir: -1, fmt: 'int', eps: 1,
     info: 'Combien de fléchettes il t\'a fallu pour finir la partie (seulement les parties finies).' },
-  { k: 'offRate', label: 'Fléchettes hors cible', short: 'le hors cible', dir: -1, fmt: 'pct', eps: 0.02,
+  { k: 'offRate', label: label('offRate'), short: 'le hors cible', dir: -1, fmt: 'pct', eps: 0.02,
     info: 'Part des fléchettes tombées hors de la cible (à côté, sur le bord ou par terre).' },
   { k: 'spread', label: 'Régularité', short: 'ta régularité', dir: -1, fmt: 'pm', eps: 1,
     info: 'De combien tes volées s\'écartent de ta moyenne, en points (écart type des volées complètes, sans les bust) : plus c\'est petit, plus tu es régulier.' },
-  { k: 'busts', label: 'Busts', short: 'les busts', dir: -1, fmt: 'int', eps: 0.5,
-    info: 'Volées perdues parce que tu as dépassé le reste (ou laissé 1 en sortie double) : elles comptent 0.' },
+  { k: 'busts', label: label('busts'), short: 'les busts', dir: -1, fmt: 'int', eps: 0.5,
+    info: defOf('busts') },
   { k: 'bustCost', label: 'Ce que coûtent les busts', short: 'le coût des busts', dir: -1, fmt: 'dec1', eps: 0.5,
     info: 'Points de moyenne perdus à cause des busts : ta moyenne sans les volées bust, moins ta vraie moyenne.' },
   { k: 'high', label: `Moyenne au-dessus de ${ENDGAME_FROM} restants`, short: `ta moyenne au-dessus de ${ENDGAME_FROM}`, dir: 1, fmt: 'dec1', eps: 0.5,
     info: `Points pour 3 fléchettes tant qu'il te reste plus de ${ENDGAME_FROM} : ton scoring.` },
   { k: 'low', label: `Moyenne à ${ENDGAME_FROM} restants ou moins`, short: 'ta fin de partie', dir: 1, fmt: 'dec1', eps: 0.5,
     info: `Points pour 3 fléchettes quand il te reste ${ENDGAME_FROM} ou moins : là où il faut viser la finition plutôt que le gros score.` },
-  { k: 'finRate', label: 'Réussite aux doubles de fin', short: 'tes doubles de fin', dir: 1, fmt: 'pct', eps: 0.03,
-    info: 'Fléchettes lancées quand une seule pouvait finir (un double en sortie double), et la part qui a fini.' },
-  { k: 'best', label: 'Meilleure volée', short: 'ta meilleure volée', dir: 1, fmt: 'int', eps: 0.5,
-    info: 'Ta volée la plus haute de la partie.' },
-  { k: 'worst', label: 'Pire volée', short: 'ta pire volée', dir: 1, fmt: 'int', eps: 0.5,
-    info: 'Ta volée complète la plus basse (sans les bust, comptés à part).' },
+  { k: 'finRate', label: label('checkoutRate'), short: 'tes doubles de fin', dir: 1, fmt: 'pct', eps: 0.03,
+    info: defOf('checkoutRate') },
+  { k: 'best', label: label('bestVisit'), short: 'ta meilleure volée', dir: 1, fmt: 'int', eps: 0.5,
+    info: `${defOf('bestVisit')} Dans la partie.` },
+  { k: 'worst', label: label('worstVisit'), short: 'ta pire volée', dir: 1, fmt: 'int', eps: 0.5,
+    info: defOf('worstVisit') },
 ]);
 
 /** Valeur de référence d'un chiffre : moyenne des valeurs connues (null si aucune). */
-export const refOf = (list, k) => mean(list.map(m => m[k]).filter(v => v !== null && v !== undefined && Number.isFinite(v)));
+export const refOf = (list, k) => habit(list.map(m => m[k])); // lot B : l'habitude (engine/habit.js)
 
 /** Verdict d'un écart : 'better' | 'worse' | 'same' | null (pas de référence). */
 export function verdictOf(value, ref, { dir, eps = 0 }) {
-  if (value === null || value === undefined || ref === null || ref === undefined) return null;
-  const d = value - ref;
-  if (Math.abs(d) <= eps) return 'same';
-  return (d > 0) === (dir > 0) ? 'better' : 'worse';
+  const s = compare(value, ref, dir, eps).sense; // lot B : une seule comparaison (engine/habit.js)
+  return s === 'mieux' ? 'better' : s === 'moins' ? 'worse' : s === 'egal' ? 'same' : null;
 }
 
 /** Une partie comparée aux précédentes de la période : [{ k, value, ref, state }] dans l'ordre de X01_METRICS. */
@@ -183,7 +186,7 @@ export function targetSession(rec, previous = []) {
   });
   const ranked = sectors.filter(x => x.darts >= 3 && x.rate !== null).sort((p, q) => q.rate - p.rate);
   const valueDir = valueDirOf(rec.exercise);
-  const valueRef = mean(prevA.map(p => p.value).filter(v => v !== null && v !== undefined));
+  const valueRef = habit(prevA.map(p => p.value));
   return {
     rate: a.rate, value: a.value, off: a.off, offRate: a.darts ? a.off / a.darts : null, darts: a.darts,
     sectors,
@@ -213,20 +216,21 @@ export { tName, isHit };
  * `ps` = playerStats(games, id) (stats.js).
  */
 export const VERSUS_METRICS = Object.freeze([
-  { k: 'average', label: 'Moyenne par volée', short: 'ta moyenne', dir: 1, fmt: 'dec1', info: 'Points marqués pour 3 fléchettes, sur toutes les parties de la période.' },
-  { k: 'bestVisit', label: 'Meilleure volée', short: 'ta meilleure volée', dir: 1, fmt: 'int', info: 'La volée la plus haute de la période.' },
+  { k: 'average', label: label('average'), short: 'ta moyenne', dir: 1, fmt: 'dec1', info: defOf('average') },
+  { k: 'bestVisit', label: label('bestVisit'), short: 'ta meilleure volée', dir: 1, fmt: 'int', info: defOf('bestVisit') },
   { k: 'bustsPerGame', label: 'Busts par partie', short: 'les busts', dir: -1, fmt: 'dec1', info: 'Volées bust (comptées 0) en moyenne par partie.' },
-  { k: 'winRate', label: 'Taux de victoire', short: 'tes victoires', dir: 1, fmt: 'pct', info: 'Part des parties gagnées (partie finie, première place).' },
+  { k: 'winRate', label: 'Taux de victoire', short: 'tes victoires', dir: 1, fmt: 'pct', info: 'Part des parties terminées gagnées (les abandons ne comptent pas).' },
 ]);
 export function versusOf(ps) {
   return {
     average: ps.average, bestVisit: ps.played ? ps.bestVisit : null,
-    bustsPerGame: ps.played ? ps.busts / ps.played : null, winRate: ps.played ? ps.won / ps.played : null, played: ps.played,
+    bustsPerGame: ps.played ? ps.busts / ps.played : null, winRate: (ps.finished ?? ps.played) ? ps.won / (ps.finished ?? ps.played) : null, played: ps.played, // lot B : les abandons hors du taux
   };
 }
 
 /**
- * Forme du soir : moyenne d'une soirée comparée à la moyenne habituelle du joueur (ses autres parties de la période).
+ * Forme du soir : moyenne d'une soirée comparée à l'habitude du joueur (engine/habit.js : toutes ses parties d'avant,
+ * hors soirée en cours, sans filtre de période).
  * { tonight, usual, diff, state, games } ou null (pas de soirée ou rien à comparer).
  */
 export function eveningForm(tonightAvg, usualAvg, games = 0) {
@@ -240,4 +244,16 @@ export function eveningText(f) {
   return f.state === 'better' ? `Soir de forme : ${d} points au-dessus de ta moyenne habituelle.`
     : f.state === 'worse' ? `Soir difficile : ${d} points sous ta moyenne habituelle.`
       : 'Ce soir, tu joues à ton niveau habituel.';
+}
+
+/**
+ * Forme du soir d'un joueur (base unique des Stats et du tableau de bord de soirée) : `evening` = les parties de la
+ * soirée, `games` = toutes ses parties (la soirée peut y figurer), moyenne de la soirée contre l'habitude. Même résultat
+ * que eveningForm, ou null.
+ */
+export function formOfEvening(evening, games, pid) {
+  if (!evening.length) return null;
+  const ids = evening.map(g => g.id);
+  const usual = habitOf('game', games, pid, { exclude: ids });
+  return eveningForm(playerStats(evening, pid).average, usual, evening.length);
 }

@@ -16,7 +16,7 @@ import { esc, ico, topBar, plural, when } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { EXERCISES, analyze, suggestNext, nextFor, levelOf, LEVELS, LEVEL_EXERCISES, ALL_EXERCISES, exerciseLevel, goalOf, goalMet, setRuns, setAt, setsUsed, trainingDartLabel, targetLabel, sessionVolleysSafe, zoneLabelOf, ZONES_FOR, ZONE_LABEL, BULL_ZONE_LABEL,
   isHit, sessionValue, cleanTarget, aimPoint, appPoint, pointsOf, trainingState, GAME_EXERCISES, GAME_LEGS, isGameSession, cleanGame, gameLabel, heatCounts,
-  rulesOf, volleyInfo, OFF_R, FUN_KEYS, isFunSession, soloDefiNow } from '../../engine/training.js';
+  rulesOf, volleyInfo, OFF_R, FUN_KEYS, isFunSession, soloDefiNow, countedTrainings } from '../../engine/training.js';
 import { DEFIS } from '../../engine/defis.js';
 import { micButton, registerVoice } from '../voiceinput.js';
 import { FUN } from '../../engine/fun.js';
@@ -39,8 +39,8 @@ import { bindBoardInput, boardHint, frozenLoupe } from '../boardinput.js';
 import { isLandscape } from './game.js';
 import { infoBtn, infoBox } from '../info.js';
 import { x01EvolutionHtml, targetCompareHtml } from '../evolution.js';
-import { trainStatsFilter } from './trainstats.js';
-import { inPeriod } from '../../engine/trends.js';
+import { label, defOf } from '../../engine/glossary.js';
+import { previousSessions } from '../../engine/habit.js';
 import { heatScale } from '../heat.js';
 import { featChips } from '../trainhonours.js';
 
@@ -142,16 +142,11 @@ export function levelCard(pid) {
 /** Séances closes et en cours (lot 10 : aussi celles d'un ami faites chez lui : son niveau et le coach sont les mêmes
  * que chez lui, comme ses stats). */
 const allSessions = () => [...allTrainings().filter(r => !store.tr || r.id !== store.tr.id), ...(store.tr ? [store.tr] : [])];
-/** Lot 9.6 B : séances closes du même joueur et du même exercice, avant celle-ci, dans la période des stats (plus
- *  anciennes d'abord) ; mises de côté exclues. */
-function previousSame(r) {
-  let b = null;
-  try { b = trainStatsFilter().bounds; } catch (e) { /* */ }
-  return allTrainings().filter(x => x.id !== r.id && x.player === r.player && x.exercise === r.exercise && !x.excluded && x.darts.length
-    && Number.isFinite(x.endedAt) && x.startedAt < r.startedAt && (!b || inPeriod(x.startedAt, b))).sort((p, q) => p.startedAt - q.startedAt);
-}
+/** Lot 9.6 B : séances closes du même joueur et du même exercice, avant celle-ci (plus anciennes d'abord) ; mises de côté
+ *  exclues. Lot B : c'est l'habitude de engine/habit.js, sans filtre de période. */
+const previousSame = r => previousSessions(allTrainings(), r);
 /** Dernière séance complète d'un exercice (la plus récente, toutes séances confondues). */
-const lastOf = (pid, key) => allTrainings().filter(r => r.player === pid && r.exercise === key && !r.stopped && !r.excluded).reduce((m, r) => (!m || r.startedAt > m.startedAt ? r : m), null);
+const lastOf = (pid, key) => countedTrainings(allTrainings()).filter(r => r.player === pid && r.exercise === key && !r.stopped).reduce((m, r) => (!m || r.startedAt > m.startedAt ? r : m), null);
 
 function exerciseRows(pid, proposed, keys, level) {
   return `<ul class="exl">${keys.map(k => {
@@ -277,7 +272,7 @@ export function trainingHub() {
       ${targetPicker(t, 'setup')}
       <button type="button" class="btn ${resume ? 'accent-line' : 'accent'} big" data-act="tr-start" data-arg="libre">${ico('target')} VISER ${esc(targetLabel(t))} · ${t.n} FL.</button>`;
   }
-  const mine = allTrainings().filter(r => r.player === su.player);
+  const mine = countedTrainings(allTrainings()).filter(r => r.player === su.player); // lot B : mises de côté non comptées
   const tiles = [
     ['#/entrainement/stats', 'stats', 'Stats', mine.length ? plural(mine.length, 'séance', 'séances') : 'aucune séance'],
     ['#/conseils', 'info', 'Conseils', '4 fiches'],
@@ -874,31 +869,32 @@ function gameAnalysisHtml(r, a, key) {
   const legsDone = x.legs.filter(l => l.done).length;
   if (x.game === 'x01') {
     kpis.push(k('legs', 'Manches', `${legsDone}<small> / ${x.setup.legs}</small>`));
-    kpis.push(k('finish', x.setup.outMode === 'double' ? 'Finition au double' : 'Finition', x.finishDarts ? `${pctOf(x.finishRate)}<small> · ${x.finishHits}/${x.finishDarts}</small>` : '—'));
-    kpis.push(k('triples', 'Triples', pctOf(x.tripleRate)));
-    kpis.push(k('doubles', 'Doubles', pctOf(x.doubleRate)));
-    kpis.push(k('best', 'Meilleure volée', String(x.bestVisit)));
+    // Lot B (revue) : même chiffre que l'Évolution — « Réussite au double de fin », par chance de finir en une volée.
+    kpis.push(k('finish', label('checkoutRate'), x.checkoutChances ? `${pctOf(x.checkoutRate)}<small> · ${x.checkouts}/${x.checkoutChances}</small>` : '—'));
+    kpis.push(k('triples', label('tripleRate'), pctOf(x.tripleRate)));
+    kpis.push(k('doubles', label('doubleHitRate'), pctOf(x.doubleRate)));
+    kpis.push(k('best', label('bestVisit'), String(x.bestVisit)));
     kpis.push(k('tons', '100 et plus', String(x.ton + x.ton40 + x.max)));
-    kpis.push(k('first9', 'Moyenne des 9 premières fléchettes', dec1(x.first9), 'w2'));
-    kpis.push(k('busts', 'Bust', String(x.busts)));
+    kpis.push(k('first9', label('first9'), dec1(x.first9), 'w2'));
+    kpis.push(k('busts', label('busts'), String(x.busts)));
     if (x.defis && x.defis.length) kpis.push(k('defis', 'Défis réussis', `${x.defis.filter(d => d.ok).length}<small> / ${x.defis.length}</small>`));
   } else {
     kpis.push(k('rounds', 'Volées', String(x.legs.reduce((n, l) => n + l.rounds, 0))));
     kpis.push(k('legs', 'Manches', `${legsDone}<small> / ${x.setup.legs}</small>`));
-    kpis.push(k('marks', 'Marques', String(x.marks)));
-    kpis.push(k('triples', 'Triples', pctOf(x.tripleRate)));
-    kpis.push(k('doubles', 'Doubles', pctOf(x.doubleRate)));
-    kpis.push(k('best', 'Meilleure volée', `${x.bestVisit}<small> marques</small>`));
-    kpis.push(k('bulls', 'Bulls (25 · 50)', String(x.bulls)));
+    kpis.push(k('marks', label('marks'), String(x.marks)));
+    kpis.push(k('triples', label('tripleRate'), pctOf(x.tripleRate)));
+    kpis.push(k('doubles', label('doubleHitRate'), pctOf(x.doubleRate)));
+    kpis.push(k('best', label('bestVisit'), `${x.bestVisit}<small> marques</small>`));
+    kpis.push(k('bulls', `${label('bulls')} (25 · 50)`, String(x.bulls)));
   }
-  kpis.push(k('off', 'Hors cible', String(a.off)));
+  kpis.push(k('off', label('misses'), String(a.off)));
   if (kpis.length % 2 === 0) kpis.push(k('pts', 'Points marqués', String(r.darts.reduce((n, d) => n + pointsOf(d), 0))));
   const hb = heatBoard(r.darts, 260);
   const legs = x.game === 'x01'
     ? `<table class="sectab trtab"><thead><tr><th>Manche</th><th>Fléchettes</th><th>Moyenne</th><th>Finition</th></tr></thead><tbody>${x.legs.map(l => `<tr><th>${l.number}</th><td>${l.darts}</td><td>${dec1(l.average)}</td><td>${l.done ? l.finish : '—'}</td></tr>`).join('')}</tbody></table>`
     : `<table class="sectab trtab"><thead><tr><th>Manche</th><th>Volées</th><th>Fléchettes</th><th>MPR</th></tr></thead><tbody>${x.legs.map(l => `<tr><th>${l.number}${l.done ? '' : ' …'}</th><td>${l.rounds}</td><td>${l.darts}</td><td>${dec2(l.mpr)}</td></tr>`).join('')}</tbody></table>
        <div class="sec">Marques par cible</div><div class="clockg">${CRICKET_TARGETS.map(t => `<span><small>${t === 25 ? 'B' : t}</small><b>${x.marksByTarget[t]}</b></span>`).join('')}</div>`;
-  const bySet = x.bySet ? `<div class="sec">Par jeu de fléchettes</div><table class="sectab trtab"><thead><tr><th>Jeu</th><th>Fléchettes</th><th>${x.game === 'x01' ? 'Moyenne' : 'MPR'}</th><th>Triples</th><th>Doubles</th></tr></thead><tbody>
+  const bySet = x.bySet ? `<div class="sec">Par jeu de fléchettes</div><table class="sectab trtab"><thead><tr><th>Jeu</th><th>Fléchettes</th><th>${x.game === 'x01' ? 'Moyenne' : 'MPR'}</th><th>Triples</th><th>Dans un double</th></tr></thead><tbody>
     ${x.bySet.map(y => `<tr><th class="ell">${esc(y.setId ? (anySetById(y.setId) || { name: 'Jeu inconnu' }).name : 'Sans jeu noté')}</th><td>${y.darts}</td><td>${x.game === 'x01' ? dec1(y.value) : dec2(y.value)}</td><td>${pctOf(y.triples / y.n)}</td><td>${pctOf(y.doubles / y.n)}</td></tr>`).join('')}</tbody></table>` : '';
   // Lot 9.5 (C2) : en tête, le nombre de volées et de fléchettes (celles du moteur : un bust à la 1re fléchette est une
   // volée d'une fléchette) ; sous la cible, la grille des volées (fléchettes, total, reste, bust).
@@ -906,10 +902,10 @@ function gameAnalysisHtml(r, a, key) {
   const busts = vols.filter(v => v.bust).length;
   const sum = `<p class="trsum"><b>${plural(vols.length, 'volée', 'volées')}</b><span>${plural(r.darts.length, 'fléchette', 'fléchettes')}${x.game === 'x01' && busts ? ` · ${plural(busts, 'bust', 'bust')}` : ''}</span></p>`;
   return `${sum}<div class="kpis">${kpis.join('')}</div>${goalLine(r, a)}
-    ${x.game === 'x01' ? x01EvolutionHtml(r, previousSame(r), key) : ''}
+    ${x.game === 'x01' ? x01EvolutionHtml(r, previousSame(r), key, ['avg', 'best', 'busts', 'finRate']) : ''}
     <div class="sec">Analyse du coach${infoBtn(`tr-an-${key}`)}</div>
     ${infoBox(`tr-an-${key}`, x.game === 'x01'
-      ? '<b>Moyenne</b> : points marqués pour 3 fléchettes (un bust compte 0). <b>Finition</b> : fléchettes lancées quand une seule pouvait finir (un double en sortie double), et combien ont fini. <b>Triples</b>, <b>doubles</b> : part des fléchettes dans un triple, dans un double (le 50 compte comme double).'
+      ? `<b>Moyenne</b> : points marqués pour 3 fléchettes (un bust compte 0). <b>${label('checkoutRate')}</b> : ${defOf('checkoutRate')} <b>${label('tripleRate')}</b>, <b>${label('doubleHitRate')}</b> : part des fléchettes dans un triple, dans un double (le 50 compte comme double).`
       : '<b>MPR</b> : marques par volée de 3 fléchettes ; seules comptent celles qui ferment une cible (seul, rien ne rapporte de points). <b>Triples</b>, <b>doubles</b> : part des fléchettes dans un triple, dans un double (le 50 compte comme double).')}
     ${messagesHtml(a)}
     <div class="sec">Carte de chaleur <span class="n">${hb.total} fl.</span></div>
@@ -936,7 +932,7 @@ function analysisHtml(r, a, key) {
   else if (!sv || sv.label !== 'Dans la cible') kpis.push(k('hits', 'Dans la cible', `${a.hits}<small> / ${a.darts}</small>`));
   else kpis[0] = k('value', 'Dans la cible', `${fmtValue(sv)}<small> · ${a.hits} / ${a.darts}</small>`, 'hero wide');
   kpis.push(k('spread', 'Groupement', cmOf(a.spread)));
-  kpis.push(k('off', 'Hors cible', String(a.off)));
+  kpis.push(k('off', label('misses'), String(a.off)));
   if (a.extra.triples !== undefined) kpis.push(k('triples', 'Triples', String(a.extra.triples)));
   if (ex.metric === 'average' && a.extra.sd !== null) kpis.push(k('sd', 'Régularité', `± ${dec1(a.extra.sd)}`));
   if (a.extra.sector !== undefined) kpis.push(k('sector', 'Bon secteur', pctOf(a.extra.sector)));
