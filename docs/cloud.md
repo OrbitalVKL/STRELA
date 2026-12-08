@@ -76,6 +76,12 @@ parties (envoi, suppressions, réception), présence.
 - Sauvegarde : `settings.profile` (dans `display`) est restauré avec REMPLACER TOUT (retiré s'il ne désigne aucun joueur de
   la sauvegarde) et adopté en FUSION si le téléphone n'en a pas.
 
+- Suite à la relecture : `profilePlayer()` ne se replie jamais sur un ami ni un joueur distant ; si le profil choisi est
+  archivé, rien n'est proposé à trier ; une séance d'abord en ligne puis changée de profil, ou supprimée depuis le tri, est
+  retirée en ligne (même si `cloudSync.sent` a été remis à zéro) ; la sauvegarde d'avant suppression est obligatoire dans
+  l'APK (la suppression est refusée si elle échoue). Une séance en cours lancée avant la 0.26.1 au nom d'un autre profil
+  garde son joueur : close, elle apparaît dans le tri et n'est pas envoyée.
+
 ### Fin de partie (0.26.0)
 
 - **Cause du 26/11** (journal du téléphone de Patrick) : un 501 en solo, volée de 135, laissé sur « SÉANCE FINIE » sans

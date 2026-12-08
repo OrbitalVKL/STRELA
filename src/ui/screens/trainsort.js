@@ -9,9 +9,10 @@ import { go, refresh, backFrom } from '../nav.js';
 import { infoBtn, infoBox } from '../info.js';
 import { sessionValue } from '../../engine/training.js';
 import { fmtValue, sessionTitle } from './training.js';
-import { autoBackup } from '../autobackup.js';
+import { backupBeforeDelete } from '../autobackup.js';
 
 const sel = new Set();   // séances cochées
+let failed = false;      // la sauvegarde d'avant suppression a échoué : rien n'a été supprimé
 let pend = null;         // suppression en attente de confirmation : liste d'identifiants
 
 /** Sommaire et tests : séances cochées (les `pick` premières) et suppression à confirmer. */
@@ -49,8 +50,10 @@ export function trainSortScreen() {
   }
   const n = sel.size;
   const all = n === list.length;
+  const alert = failed ? '<p class="note" role="alert">La sauvegarde n\'a pas pu être écrite : rien n\'a été supprimé.</p>' : '';
+  failed = false;
   const confirm = pend && pend.length
-    ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER ${plural(pend.length, 'SÉANCE', 'SÉANCES')} ?</p><p class="small">Elles disparaissent des stats, avec leurs fléchettes. Une sauvegarde est faite juste avant (appli Android).</p>
+    ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER ${plural(pend.length, 'SÉANCE', 'SÉANCES')} ?</p><p class="small">Elles disparaissent des stats, avec leurs fléchettes. Dans l'appli Android, une sauvegarde est faite juste avant.</p>
       <div class="btns two"><button type="button" class="btn" data-act="tri-del-no">NON</button><button type="button" class="btn alert" data-act="tri-del-yes">SUPPRIMER</button></div></div>`
     : '';
   return `<div class="screen trsort">${topBar('Séances à trier', back, `<span class="act dim" style="font-weight:600">${list.length}</span>`)}
@@ -60,7 +63,7 @@ export function trainSortScreen() {
       <div class="tsbulk"><button type="button" class="chip2" data-act="tri-all" aria-pressed="${all}">${ico('check')} ${all ? 'TOUT DÉCOCHER' : 'TOUT COCHER'}</button>
         <button type="button" class="btn small-btn" data-act="tri-attach-sel" ${n ? '' : 'disabled'}>RATTACHER À MOI${n ? ` (${n})` : ''}</button>
         <button type="button" class="btn small-btn danger" data-act="tri-del-sel" ${n ? '' : 'disabled'}>SUPPRIMER${n ? ` (${n})` : ''}</button></div>
-      ${confirm}
+      ${alert}${confirm}
       <ul class="tslist">${list.map(card).join('')}</ul>
     </div></div>`;
 }
@@ -79,7 +82,11 @@ export const actions = {
   'tri-del-yes'() {
     const ids = sortable(pend || []);
     pend = null;
-    if (ids.length) { autoBackup({ force: true }); deleteTrainings(ids); for (const id of ids) sel.delete(id); }
+    if (ids.length) {
+      // Pas de suppression si la sauvegarde d'avant n'a pas pu être écrite (appli Android).
+      if (!backupBeforeDelete()) { failed = true; refresh(); return; }
+      deleteTrainings(ids, { online: true }); for (const id of ids) sel.delete(id);
+    }
     if (!trainingsToSort().length) go(backFrom('#/'), { replace: true }); else refresh();
   },
 };

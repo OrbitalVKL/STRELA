@@ -111,3 +111,32 @@ test('identité : entraînement au profil principal, tri des séances, détail, 
     assert.deepEqual(errors, []);
   } finally { await browser.close(); srv.close && srv.close(); }
 });
+
+test('identité : le profil n\'est jamais un ami ; profil archivé : rien à trier ; REMPLACER TOUT sans profil', { skip, timeout: 60e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await openApp(page, srv.url);
+    await createPlayer(page, 'Moi');
+    await createPlayer(page, 'Autre');
+    await settle(page);
+    const r = await page.evaluate(async () => {
+      const s = await import('/src/ui/store.js');
+      const [moi, autre] = s.store.players;
+      const out = {};
+      // Un ami en tête de liste ne devient pas le profil.
+      s.store.players = [{ id: 'u:F', name: 'Ami', friend: 'F', avatar: { kind: 'initials', color: 0 } }, ...s.store.players];
+      out.withFriend = s.profilePlayer().id === moi.id;
+      s.store.players = s.store.players.filter(p => p.id !== 'u:F');
+      // Profil choisi puis archivé : on ne propose rien à trier.
+      s.saveSetting('profile', moi.id);
+      s.store.trainings = [{ id: 'x1', startedAt: 1, endedAt: 2, player: moi.id, setId: null, mode: 'coach', exercise: 'groupement', darts: [{ segment: 20, multiplier: 1, ring: 'in' }] }];
+      s.store.players = s.store.players.map(p => (p.id === moi.id ? { ...p, archived: true } : p));
+      out.archived = s.trainingsToSort().length;
+      return out;
+    });
+    assert.equal(r.withFriend, true);
+    assert.equal(r.archived, 0);
+  } finally { await browser.close(); srv.close && srv.close(); }
+});

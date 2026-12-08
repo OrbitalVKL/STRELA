@@ -24,7 +24,9 @@ test('sauvegarde : la fusion garde le profil du téléphone, et en adopte un s\'
   const b = roundTrip({ players: [P('a'), P('b')], games: [], current: null, display: { profile: 'b' }, lastSetup: null });
   const keep = importPlan(local({ players: [P('z')], display: { profile: 'z' } }), b, 'merge');
   assert.equal(keep.state.display.profile, 'z');
-  const adopt = importPlan(local({ players: [P('z')], display: {} }), b, 'merge');
+  const implicit = importPlan(local({ players: [P('z')], display: {} }), b, 'merge');
+  assert.equal(implicit.state.display.profile, undefined, 'téléphone qui a déjà des joueurs : son profil implicite ne change pas');
+  const adopt = importPlan(local(), b, 'merge');
   assert.equal(adopt.state.display.profile, 'b');
   assert.ok(adopt.ops.some(o => o.store === 'settings' && o.key === 'display'));
 });

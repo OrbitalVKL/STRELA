@@ -301,9 +301,9 @@ export function applyFriends(list) {
 
 // ------------------------------------------------------------------ parties partagées (lot 10, étape 4)
 /** Suppressions à faire suivre en ligne : seulement ce qui y est déjà parti (`cloudSync.sent`). */
-function noteDeleted(ids) {
+function noteDeleted(ids, { always = false } = {}) {
   const sent = (store.cloudSync && store.cloudSync.sent) || {};
-  const todo = ids.filter(id => sent[id]);
+  const todo = ids.filter(id => always || sent[id]);
   if (!todo.length) return;
   const deleted = [...new Set([...((store.cloudSync && store.cloudSync.deleted) || []), ...todo])];
   saveCloudKey('cloudSync', { ...(store.cloudSync || {}), deleted });
@@ -1112,6 +1112,7 @@ export function applyImport(backup, mode) {
   if (plan.state.soiree) store.soiree = plan.state.soiree; // lot 8 du 23/11 : soirée en cours de la sauvegarde
   if (plan.state.trSetup) store.trSetup = cleanTrSetup(plan.state.trSetup);
   Object.assign(store.settings, plan.state.display);
+  if (mode === 'replace' && !('profile' in plan.state.display)) delete store.settings.profile;
   if (!store.maquette) mirrorSettings();
   write(plan.ops);
   // Lot 10 : parties reçues de la sauvegarde rangées comme au chargement ; celles des amis seront reçues de nouveau
@@ -1357,10 +1358,10 @@ export function closeTraining({ stopped = false } = {}, now = Date.now()) {
 }
 
 /** Supprime des séances (closes ou en cours). */
-export function deleteTrainings(ids) {
+export function deleteTrainings(ids, { online = false } = {}) {
   const owned = new Set(store.trainings.filter(r => r.owner).map(r => r.id));
   const gone = new Set(ids.filter(id => !owned.has(id)));
-  noteDeleted([...gone]);
+  noteDeleted([...gone], { always: online }); // `online` : séance peut-être en ligne sans être dans `sent` (remise à zéro)
   const before = store.trainings.length + (store.tr ? 1 : 0);
   store.trainings = store.trainings.filter(r => !gone.has(r.id));
   if (store.tr && gone.has(store.tr.id)) store.tr = null;
@@ -1396,6 +1397,9 @@ export function trChangeSet(setId) {
 export function trainingsToSort() {
   const me = profilePlayer();
   if (!me) return [];
+  // Profil choisi mais archivé ou disparu : on ne sait plus qui est « moi », rien n'est proposé à trier.
+  const chosen = store.settings.profile;
+  if (chosen && chosen !== me.id) return [];
   const local = new Set(store.players.filter(p => !p.friend && !p.remote).map(p => p.id));
   return store.trainings.filter(r => !r.owner && r.player !== me.id && local.has(r.player))
     .sort((a, b) => b.startedAt - a.startedAt);
@@ -1420,7 +1424,12 @@ export function updateTraining(id, patch) {
   let r = { ...store.trainings[i] };
   if ('note' in patch) r.note = String(patch.note || '');
   if ('excluded' in patch) { if (patch.excluded) r.excluded = true; else delete r.excluded; }
-  if ('player' in patch && store.players.some(p => p.id === patch.player)) r.player = patch.player;
+  if ('player' in patch && store.players.some(p => p.id === patch.player)) {
+    // 0.26.1 : une séance déjà en ligne qui quitte mon profil est retirée de chez les amis (suppression par le propriétaire).
+    const me = profilePlayer();
+    if (me && r.player === me.id && patch.player !== me.id) noteDeleted([r.id], { always: true });
+    r.player = patch.player;
+  }
   if ('run' in patch) {
     const runs = setRuns(r);
     const k = Number(patch.run);
@@ -1522,7 +1531,8 @@ export function saveSetup(patch) { saveSetting('setup', { ...(store.settings.set
 /** Joueur du profil (Réglages › Profil, entraînement sans mode soirée) : réglage `profile`, sinon le premier joueur actif. */
 export function profilePlayer() {
   const id = store.settings.profile;
-  return store.players.find(p => p.id === id && !p.archived) || activePlayers()[0] || null;
+  // 0.26.1 : le repli ne prend jamais un ami (`u:<uuid>`) ni un joueur distant : seulement un joueur local de ce téléphone.
+  return store.players.find(p => p.id === id && !p.archived) || activePlayers().find(p => !p.friend && !p.remote) || null;
 }
 /** Crée ou renomme le joueur du profil ; renvoie le joueur. */
 export function saveProfile({ name, avatar } = {}) {

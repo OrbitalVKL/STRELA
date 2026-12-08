@@ -54,7 +54,7 @@ export function makeBackup({ players, games, current, display, lastSetup, traini
     games: [...games.map(g => gameOut({ ...g, endedAt: g.endedAt ?? g.startedAt })), ...(current ? [gameOut({ ...current, endedAt: null })] : [])],
     // Lot 8 du 23/11 (8.1) : aussi la soirée en cours et les derniers choix de l'entraînement (facultatifs).
     settings: { display: display ? { ...display } : null, lastSetup: lastSetup ? { ...lastSetup } : null,
-      ...(soiree ? { soiree: { ...soiree } } : {}), ...(trSetup ? { training: { ...trSetup } } : {}) },
+      ...(soiree ? { soiree: { ...soiree } } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
     ...tr,
     ...sets,
   };
@@ -238,7 +238,7 @@ function gamesPlan(local, backup, mode) {
   // 0.26.1 : fusion — le profil principal du téléphone reste ; sans profil ici, celui de la sauvegarde est adopté s'il existe.
   const allPlayers = [...local.players, ...newPlayers];
   const bp = backup.settings.display && backup.settings.display.profile;
-  const adopt = !(local.display && local.display.profile) && typeof bp === 'string' && allPlayers.some(p => p.id === bp);
+  const adopt = !(local.display && local.display.profile) && local.players.length === 0 && typeof bp === 'string' && allPlayers.some(p => p.id === bp);
   const display = adopt ? { ...local.display, profile: bp } : local.display;
   const ops = [
     ...newPlayers.map(p => ({ store: 'players', put: p })),

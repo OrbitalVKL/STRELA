@@ -11,7 +11,7 @@
 // proposée, ou les cibles du Cricket ; analyse du jeu et carte de chaleur à la fin).
 // Moteur : engine/training.js (exercices, analyse, coach) ; données : store.js (section « entraînement solo »).
 import { store, allTrainings, receivedNote, activePlayers, playerById, trState, startTraining, trThrow, trUndo, trAddBlock, closeTraining, deleteTrainings, trainingById, dartSetById, anySetById, saveTrSetup,
-  trChangeSet, updateTraining, resumeTraining, saveTr, appModes, profilePlayer, saveSetting } from '../store.js';
+  trChangeSet, updateTraining, resumeTraining, saveTr, profilePlayer, saveSetting } from '../store.js';
 import { esc, ico, topBar, plural, when } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { EXERCISES, analyze, suggestNext, nextFor, levelOf, LEVELS, LEVEL_EXERCISES, ALL_EXERCISES, exerciseLevel, goalOf, goalMet, setRuns, setAt, setsUsed, trainingDartLabel, targetLabel, sessionVolleysSafe, zoneLabelOf, ZONES_FOR, ZONE_LABEL, BULL_ZONE_LABEL,
@@ -71,6 +71,7 @@ export function trSetup() {
 export const volleyCount = v => Math.max(3, Math.min(99, Math.round((Number(v) || 9) / 3) * 3));
 
 // Sommaire et tests : choix préparés sans base.
+let detSeen = null;     // séance dont le détail est ouvert (« Autres actions » se replie en changeant de séance)
 let othersActOpen = false; // détail d'une séance : bloc « Autres actions » déplié
 let addDraft = null; // libre : série ajoutée en fin de séance { s, z, n }
 export function presetTraining({ add = null, others = false, fun = false, actions = false } = {}) { addDraft = add; othersOpen = others; funOpen = fun; othersActOpen = actions; }
@@ -1122,6 +1123,8 @@ export function trainingDetail(arg) {
   lastVolArg = m ? arg : null;
   const r = trainingById(id);
   if (!r) { go('#/entrainement', { replace: true }); return ''; }
+  if (detSeen !== null && detSeen !== id) othersActOpen = false;
+  detSeen = id;
   if (store.tr && store.tr.id === id) { go(trState().done ? '#/entrainement/fin' : '#/entrainement/jeu', { replace: true }); return ''; }
   if (detPanel && detPanel.id !== id) detPanel = null;
   const a = analyze(r);
