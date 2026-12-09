@@ -55,7 +55,7 @@ export function welcomeScreen(step = 'modes') {
     const sel = store.trSetup && store.trSetup.setId;
     const sets = store.dartSets.filter(x => !x.archived);
     body = `<h2 class="wtitle">Tes fléchettes</h2><p class="note">Le jeu choisi est noté avec chaque séance, pour comparer tes jeux dans les stats. Choisis-en un, ou crée le tien (poids, fût, empennage) d'après un modèle.</p>
-      <div class="setcards">${sets.map(x => `<button type="button" class="setc" data-act="setup-set" data-arg="${esc(x.id)}" aria-pressed="${sel === x.id}"><span class="setd" aria-hidden="true">${dartDiagram({ shape: x.shape, flight: x.flight, colors: x.colors, mini: true })}</span><b class="ell">${esc(x.name)}</b><small>${esc(dartSetSummary(x))}</small></button>`).join('')}</div>
+      <div class="setcards">${sets.map(x => `<button type="button" class="setc" data-act="setup-set" data-arg="${esc(x.id)}" aria-pressed="${sel === x.id}"><span class="setd" aria-hidden="true">${dartDiagram({ set: x, shape: x.shape, flight: x.flight, colors: x.colors, mini: true })}</span><b class="ell">${esc(x.name)}</b><small>${esc(dartSetSummary(x))}</small></button>`).join('')}</div>
       <a class="btn" href="#/armurerie/nouveau">${ico('plus')} CRÉER MON JEU</a>${nav(step)}`;
   } else {
     body = `<h2 class="wtitle">C'est prêt</h2><p class="note">Tout reste modifiable dans les Réglages. Les (i) de chaque écran expliquent les détails.</p>

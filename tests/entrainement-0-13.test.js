@@ -170,6 +170,6 @@ describe('jeu changé en cours de séance', () => {
     const b = parseBackup(JSON.stringify(makeBackup({ ...base, trainings: T, training: null, dartSets: sets })));
     const plan = importPlan({ ...base, trainings: [], training: null, dartSets: [] }, b, 'replace');
     assert.deepEqual(plan.state.trainings, T);
-    assert.deepEqual(plan.state.dartSets, sets);
+    assert.deepEqual(plan.state.dartSets, sets.map(dartSetRecord));
   });
 });

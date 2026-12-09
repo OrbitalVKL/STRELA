@@ -84,7 +84,7 @@ export function presetTraining({ add = null, others = false, fun = false, action
 export function setCards(act, cur, { withNone = true } = {}) {
   const sets = store.dartSets.filter(x => !x.archived || x.id === cur);
   const card = (id, x) => `<button type="button" class="setc" data-act="${act}" data-arg="${esc(id)}" aria-pressed="${(cur || '') === id}">
-    <span class="setd" aria-hidden="true">${x ? dartDiagram({ shape: x.shape, flight: x.flight, colors: x.colors, mini: true }) : ''}</span>
+    <span class="setd" aria-hidden="true">${x ? dartDiagram({ set: x, shape: x.shape, flight: x.flight, colors: x.colors, mini: true }) : ''}</span>
     <b class="ell">${esc(x ? x.name : 'Sans jeu noté')}</b>${x ? `<small>${esc(dartSetSummary(x)) || 'à compléter dans l\'armurerie'}</small>` : '<small>la séance ne compte pour aucun jeu</small>'}</button>`;
   return `<div class="setcards">${sets.map(x => card(x.id, x)).join('')}${withNone ? card('', null) : ''}</div>`;
 }
@@ -481,7 +481,7 @@ function pauseSheet(r) {
     <header class="top" data-layer><h1><span>Pause</span></h1>${store.maquette ? `<a class="act mq" href="#/sommaire" aria-label="Sommaire de maquette">${ico('menu')}</a>` : ''}<button type="button" class="act" data-act="tr-resume" aria-label="Fermer">${ico('close')}</button></header>
     <div class="body" style="padding-top:16px">
       <button type="button" class="btn primary big" data-act="tr-resume">${ico('play')} REPRENDRE</button>
-      <button type="button" class="btn trsetbtn" data-act="tr-change-set"><span class="setd" aria-hidden="true">${curSetObj ? dartDiagram({ shape: curSetObj.shape, flight: curSetObj.flight, colors: curSetObj.colors, mini: true }) : ''}</span><span class="ell">CHANGER DE JEU<small>${esc(curSetObj ? curSetObj.name : 'sans jeu noté')}</small></span></button>
+      <button type="button" class="btn trsetbtn" data-act="tr-change-set"><span class="setd" aria-hidden="true">${curSetObj ? dartDiagram({ set: curSetObj, shape: curSetObj.shape, flight: curSetObj.flight, colors: curSetObj.colors, mini: true }) : ''}</span><span class="ell">CHANGER DE JEU<small>${esc(curSetObj ? curSetObj.name : 'sans jeu noté')}</small></span></button>
       <button type="button" class="btn" data-act="tr-stop">${ico('stats')} ARRÊTER ET VOIR L'ANALYSE</button>
       <a class="btn ghost" href="#/conseils">${ico('info')} CONSEILS</a>
       <a class="btn ghost" href="#/entrainement">ENTRAÎNEMENT <small>la séance reste en cours</small></a>
@@ -1083,7 +1083,7 @@ function managePanel(r) {
   const setRows = runs.map((x, i) => {
     const o = x.setId ? anySetById(x.setId) : null;
     const span = runs.length > 1 ? `fléchettes ${x.from + 1} à ${Math.min(x.to, r.darts.length)}` : 'toute la séance';
-    return `<li><span class="setd" aria-hidden="true">${o ? dartDiagram({ shape: o.shape, flight: o.flight, colors: o.colors, mini: true }) : ''}</span><span class="t"><b class="ell">${esc(o ? o.name : 'Sans jeu noté')}</b><small>${span}</small></span>
+    return `<li><span class="setd" aria-hidden="true">${o ? dartDiagram({ set: o, shape: o.shape, flight: o.flight, colors: o.colors, mini: true }) : ''}</span><span class="t"><b class="ell">${esc(o ? o.name : 'Sans jeu noté')}</b><small>${span}</small></span>
       <button type="button" class="btn small-btn" data-act="tr-det-edit" data-arg="${esc(r.id)}|set|${i}">CHANGER</button></li>`;
   }).join('');
   let panel = '';

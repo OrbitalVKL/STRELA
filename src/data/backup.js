@@ -22,7 +22,7 @@ import { computeState } from '../engine/x01.js';
 import { computeCricket } from '../engine/cricket.js';
 import { playerRecord, withDrinks, trainingRecord, soireeRecord } from './db.js';
 import { trainingState } from '../engine/training.js';
-import { dartSetRecord } from '../engine/dartsets.js';
+import { dartSetRecord, armoryRecord, armoryMerge } from '../engine/dartsets.js';
 
 export const BACKUP_FORMAT = 'strela-sauvegarde';
 export const BACKUP_VERSION = 1;
@@ -46,7 +46,7 @@ const gameOut = g => {
 };
 
 /** Sauvegarde complète : { players, games (closes), current (ou null), settings: { display, lastSetup } }. */
-export function makeBackup({ players, games, current, display, lastSetup, trainings = null, training = null, dartSets = null, soiree = null, trSetup = null }, { app = 'dev', dbVersion = null, now = new Date() } = {}) {
+export function makeBackup({ players, games, current, display, lastSetup, trainings = null, training = null, dartSets = null, soiree = null, trSetup = null, armory = null }, { app = 'dev', dbVersion = null, now = new Date() } = {}) {
   const tr = trainings || training ? { trainings: [...(trainings || []).map(r => trainingRecord({ ...r, endedAt: r.endedAt ?? r.startedAt })), ...(training ? [trainingRecord({ ...training, endedAt: null })] : [])].filter(Boolean) } : {};
   const sets = dartSets ? { dartSets: dartSets.map(dartSetRecord).filter(Boolean) } : {};
   return {
@@ -59,7 +59,7 @@ export function makeBackup({ players, games, current, display, lastSetup, traini
     games: [...games.map(g => gameOut({ ...g, endedAt: g.endedAt ?? g.startedAt })), ...(current ? [gameOut({ ...current, endedAt: null })] : [])],
     // Lot 8 du 23/11 (8.1) : aussi la soirée en cours et les derniers choix de l'entraînement (facultatifs).
     settings: { display: display ? { ...display } : null, lastSetup: lastSetup ? { ...lastSetup } : null,
-      ...(soiree ? { soiree: { ...soiree } } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
+      ...(soiree ? { soiree: { ...soiree } } : {}), ...(armory ? { armory: armoryRecord(armory) } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
     ...tr,
     ...sets,
   };
@@ -114,7 +114,7 @@ export function parseBackup(text) {
     games: all.filter(g => g.endedAt !== null),
     current: open[0] || null,
     settings: { display: isObj(settings.display) ? settings.display : null, lastSetup: isObj(settings.lastSetup) ? settings.lastSetup : null,
-      soiree: isObj(settings.soiree) ? soireeRecord(settings.soiree) : null, training: isObj(settings.training) ? (({ player, ...rest }) => rest)(settings.training) : null },
+      soiree: isObj(settings.soiree) ? soireeRecord(settings.soiree) : null, armory: isObj(settings.armory) ? armoryRecord(settings.armory) : null, training: isObj(settings.training) ? (({ player, ...rest }) => rest)(settings.training) : null },
   };
   // Lot 8 : séances d'entraînement et jeux de fléchettes (absents d'une sauvegarde plus ancienne : null).
   out.trainings = null;
@@ -177,6 +177,7 @@ function trainingPlan(local, backup, mode) {
   const lt = local.trainings || [], lc = local.training || null, ls = local.dartSets || [];
   const ops = [];
   let trainings = lt, training = lc, dartSets = ls, added = 0, setsAdded = 0;
+  let armory = armoryRecord(local.armory); // AR5 : pièces de rechange (réglage `armory`)
   if (mode === 'replace') {
     if (backup.trainings) {
       ops.push({ store: 'trainings', clear: true });
@@ -191,6 +192,8 @@ function trainingPlan(local, backup, mode) {
       for (const x of dartSets) ops.push({ store: 'dartsets', put: x });
       setsAdded = dartSets.length;
     }
+    // la clé est présente (même vide) : l'armurerie de la sauvegarde remplace celle d'ici ; une sauvegarde sans la clé (ancienne) la laisse
+    if (backup.settings.armory) { armory = backup.settings.armory; ops.push(armory.parts.length ? { store: 'settings', key: 'armory', put: armory } : { store: 'settings', del: 'armory' }); }
   } else {
     const have = new Set([...lt.map(r => r.id), ...(lc ? [lc.id] : [])]);
     const fresh = (backup.trainings || []).filter(r => !have.has(r.id));
@@ -206,8 +209,12 @@ function trainingPlan(local, backup, mode) {
     for (const x of newSets) ops.push({ store: 'dartsets', put: x });
     dartSets = [...ls, ...newSets];
     setsAdded = newSets.length;
+    if (backup.settings.armory) {
+      const merged = armoryMerge(armory, backup.settings.armory);
+      if (merged.parts.length !== armory.parts.length) { armory = merged; ops.push({ store: 'settings', key: 'armory', put: armory }); }
+    }
   }
-  return { ops, state: { trainings, training, dartSets }, counts: { trainingsAdded: added, dartSetsAdded: setsAdded } };
+  return { ops, state: { trainings, training, dartSets, armory }, counts: { trainingsAdded: added, dartSetsAdded: setsAdded } };
 }
 
 function gamesPlan(local, backup, mode) {

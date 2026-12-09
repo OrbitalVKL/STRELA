@@ -162,9 +162,13 @@ test('séance libre à la cible (paysage) : position gardée, anneau déduit, ho
     await page.evaluate(() => { location.hash = '#/armurerie/nouveau/fusele-20'; });
     await page.waitForSelector('#dsname');
     await page.fill('#dsname', 'Mes 20 g');
-    await page.click('[data-act="ds-pick"][data-arg="point|souple"]');
-    await page.click('[data-act="ds-save"]');
-    await page.waitForSelector('.arsenal');
+    await page.click('[data-act="ds-create"]');
+    await page.waitForSelector('.dsfiche');
+    await page.click('a.prow[href$="/pointe"]');
+    await page.waitForSelector('.dspiece');
+    await page.click('[data-act="ds-set"][data-arg="point.type|souple"]');
+    await page.click('[data-act="ds-valid"]');
+    await page.waitForSelector('.dsfiche');
     await settle(page);
     const set = (await readDb(page)).dartSets.find(x => x.name === 'Mes 20 g');
     assert.equal(set.point, 'souple');

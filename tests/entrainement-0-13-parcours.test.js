@@ -35,15 +35,20 @@ test('couleurs, jeu changé en pleine séance, note, mise de côté, reprise', {
     await page.click('[data-act="pad-ring"][data-arg="1"]');
     await createPlayer(page, 'Alpha', { color: 0 });
 
-    // Armurerie : fût doré, empennage bleu sur la torpedo.
-    await page.evaluate(() => { location.hash = '#/armurerie/ds-torpedo-22'; });
-    await page.waitForSelector('.dsform');
+    // Armurerie (v2) : fût doré (écran Fût), empennage bleu (écran Empennage) sur la torpedo ; un VALIDER par pièce.
+    await page.evaluate(() => { location.hash = '#/armurerie/ds-torpedo-22/fut'; });
+    await page.waitForSelector('.dspiece');
     await page.click('[data-act="ds-color"][data-arg="barrel|or"]');
+    assert.ok(await page.locator('#dsfig [fill="var(--dart-or)"]').count() >= 1, 'aperçu en couleurs');
+    await page.click('[data-act="ds-valid"]');
+    await page.waitForSelector('.dsfiche');
+    await page.evaluate(() => { location.hash = '#/armurerie/ds-torpedo-22/empennage'; });
+    await page.waitForSelector('.dspiece');
     await page.click('[data-act="ds-color"][data-arg="flight|bleu"]');
     await page.click('[data-act="ds-color"][data-arg="flight|bleu"]'); // pas de bascule : reste bleu
-    assert.equal(await page.locator('#dsfig .col').count(), 2, 'aperçu en couleurs');
-    await page.click('[data-act="ds-save"]');
-    await page.waitForSelector('.arsenal');
+    assert.ok(await page.locator('#dsfig [fill="var(--dart-bleu)"]').count() >= 1, 'aperçu en couleurs');
+    await page.click('[data-act="ds-valid"]');
+    await page.waitForSelector('.dsfiche');
     await settle(page);
     let db = await readDb(page);
     assert.deepEqual(db.dartSets.find(x => x.id === 'ds-torpedo-22').colors, { barrel: 'or', flight: 'bleu' });
@@ -51,8 +56,8 @@ test('couleurs, jeu changé en pleine séance, note, mise de côté, reprise', {
     // Choix du jeu avant l'entraînement : chaque jeu avec son dessin, en couleurs.
     await page.evaluate(() => { location.hash = '#/entrainement'; });
     await page.waitForSelector('.trhub');
-    assert.equal(await page.locator('.setcards .setc svg.dartd').count(), 2);
-    assert.match(await page.getAttribute('[data-act="tr-set"][data-arg="ds-torpedo-22"] .dartd path.col', 'style'), /--dart-or/);
+    assert.equal(await page.locator('.setcards .setc svg.dartv').count(), 2); // dessin à l'échelle (armurerie v2)
+    assert.ok(await page.locator('[data-act="tr-set"][data-arg="ds-torpedo-22"] .dartv [fill="var(--dart-or)"]').count() > 0, 'pièce dorée dessinée');
     await page.click('[data-act="tr-set"][data-arg="ds-torpedo-22"]');
     await page.click('.propose + .btn[data-act="tr-start"]'); // groupement
     await page.waitForSelector('.game.train');

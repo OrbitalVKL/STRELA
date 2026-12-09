@@ -45,7 +45,7 @@ import { trainSortScreen, actions as trainSortActions } from './screens/trainsor
 import { trainingHub, trainingScreen, trainingEnd, trainingDetail, mountTraining, actions as trainingActions, inputs as trainingInputs } from './screens/training.js';
 import { actions as trainExportActions } from './trainexport.js';
 import { trainSheetHtml, closeTrainSheet, actions as trainHonourActions } from './trainhonours.js';
-import { arsenalList, arsenalForm, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
+import { arsenalList, arsenalNew, arsenalPiece, arsenalSheet, arsenalPieces, arsenalSpareKinds, arsenalSpareNew, arsenalSpareEdit, arsenalSpare, arsenalCompare, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
 import { adviceList, adviceSheet } from './screens/advice.js';
 import { voiceOverlayHtml, voiceRoute, actions as voiceActions } from './voiceinput.js';
 import { onlineScreen, actions as onlineActions, inputs as onlineInputs } from './screens/online.js';
@@ -99,8 +99,15 @@ const ROUTES = [
   [/^\/entrainement\/fin$/, trainingEnd],
   [/^\/entrainement\/seance\/(.+)$/, trainingDetail],
   [/^\/armurerie$/, arsenalList],
-  [/^\/armurerie\/nouveau\/(.+)$/, model => arsenalForm('nouveau', model)],
-  [/^\/armurerie\/(.+)$/, arsenalForm],
+  [/^\/armurerie\/pieces$/, arsenalPieces],
+  [/^\/armurerie\/pieces\/nouveau$/, arsenalSpareKinds],
+  [/^\/armurerie\/pieces\/nouveau\/([^/]+)$/, arsenalSpareNew],
+  [/^\/armurerie\/pieces\/([^/]+)\/modifier$/, arsenalSpareEdit],
+  [/^\/armurerie\/pieces\/([^/]+)$/, arsenalSpare],
+  [/^\/armurerie\/comparer(?:\/([^/]+)(?:\/([^/]+))?)?$/, arsenalCompare],
+  [/^\/armurerie\/nouveau(?:\/(.+))?$/, arsenalNew],
+  [/^\/armurerie\/([^/]+)\/(pointe|fut|tige|empennage|identite)$/, arsenalPiece],
+  [/^\/armurerie\/([^/]+)$/, arsenalSheet],
   [/^\/conseils$/, adviceList],
   [/^\/conseils\/(.+)$/, adviceSheet],
   // Lot 8 du 23/11 : mise en place guidée, tutoriel, installer sur un autre téléphone

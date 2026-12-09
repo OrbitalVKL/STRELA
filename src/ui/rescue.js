@@ -97,6 +97,7 @@
       players: raw['players.getAll'] || [], games: games,
       settings: { display: settings.display || null, lastSetup: settings.lastSetup || null },
     };
+    if (settings.armory) out.settings.armory = settings.armory; // pièces de rechange de l'armurerie
     if (raw['trainings.getAll']) out.trainings = raw['trainings.getAll'];
     if (raw['dartsets.getAll']) out.dartSets = raw['dartsets.getAll'];
     return out;

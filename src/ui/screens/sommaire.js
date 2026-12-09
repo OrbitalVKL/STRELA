@@ -17,6 +17,7 @@ import { topBar, ico } from '../dom.js';
 import { parseDart } from '../../engine/darts.js';
 import { simulateGame, MOCK_PLAYERS, EXTRA_PLAYERS } from '../mock.js';
 import { go } from '../nav.js';
+import { dartSetRecord } from '../../engine/dartsets.js';
 import { isDark, applyTheme, presetBackup } from './settings.js';
 import { makeBackup, parseBackup } from '../../data/backup.js';
 import { saveSetting } from '../store.js';
@@ -369,6 +370,22 @@ export const SCENES = {
   'armurerie-jeu': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22'; },
   'armurerie-modele': () => { store.trDraft = null; return '#/armurerie/nouveau/fusele-20'; },
   'armurerie-vierge': () => { store.trDraft = null; return '#/armurerie/nouveau'; },
+  // Armurerie v2 (AR2) : fiche, un écran par pièce, tige et empennage monobloc (sur la torpedo de la maquette).
+  'armurerie-fiche': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22'; },
+  'armurerie-fut': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22/fut'; },
+  'armurerie-pointe': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22/pointe'; },
+  'armurerie-tige': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22/tige'; },
+  'armurerie-empennage': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22/empennage'; },
+  'armurerie-identite': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22/identite'; },
+  'armurerie-mono': () => {
+    store.trDraft = null;
+    store.dartSets = store.dartSets.map(x => (x.id !== 'ds-droit-22' ? x : dartSetRecord({ ...x, v: 2, parts: { ...dartSetRecord(x).parts, shaft: { system: 'monobloc', size: 'c', len: 30, material: 'poly', type: 'fixe', color: 'noir' }, flight: { shape: 'no6', microns: 150, material: 'moule', color: 'noir' } } })));
+    return '#/armurerie/ds-droit-22/tige';
+  },
+  // Armurerie v2 (AR4, AR5) : pièces de rechange, une pièce, comparer deux jeux.
+  'armurerie-pieces': () => { store.trDraft = null; return '#/armurerie/pieces'; },
+  'armurerie-piece': () => { store.trDraft = null; return `#/armurerie/pieces/${store.armory.parts[0].id}`; },
+  'armurerie-comparer': () => { store.trDraft = null; return '#/armurerie/comparer/ds-torpedo-22/ds-droit-22'; },
   conseils: () => '#/conseils',
   'conseils-prise': () => '#/conseils/prise',
   'conseils-posture': () => '#/conseils/posture',
@@ -879,6 +896,16 @@ export function sommaire() {
       ${L('armurerie-jeu', '◆ Armurerie : un jeu')}
       ${L('armurerie-modele', '◆ Armurerie : nouveau jeu d\'après un modèle')}
       ${L('armurerie-vierge', '◆ Armurerie : nouveau jeu vierge')}
+      ${L('armurerie-fiche', '◆ Armurerie v2 : fiche du jeu (plan technique)')}
+      ${L('armurerie-fut', '◆ Armurerie v2 : fût (forme, centrage, grip)')}
+      ${L('armurerie-pointe', '◆ Armurerie v2 : pointe')}
+      ${L('armurerie-tige', '◆ Armurerie v2 : tige')}
+      ${L('armurerie-empennage', '◆ Armurerie v2 : empennage')}
+      ${L('armurerie-mono', '◆ Armurerie v2 : tige et empennage monobloc')}
+      ${L('armurerie-identite', '◆ Armurerie v2 : identité et mesures')}
+      ${L('armurerie-pieces', '◆ Armurerie v2 : pièces de rechange')}
+      ${L('armurerie-piece', '◆ Armurerie v2 : une pièce (monter, modifier)')}
+      ${L('armurerie-comparer', '◆ Armurerie v2 : comparer deux jeux')}
       ${L('conseils', '◆ Conseils')}
       ${L('conseils-prise', '◆ Conseils : prise en main')}
       ${L('conseils-posture', '◆ Conseils : posture')}

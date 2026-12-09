@@ -2,6 +2,12 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.30.0', date: '2026-12-09', title: 'Nouvelle Armurerie : la fléchette pièce par pièce', items: [
+    'Chaque jeu de fléchettes se décrit en quatre pièces : pointe (fixe ou interchangeable, profil, texture), fût (forme, matière, grip zone par zone, revêtement, centrage avant / milieu / arrière), tige et empennage, ou tige et empennage monobloc.',
+    'La fiche d\'un jeu montre sa fléchette dessinée à l\'échelle, avec la longueur et le poids ; un appui sur une pièce l\'ouvre. Tes anciens jeux sont repris tels quels, rien à refaire.',
+    'Chaque changement de pièce est noté dans le journal du jeu, et l\'onglet COMPARER met deux jeux côte à côte avec tes résultats d\'entraînement.',
+    'Onglet PIÈCES : tes pièces de rechange (pointes, tiges, empennages, fûts) avec leur quantité ; MONTER SUR UN JEU la pose et retire 1 du stock.',
+  ] },
   { v: '0.29.0', date: '2026-12-09', title: 'Stats › Entraînement : Exercices et Parties solo', items: [
     'Stats › Entraînement : Exercices (précision, groupement, dans la cible, la dernière séance comparée à ton habitude, courbe, niveau, badges) avec tes filtres de période, d\'exercice et de jeu de fléchettes.',
     'Parties solo : X01 (départ 101 à 701) ou Cricket, ta dernière séance, tes chiffres comparés à ton habitude, la courbe, la carte de chaleur, les jeux de cible et leurs badges. La carte de chaleur et les triples ne sont plus sur les exercices (la cible y est imposée).',

@@ -196,15 +196,19 @@ describe('entraînement : analyse et coach', () => {
 describe('entraînement : jeux de fléchettes', () => {
   test('jeu nettoyé : champs hors liste ou hors bornes retirés, tungstène seulement pour un fût en tungstène', () => {
     const r = dartSetRecord({ id: 'x', name: '  Mon jeu ', weight: '22,5', shape: 'carré', material: 'laiton', tungsten: 90, length: 9999, flightMm: '0.1', createdAt: 5, extra: 1 });
-    assert.deepEqual(r, { id: 'x', name: 'Mon jeu', archived: false, createdAt: 5, weight: 22.5, flightMm: 0.1, material: 'laiton' });
+    // Version 2 : les anciens champs restent (double écriture), les pièces s'y ajoutent.
+    assert.deepEqual({ ...r, parts: undefined, v: undefined, barrelWeight: undefined, weightGuess: undefined }, { id: 'x', name: 'Mon jeu', archived: false, createdAt: 5, weight: 22.5, flightMm: 0.1, material: 'laiton', parts: undefined, v: undefined, barrelWeight: undefined, weightGuess: undefined });
+    assert.equal(r.shape, undefined);
+    assert.equal(r.tungsten, undefined);
+    assert.equal(r.length, undefined);
     assert.equal(dartSetRecord({ id: 'x', name: ' ' }), null);
   });
 
   test('modèles fournis et jeux de Guillaume (22 g torpedo 161 mm, 22 g fût droit 135 mm, empennages 0,1 mm)', () => {
     assert.equal(Object.keys(MODELS).length, 6);
     assert.deepEqual(SEED_SETS.map(s => [s.weight, s.shape, s.length, s.flightMm]), [[22, 'torpedo', 161, 0.1], [22, 'droit', 135, 0.1]]);
-    assert.equal(dartSetSummary(SEED_SETS[0]), '22 g · torpedo · 161 mm · empennage standard 0,1 mm');
-    for (const s of SEED_SETS) assert.deepEqual(dartSetRecord(s), { ...s });
+    assert.equal(dartSetSummary(SEED_SETS[0]), '22 g · torpedo · 161 mm · empennage standard 100 µm');
+    for (const s of SEED_SETS) { assert.deepEqual(dartSetRecord(s), dartSetRecord(dartSetRecord(s))); for (const k of Object.keys(s)) assert.deepEqual(dartSetRecord(s)[k], s[k], k); }
   });
 });
 
@@ -238,7 +242,7 @@ describe('entraînement : base et sauvegarde', () => {
     assert.deepEqual(plan.state.trainings, T);
     const { ui, ...cur } = TC;
     assert.deepEqual(plan.state.training, cur);
-    assert.deepEqual(plan.state.dartSets, SEED_SETS.map(s => ({ ...s })));
+    assert.deepEqual(plan.state.dartSets, SEED_SETS.map(dartSetRecord));
     assert.deepEqual(plan.counts.trainingsAdded, 2);
     assert.ok(plan.ops.some(o => o.store === 'trainings' && o.clear));
   });
