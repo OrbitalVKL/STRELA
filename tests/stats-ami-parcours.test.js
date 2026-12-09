@@ -108,7 +108,7 @@ test('ami vu d\'un autre téléphone : ses jeux au filtre, sa séance ouverte, s
     const openSheet = async () => { await A.page.click('[data-act="sf-open"]'); await A.page.waitForSelector('.sx-sheet [data-act="sf-set"]'); };
     const gotoExercices = async id => {
       await A.page.evaluate(i => { location.hash = `#/stats/entrainement/${i}`; }, id); // choisit le joueur, ouvre l'entrée
-      await A.page.waitForSelector('.sx-entry.train');
+      await A.page.waitForSelector('.sx-entry.ex');
       await A.page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
       await A.page.waitForSelector('.sxe[data-space="exercices"]');
     };

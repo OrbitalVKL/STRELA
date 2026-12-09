@@ -102,7 +102,7 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
       if (scene === 'v26-accueil-entr') {
         // Lot D3 : S'ENTRAÎNER, Stats › Entraînement, Badges, Armurerie, Conseils ; plus de Séances ni de Records à l'accueil.
         assert.equal(await page.locator('.home2 .tile3').count(), 4, 'quatre tuiles');
-        assert.ok(hrefs.includes('#/stats/entrainement') && hrefs.includes('#/armurerie') && hrefs.includes('#/conseils'), hrefs.join(' '));
+        assert.ok(hrefs.includes('#/stats') && hrefs.includes('#/armurerie') && hrefs.includes('#/conseils'), hrefs.join(' '));
         assert.ok(!hrefs.includes('#/seances') && !hrefs.some(h => /^#\/records/.test(h)) && !hrefs.some(h => /^#\/tableau/.test(h)), 'plus de stats en doublon');
       }
       if (scene === 'v26-accueil') assert.ok(!hrefs.includes('#/historique') && !hrefs.includes('#/seances'), 'Historique et Séances ne sont plus à l\'accueil des Parties');

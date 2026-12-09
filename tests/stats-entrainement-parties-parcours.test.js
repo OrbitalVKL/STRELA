@@ -68,7 +68,7 @@ test('Parties solo : X01 et Cricket, départ, exclusions, ami, source, fiche d\'
 
     // X01 par défaut, aucune précision en cm.
     await page.evaluate(() => { location.hash = '#/stats/entrainement'; });
-    await page.click('.sx-entry.soiree');
+    await page.click('.sx-entry.solo');
     await page.waitForSelector('.sxe[data-space="parties-solo"]');
     assert.equal(await hash(page), '#/stats/entrainement/parties');
     assert.equal(await page.getAttribute('.sxe', 'data-kind'), 'x01');
@@ -134,7 +134,7 @@ test('Parties solo : X01 et Cricket, départ, exclusions, ami, source, fiche d\'
     // Ami : lecture seule, ses parties solo, pas de bouton JOUER EN SOLO.
     await page.evaluate(id => { location.hash = `#/stats/entrainement/${id}`; }, ami.id);
     await page.waitForSelector('.sxe[data-player]');
-    await page.click('.sx-entry.soiree');
+    await page.click('.sx-entry.solo');
     await page.waitForSelector('.sxe[data-space="parties-solo"]');
     assert.equal(await page.getAttribute('.sxe', 'data-player'), ami.id);
     assert.match(await page.innerText('.spx-ro'), /lecture seule/);

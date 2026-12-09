@@ -26,6 +26,7 @@ import { filterPeriod } from './statsfilter.js';
 import { EXERCISE_KEYS, trainFilters, exerciseSessions, dayGroups, aimOf, dayCurve } from './statsentrainement.js';
 import { soloPool, indicatorsOf, soloCurve } from './statssolo.js';
 import { asGame } from './indicators.js';
+import { countSessions } from './armorycompare.js';
 
 /** Familles et critères (clé du glossaire, sens, format). `onlyStart` : critère montré seulement pour un départ précis. */
 export const COMPARE_FAMILIES = Object.freeze([
@@ -291,4 +292,56 @@ export function compareTraining({ trainings = [], a, b, filters = {}, now = Date
   }
   const summary = r => ({ sessions: r.sessions, exercises: r.ex.length, solo: r.x01.length + r.ck.length });
   return { space: 'e', a: summary(ra), b: summary(rb), x01Start: starts.size === 1 ? [...starts][0] : null, families, score, decided: score[0] + score[1], curve };
+}
+
+// ------------------------------------------------------------------ carte de chaleur et armurerie (0.33.0)
+/** Carte des segments vide : { 1…20: [simples, doubles, triples], 25: [25, 50, 0], miss, total } (même forme que playerStats().segments). */
+export function emptySegments() {
+  const s = { total: 0, miss: 0 };
+  for (let i = 1; i <= 20; i++) s[i] = [0, 0, 0];
+  s[25] = [0, 0, 0];
+  return s;
+}
+/** Carte des segments d'une liste de fléchettes { segment, multiplier }. */
+export function segmentsOf(darts) {
+  const s = emptySegments();
+  for (const d of darts || []) {
+    if (!d || !Number.isInteger(d.segment) || !Number.isInteger(d.multiplier)) continue;
+    s.total += 1;
+    if (d.segment === 0) s.miss += 1;
+    else if (s[d.segment] && d.multiplier >= 1 && d.multiplier <= 3) s[d.segment][d.multiplier - 1] += 1;
+  }
+  return s;
+}
+/** Parties : cartes des segments de a et de b sur les mêmes parties X01 filtrées que comparePlayers. */
+export function partyHeat({ games = [], ckGames = [], a, b, together = false, start = 'tous' }) {
+  const both = g => g.config.players.includes(a) && g.config.players.includes(b);
+  const gs = together ? games.filter(both) : games;
+  const cs = together ? ckGames.filter(both) : ckGames;
+  const mine = pid => playerStats(applyFilters(gs, cs, { start }, pid).games, pid).segments;
+  return { a: mine(a), b: mine(b) };
+}
+/** Entraînement : cartes des segments des fléchettes des séances comptées (exercices et parties solo) de la période. */
+export function trainingHeat({ trainings = [], a, b, filters = {}, now = Date.now() }) {
+  const f = trainFilters(filters);
+  const mine = pid => segmentsOf(trainingsOf(trainings, pid, f, now).flatMap(r => r.darts));
+  return { a: mine(a), b: mine(b) };
+}
+/** Touches d'un secteur (simples + doubles + triples) ; 25 = le bull (25 et 50). */
+export const sectorHits = (seg, k) => (k === 25 ? seg[25][0] + seg[25][1] : seg[k].reduce((n, x) => n + x, 0));
+/** Tableau miroir : les `n` secteurs les plus touchés à eux deux (égalité : le plus petit numéro), puis le bull. [{ sector, a, b }] */
+export function heatRows(sa, sb, n = 8) {
+  const secs = Array.from({ length: 20 }, (_, i) => i + 1)
+    .map(k => ({ sector: k, a: sectorHits(sa, k), b: sectorHits(sb, k) }))
+    .filter(r => r.a + r.b > 0)
+    .sort((x, y) => (y.a + y.b) - (x.a + x.b) || x.sector - y.sector)
+    .slice(0, n);
+  return [...secs, { sector: 25, a: sectorHits(sa, 25), b: sectorHits(sb, 25) }];
+}
+/** Jeu par défaut d'un joueur : celui avec le plus de séances, à égalité (ou sans séance) le plus récent (createdAt) ; null sans jeu. */
+export function defaultSetId(sets, trainings, pid) {
+  const list = (sets || []).filter(x => x && x.id);
+  if (!list.length) return null;
+  const n = new Map(list.map(x => [x.id, countSessions(trainings, pid, x.id)]));
+  return [...list].sort((x, y) => n.get(y.id) - n.get(x.id) || (y.createdAt || 0) - (x.createdAt || 0))[0].id;
 }

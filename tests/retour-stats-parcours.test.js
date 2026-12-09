@@ -88,10 +88,12 @@ test('retour depuis les Stats : on remonte d\'un cran, jamais d\'un coup à l\'a
     assert.equal(await page.evaluate(() => Math.round(window.scrollY)), 300, 'en remontant, on retrouve l\'endroit laissé');
     await page.evaluate(() => { document.body.style.minHeight = ''; });
 
-    // Un seul mode allumé : l'entrée des Stats n'aurait qu'une carte, le retour la saute.
+    // Un seul mode allumé : le menu des Stats n'est plus sauté (0.33.0 : il a toujours Comparer).
     await page.evaluate(async () => { (await import('/src/ui/store.js')).saveSetting('modes', { soiree: false, train: true }); });
     await to('#/');
     await to('#/stats/entrainement');
+    assert.equal(await up(), '#/stats');
+    await to('#/stats');
     assert.equal(await up(), '#/');
     await page.evaluate(async () => { (await import('/src/ui/store.js')).saveSetting('modes', { soiree: true, train: true }); });
     assert.deepEqual(errors, []);

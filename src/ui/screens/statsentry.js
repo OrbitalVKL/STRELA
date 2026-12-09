@@ -72,7 +72,7 @@ function entry(kind, href, icon, title, sub, sum, emptyText, foot = 'Dernier év
     <div class="last"><small>${foot}</small>${sum ? `${esc(sum.line)}${sum.sub ? `<br><span class="dim">${esc(sum.sub)}</span>` : ''}` : `<span class="dim">${emptyText}</span>`}</div></a>`;
 }
 
-/** #/stats : les deux entrées. Un seul mode allumé : une seule entrée. */
+/** #/stats : Parties, Entraînement, Comparer (dans cet ordre, une couleur chacune, 0.33.0). Un mode éteint : sa carte disparaît, Comparer reste. */
 export function statsEntryScreen() {
   const me = profilePlayer();
   const m = appModes();
@@ -82,8 +82,8 @@ export function statsEntryScreen() {
   const cmp = lastComparison();
   const cards = [
     both ? entry('soiree', '#/stats/parties', 'target', 'Parties', 'X01 et Cricket', p, 'Aucune partie pour l\'instant') : '',
-    entry('compare', '#/stats/comparer', 'compare', 'Comparer', 'Deux joueurs, chiffre par chiffre', cmp ? { line: `${cmp.a.name} ⇄ ${cmp.b.name}`, sub: '' } : null, 'Pas encore de comparaison', 'Dernière comparaison'),
     m.train ? entry('train', '#/stats/entrainement', 'sniper', 'Entraînement', 'Exercices, cibles', t, 'Aucune séance pour l\'instant') : '',
+    entry('compare', '#/stats/comparer', 'compare', 'Comparer', 'Deux joueurs, chiffre par chiffre', cmp ? { line: `${cmp.a.name} ⇄ ${cmp.b.name}`, sub: '' } : null, 'Pas encore de comparaison', 'Dernière comparaison'),
   ].join('');
   return `<div class="screen sx-entries">${topBar('Stats', statsBack())}<div class="pad sx-cards">${sessionBannerHtml(Date.now(), { count: false })}${cards}</div></div>`;
 }

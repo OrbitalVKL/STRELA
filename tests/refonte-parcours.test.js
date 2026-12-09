@@ -62,10 +62,10 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     // Entraînement : un 501 en solo, 135 à la 2e volée, laissé sur « SÉANCE FINIE ».
     await go(page, '#/', '.home2');
     await page.click('.space [data-act="space"][data-arg="e"]');
-    await page.waitForSelector('.tile3[href="#/stats/entrainement"]');
+    await page.waitForSelector('.tile3[href="#/stats"]'); // 0.33.0 : la tuile Stats ouvre le menu
     // Lot D3 : l'accueil Entraînement ne garde que Stats, Badges, Armurerie, Conseils (plus de Séances ni de Records : tout est dans Stats › Entraînement).
     assert.equal(await page.locator('.tile3').count(), 4);
-    assert.equal(await page.locator('.tile3[href="#/seances"], .tile3[href="#/records/e"], .tile3[href="#/stats"]').count(), 0);
+    assert.equal(await page.locator('.tile3[href="#/seances"], .tile3[href="#/records/e"], .tile3[href="#/stats/entrainement"]').count(), 0);
     for (const h of ['#/armurerie', '#/conseils']) assert.equal(await page.locator(`.tile3[href="${h}"]`).count(), 1, h);
     await go(page, '#/entrainement', '.trhub');
     await page.click('[data-act="tr-mode"][data-arg="jeu"]');
@@ -80,9 +80,10 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     // Stats › Entraînement › Parties solo (lot D3, ex-tableau en tuiles et Records d'entraînement) : la meilleure volée (140) ouvre sa fiche ;
     // la 2e volée (135) est dans la fiche, parmi les meilleures volées.
     await go(page, '#/', '.home2');
-    await page.click('.tile3[href="#/stats/entrainement"]');
-    await page.waitForSelector('.sx-entry.soiree');
-    await page.click('.sx-entry.soiree');
+    await page.click('.tile3[href="#/stats"]');
+    await page.click('.sx-entry.train');
+    await page.waitForSelector('.sx-entry.solo');
+    await page.click('.sx-entry.solo');
     await page.waitForSelector('.sxe[data-space="parties-solo"] .ktile[data-k="bestVisit"]');
     assert.match(await page.innerText('.ktile[data-k="bestVisit"] b'), /140/, 'la meilleure volée de la séance (T20 T20 S20 = 140 à la 3e volée)');
     await page.click('.ktile[data-k="bestVisit"]');
@@ -103,7 +104,7 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     // Les anciennes adresses du tableau et des records d'entraînement mènent à Stats › Entraînement.
     for (const old of ['#/tableau/e', '#/tableau/e/x/volees', '#/records/e']) {
       await go(page, '#/', '.home2');
-      await go(page, old, '.sx-entry.train');
+      await go(page, old, '.sx-entry.ex');
       assert.equal(await page.evaluate(() => location.hash), '#/stats/entrainement', old);
     }
 

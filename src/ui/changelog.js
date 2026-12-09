@@ -2,6 +2,14 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.33.0', date: '2026-12-09', title: 'Menu Stats, couleurs des joueurs, carte de chaleur et armurerie comparées', items: [
+    'La tuile Stats de l\'Entraînement ouvre maintenant le menu Stats (Parties, Entraînement, Comparer) au lieu de t\'envoyer directement dans les stats d\'entraînement : le retour y revient bien.',
+    'Dans le menu Stats, l\'ordre est Parties, Entraînement puis Comparer en dessous, chacun avec sa couleur. Dans Stats › Entraînement, Exercices est en bleu et Parties solo en cuivre : plus de confusion avec le menu d\'au-dessus.',
+    'Dans Comparer, chaque joueur a la couleur de son avatar (ou la couleur dominante de sa photo). Si deux joueurs ont des couleurs trop proches, le second prend une couleur bien différente.',
+    'Chaque bloc de critères rappelle les deux noms en haut, avec leur carré de couleur, pour savoir qui est à gauche et qui est à droite.',
+    'Nouveau bloc CARTE DE CHALEUR : une grande cible par joueur avec le nombre de touches dans chaque secteur, puis un tableau des secteurs les plus touchés à eux deux. Aussi à l\'entraînement.',
+    'Nouveau bloc ARMURERIE : le jeu de fléchettes de chacun, dessiné à la même échelle, puis pièce par pièce (poids, longueur, fût, pointe, tige, empennage, séances, précision). Le jeu le plus utilisé est choisi d\'office, et tu peux en prendre un autre.',
+  ] },
   { v: '0.32.0', date: '2026-12-09', title: 'Comparer aussi à l\'entraînement', items: [
     'Stats › Comparer a maintenant deux onglets sous les joueurs : PARTIES et ENTRAÎNEMENT. À l\'entraînement, tu compares deux joueurs sur leurs séances, avec la période de ton choix.',
     'Les exercices ne sont comparés que sur ceux que les deux ont faits : précision et groupement en cm, part dans la cible, puis un bloc par exercice. Viennent ensuite le X01 et le Cricket joués seul, et le rythme (séances par semaine).',
