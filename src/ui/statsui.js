@@ -99,6 +99,8 @@ export function setPickedPlayer(id) { if (statsPlayers().some(p => p.id === id))
 export const isFoldOpen = key => ui.folds.has(key);
 /** Ouvre le bloc replié `key` (avant un nouveau rendu). */
 export function openFold(key) { ui.folds.add(key); }
+/** Referme tous les blocs dont la clé commence par `prefix` (sommaire, tests : état de départ d'un écran). */
+export function closeFolds(prefix) { for (const k of [...ui.folds]) if (k.startsWith(prefix)) ui.folds.delete(k); }
 /** Bouton compact de la barre de titre : avatar et chevron (le profil principal porte son étoile dans la liste). À donner à `topBar` comme action. */
 export function playerPicker() {
   const p = pickedPlayer();

@@ -5,6 +5,7 @@
 // `who(id)` → { name, color, initials, img?, photo? } comme pour le rapport (soireereport.js).
 import { mix } from './theme.js';
 import { drinksText } from '../engine/alcohol.js';
+import { label } from '../engine/glossary.js';
 
 export const SUM_W = 1080, SUM_H = 1920;
 const LW = 540, LH = 960, K = SUM_W / LW, MX = 24;
@@ -50,8 +51,8 @@ export function summaryTiles(m, record = null) {
   const tr = Object.fromEntries(m.trophies.map(t => [t.key, t]));
   const out = [];
   const add = (label, id, value) => { if (id !== undefined && id !== null && out.length < 6) out.push({ label, id, value }); };
-  if (tr.best) add('Meilleure volée', tr.best.id, tr.best.value);
-  if (tr.worst) add('Pire volée', tr.worst.id, String(parseInt(tr.worst.value, 10)));
+  if (tr.best) add(label('bestVisit'), tr.best.id, tr.best.value);
+  if (tr.worst) add(label('worstVisit'), tr.worst.id, String(parseInt(tr.worst.value, 10)));
   if (tr.busts) add('Roi du bust', tr.busts.id, String(parseInt(tr.busts.value, 10)));
   // Le plus assoiffé : au volume bu (une pinte = deux verres de 25 cl), affiché en verres et pintes à part (0.11.2).
   const dr = m.rows.filter(r => r.tally.liters).sort((a, b) => b.tally.liters - a.tally.liters)[0];

@@ -120,3 +120,18 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   la cause est levée (`soireeEndBlocked`). La remise à « maintenant » d'une activité datée du futur n'est écrite qu'après
   relecture de la base (autre onglet).
 - **Limite connue** : la partie-coquille (cas sans hôte) garde une ligne à 0 fléchette dans l'historique.
+
+## Lot C4a (0.28.0) — la soirée alignée sur le glossaire (09/12/2026)
+- **Un seul calcul** : les rangées du tableau de bord viennent de `x01Indicators` / `cricketIndicators`. Écarts de valeurs :
+  1. « Manche la plus courte » ne compte plus les parties à départ 101 et 201 (règle du lot F, comme les Stats ; `playerStats.shortestLeg` les comptait).
+  2. « Meilleure moyenne » des faits marquants = la meilleure moyenne d'**une partie terminée** de la soirée (glossaire `bestAverage`) et non plus la
+     meilleure moyenne de soirée d'un joueur ; la moyenne de soirée reste dans la carte (« Moyenne / 3 fl. »).
+  3. Victoires et parties d'un joueur = X01 + Cricket (`rankPlayers`) ; ordre des cartes et du podium : victoires, taux de victoire (abandons hors
+     dénominateur), moyenne X01, MPR (avant : victoires puis moyenne). Un joueur seulement au Cricket a sa carte (chiffres X01 vides).
+  4. Libellés : « Moyenne » → « Moyenne / 3 fl. », « Meill. / Pire » → « Meilleure volée / Pire volée », « 100+ » → « Volées à 100+ »,
+     « Taux de triples » → « Fléchettes dans un triple », « Meilleure volée »/« Pire volée » des trophées et du résumé = glossaire.
+- **Cricket par le temps** : pas d'identifiant de soirée sur un Cricket (aucune migration) ; `soireeCricketGames` les rattache (6 h d'inactivité
+  au plus, avant une autre soirée). Limite : une soirée sans aucune partie X01 n'a pas de tableau de bord ; un Cricket joué plus de 6 h après la
+  dernière partie n'y est pas.
+- **Premier niveau** : 6 chiffres par joueur (au lieu de 19 cases) ; forme du soir et habitude en en-tête ; défis, badges, verres retirés de la
+  carte (leurs blocs les donnent) ; moyenne retirée du podium (une fois par écran).

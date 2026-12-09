@@ -247,6 +247,14 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
+## État (version 0.28.0 : lot C4a — la soirée alignée sur le glossaire)
+
+- **0.28.0** : tableau de bord, rapport et résumé de soirée lisent glossaire et indicateurs (`soireeModel` ← `x01Indicators` /
+  `cricketIndicators`), le Cricket de la soirée compte (rattaché par le temps : `soireeCricketGames`), blocs repliés `detailFold` avec
+  résumé, 6 chiffres par joueur au premier niveau. Détail : docs/interface.md « Version 0.28.0 », écarts de chiffres :
+  docs/decisions-refonte-stats.md « Lot C4a ». Test : tests/soiree-glossaire.test.js. Aucune migration.
+- Suite : C4b (ménage des anciens écrans avec redirections, Profil = identité), puis lot D.
+
 ## État (version 0.27.4 : lots C2 et C3 — résumé de partie, clôture automatique)
 
 - **0.27.3** : résumé en haut du détail d'une partie (src/engine/resume.js, screens/resume.js), tour par tour replié.

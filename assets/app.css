@@ -1727,7 +1727,12 @@ button.hrow { width: 100%; border: 0; border-bottom: var(--rule); background: va
 .pk { min-width: 0; padding: 6px 8px 7px; border-right: var(--rule); border-bottom: var(--rule); }
 .pk:nth-child(3n) { border-right: 0; }
 .pk:nth-last-child(-n + 3) { border-bottom: 0; }
-.pk small { display: block; font-size: 9px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcards .sx-fold .fold { margin-top: 0; border-width: 1px 0 0; }
+.pcards .sx-fold .fold-body { border: 0; border-top: var(--rule); padding: 0; }
+.pcards .sx-fold .pks { border: 0; }
+.dash2 .dinfo { margin: 8px 0; font-size: 11.5px; color: var(--dim); }
+.dash2 .sx-fold { margin-top: 8px; }
+.pk small { display: block; min-height: 2.5em; font-size: 9px; line-height: 1.25; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
 .pk b { display: block; font-size: 16px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pk b small { display: inline; font-size: 11px; letter-spacing: 0; text-transform: none; }
 .pk.big b { font-size: 20px; }
@@ -2755,3 +2760,6 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .sess-note button { min-height: 44px; border: 1px solid var(--inv-fg); background: none; color: var(--inv-fg); font: inherit; font-weight: 800; font-size: 12px; letter-spacing: 0.08em; padding: 0 12px; white-space: nowrap; }
 .sess-note button.x { min-width: 44px; padding: 0; display: grid; place-items: center; border-color: transparent; }
 .sess-note button.x .ico { width: 18px; height: 18px; }
+/* 0.28.0 : les boutons côte à côte d'un bloc replié de la soirée tiennent dans la largeur (corps de bloc plus étroit) */
+.dash2 .btns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash2 .btns.two .btn { min-width: 0; padding-left: 8px; padding-right: 8px; gap: 6px; }

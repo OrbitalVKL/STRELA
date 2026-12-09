@@ -65,7 +65,7 @@ export function x01Indicators(sources, pid) {
     checkoutRate: st.checkoutRate, checkouts: st.checkouts, checkoutChances: st.checkoutChances,
     ton: st.ton, ton40: st.ton40, max: st.max, tons: st.ton + st.ton40 + st.max, busts: st.busts,
     bustsPerGame: st.played ? st.busts / st.played : null,
-    tripleRate: st.tripleRate, doubleHitRate: st.doubleHitRate, bulls: seg[25][0] + seg[25][1], offRate: rate(seg.miss, seg.total),
+    tripleRate: st.tripleRate, doubleHitRate: st.doubleHitRate, bulls: seg[25][0] + seg[25][1], offRate: rate(seg.miss, seg.total), misses: seg.miss,
     bestVisit: null, worstVisit: null, bestFinish: null, shortestLeg: null, bestAverage: null, bestFirst9: null,
     topVisits: [], worstVisits: [], series: [],
   };

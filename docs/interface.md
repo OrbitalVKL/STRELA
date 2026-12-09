@@ -1347,3 +1347,22 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
   d'avant le rangement (gardés dans l'avis) et rend les verres d'une partie vide à cette partie (pintes comprises).
 - Sommaire : scènes `seance-en-cours`, `seance-en-cours-stats`, `seance-en-cours-terminer`, `seance-cloturee`. Tests :
   tests/cloture-auto.test.js (moteur, champs, sauvegarde, synchro), tests/cloture-parcours.test.js (vraie appli).
+
+## Version 0.28.0 (09/12 : lot C4a, la soirée alignée sur le glossaire)
+
+- **Chiffres** : `soireeModel` lit `x01Indicators` / `cricketIndicators` (via `x01Sources` / `cricketSources`) ; plus de calcul à part. Libellés
+  et définitions viennent de `glossary.js` (`label`, `shortLabel`, `defOf`) : tableau de bord, rapport (feuilles A à D) et résumé à partager.
+  Nouvelle entrée `form` (Forme du soir) ; `x01Indicators.misses` ajouté.
+- **Cricket** : les parties de Cricket n'ont pas d'identifiant de soirée (aucune migration) ; `soireeCricketGames` (engine/soiree.js) les
+  rattache par le temps (depuis le début de la première partie X01, jusqu'à 6 h d'inactivité, avant le début d'une autre soirée ; parties
+  d'amis exclues). Classement = `rankPlayers` (victoires X01 + Cricket) : podium, ordre des cartes ; bloc « Cricket » (MPR, Marques,
+  Meilleure volée de marques) ; parties listées (« CK ») et dans la chronologie du rapport ; « qui bat qui » : le gagnant d'un Cricket passe
+  devant les autres. Numéro de partie (« P2 ») = rang dans l'ordre du soir, X01 et Cricket ensemble.
+- **Forme du soir** : `formOfEvening`, avec l'habitude (`habit`) affichée à côté.
+- **Mise en page** : podium (victoires seulement), puis blocs `detailFold` (clés `dash-…`, états dans statsui.js) fermés d'office avec une ligne de
+  résumé, sauf « Joueurs ». Carte d'un joueur : six chiffres (Moyenne, Meilleure volée, Volées à 100+, Busts, Fléchettes dans un triple,
+  Réussite au double de fin), le reste dans « Tous les chiffres » replié (Moyenne des 9 premières, Pire volée, 140+, 180, Fléchettes dans un
+  double, Plus grosse finition, Manche la plus courte, Dans le 1, Bulls, Fléchettes hors cible) ; défis, badges et verres ont leur bloc. Les (i)
+  du tableau de bord sont devenus une note en pied de chaque bloc. Hauteur de la page de la soirée de maquette : ~4300 px → ~2700 px (blocs fermés).
+- **Un chiffre une fois** : chaque case porte `data-ind` (clé du glossaire) et `data-who` (joueur, `ck:` + joueur, ou « soirée ») ; le test
+  tests/soiree-glossaire.test.js vérifie les libellés et l'absence de doublon écran ouvert.

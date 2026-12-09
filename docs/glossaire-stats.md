@@ -35,6 +35,7 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `ones` | Le plus de 1 | · | Fléchettes tombées dans le 1 (simple, double ou triple) sur la période. Ni mieux ni pire… en théorie. | `soiree.js › onesOf` |
 | `kingOfOnes` | Roi des uns (à vie) | · | Badge à rangs : fléchettes dans le 1 cumulées depuis toujours (le classement « Le plus de 1 », lui, suit la période affichée). | `badges.js › BADGES.uns` |
 | `bulls` | Bulls | ↑ | Fléchettes tombées dans le bull (25 ou 50). | `indicators.js › x01Indicators.bulls` |
+| `form` | Forme du soir | ↑ | Moyenne de la soirée comparée à l'habitude du joueur : ▲ au-dessus, ▼ en dessous (écart d'un point ou moins : égal). | `evolution.js › formOfEvening` |
 | `habit` | Habitude | · | Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période, mais avec les filtres de départ et de source de l'écran. Les flèches comparent la dernière séance affichée à cette habitude (totaux et meilleures valeurs : moyenne par séance). | `habit.js › habit / habitOf` |
 
 ## Règles communes

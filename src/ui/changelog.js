@@ -2,6 +2,10 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.28.0', date: '2026-12-09', title: 'La soirée parle comme les Stats', items: [
+    'Le tableau de bord d\'une soirée, le rapport et le résumé utilisent les mêmes noms et les mêmes chiffres que les Stats, et le Cricket joué pendant la soirée compte (classement, parties, MPR).',
+    'Une carte par joueur avec six chiffres, la forme du soir comparée à ton habitude ; tous les autres chiffres sont dans « Tous les chiffres », et chaque bloc (faits marquants, défis, badges, verres, parties) se déplie en un appui avec une ligne de résumé.',
+  ] },
   { v: '0.27.4', date: '2026-12-09', title: 'Séance en cours, clôture automatique', items: [
     'Tant qu\'une soirée ou une séance d\'entraînement est ouverte, un bandeau « SÉANCE EN COURS » le dit sur l\'accueil et dans Stats : durée, nombre de parties (ou d\'exercices) et un gros bouton TERMINER (une confirmation d\'une ligne).',
     'Une soirée ou une séance oubliée ouverte est close toute seule après 6 h sans rien jouer, au moment où tu rouvres l\'appli. Sa fin est l\'heure de la dernière fléchette ou du dernier verre, pas celle où l\'appli s\'en aperçoit.',

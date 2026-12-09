@@ -29,9 +29,10 @@ test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu
     // 0.8.1 : un joueur touché sur le tableau de bord ouvre ses stats (0.24.0 : son profil), dont le retour revient au
     // tableau de bord (même après être passé à un autre onglet) ; les explications sont derrière (i).
     await page.waitForSelector('.dash2');
-    assert.equal(await page.locator('.dash2 .infobox').count(), 0, 'explications repliées');
-    await page.click('.dash2 [data-act="info"] >> nth=0');
-    assert.equal(await page.locator('.dash2 .infobox').count(), 1);
+    // 0.28.0 : blocs repliés avec une ligne de résumé ; « Joueurs » est ouvert d'office, le reste fermé (contenu masqué).
+    assert.equal(await page.locator('.dash2 [data-fold="dash-hl"] .fold-body').isHidden(), true, 'faits marquants repliés');
+    assert.ok((await page.locator('.dash2 [data-fold="dash-hl"] .fsm').textContent()).trim().length > 5, 'ligne de résumé');
+    assert.equal(await page.locator('.dash2 [data-fold="dash-players"] > .fold-body').isVisible(), true, 'joueurs ouverts');
     await page.click('.podium a >> nth=0');
     await page.waitForSelector('.spx'); // lot C1b : Stats › Parties sur ce joueur
     assert.equal(await page.getAttribute('header.top a.back', 'href'), '#/soiree/s1');
@@ -40,8 +41,8 @@ test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu
     await page.click('header.top a.back');
     await page.waitForSelector('.dash2');
     // Aperçu à l'écran (0.11.1 : la section « Rapport à imprimer » est repliée d'office)
-    assert.equal(await page.locator('[data-act="dash-preview"]').count(), 0, 'section repliée');
-    await page.click('[data-act="dash-fold"][data-arg="dash-report"]');
+    assert.equal(await page.locator('[data-act="dash-preview"]').isHidden(), true, 'section repliée');
+    await page.click('[data-act="sx-fold"][data-arg="dash-report"]');
     await page.click('[data-act="dash-preview"]');
     await page.waitForSelector('.dpages img:nth-child(4)', { timeout: 20e3 });
     assert.equal(await page.locator('.dpages img').count(), 4);
