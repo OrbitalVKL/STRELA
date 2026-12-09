@@ -207,7 +207,7 @@ function finishBlock(st, ind) {
   const leg = ind.shortestLeg ? `${ind.shortestLeg.value}<small> fl.</small>` : '—';
   const sum = `${shortLabel('bestFinish').toLowerCase()} ${fin} · ${shortLabel('shortestLeg').toLowerCase()} ${ind.shortestLeg ? `${ind.shortestLeg.value} fl.` : '—'}`;
   const body = `<div class="kpis">${kp('bestFinish', label('bestFinish'), fin)}${kp('shortest', label('shortestLeg'), leg)}</div>
-    <p class="note">${esc(defOf('bestFinish'))} ${esc(defOf('shortestLeg'))} La manche la plus courte ne compte que les départs de 301 et plus.</p>`;
+    <p class="note">${esc(defOf('bestFinish'))} ${esc(defOf('shortestLeg'))}</p>`;
   return detailFold('sp-finition', 'Finition', sum, body);
 }
 function defisBlock(games, pid) {
@@ -267,7 +267,7 @@ function recordsBlock(pid) {
   const lines = items.map(([lab, x, fmt]) => `<li><a href="${esc(refHref(x.ref))}"><span class="rl">${esc(lab)}</span><b>${fmt(x.value)}</b><small>${dm(x.at)}</small>${ico('chev')}</a></li>`).join('');
   const go = (k, l) => `<button type="button" class="btn ghost spx-go" data-act="sp-goto" data-arg="${k}">voir ${l} ${ico('chev')}</button>`;
   return detailFold('sp-records', 'Records', `${plural(items.length, 'record', 'records')} · dernier ${dm(last)}`, `<ul class="spx-recs">${lines}</ul>
-    <p class="note">Depuis toujours. Meilleure moyenne, manche la plus courte et meilleur départ ne comptent que les départs de 301 et plus. Un appui ouvre la partie. Meilleure volée et plus grosse finition : dans les chiffres clés et les blocs ci-dessous.</p>
+    <p class="note">Depuis toujours, toutes les parties comptent (101 et 201 compris). Un appui ouvre la partie. Meilleure volée et plus grosse finition : dans les chiffres clés et les blocs ci-dessous.</p>
     <div class="spx-gos">${go('sp-score', 'SCORE')}${go('sp-finition', 'FINITION')}</div>`);
 }
 function badgesBlock(p) {

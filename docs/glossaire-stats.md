@@ -55,5 +55,6 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 - **Flèche de comparaison** (Stats › Parties, lot C1) : valeur de la dernière séance affichée contre l'habitude, jamais la valeur de la période ; l'habitude garde le départ et la source de l'écran. Totaux et meilleures valeurs : moyenne par séance.
 - **Forme du soir** : moyenne de la soirée comparée à l'habitude (`formOfEvening`, engine/evolution.js), même base aux Stats et au tableau de bord de soirée.
 - **Record** : valeur + date + source viennent d'une seule fonction (`recordsOfPlayer`, engine/records.js) ; à valeur égale, la première partie qui l'a atteint.
+  Toutes les parties comptent, quel que soit le départ (101 à 701, handicap compris) depuis la 0.28.1.
 - **Période par défaut** : « tout » partout (Stats, infos, entraînement, profil).
 - **Roi des uns** : le classement « Le plus de 1 » suit la période affichée ; le badge « Roi des uns (à vie) » cumule toutes les parties.

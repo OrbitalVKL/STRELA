@@ -32,10 +32,9 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
 
 ## Lot F (0.27.1) — départs 101 et 201 : décisions de la revue
 
-- **Records** : « manche la plus courte », « meilleure moyenne » et « meilleur départ » (9 premières fléchettes) ne
-  considèrent que les parties dont le départ de base est ≥ 301 (`countsForRecords`, engine/x01.js) ; au handicap, le départ du
-  joueur doit l'être aussi (un joueur parti de 101 finirait en 3 fléchettes). Les 101 et 201 comptent dans toutes les autres
-  stats (moyenne, volées, finitions, victoires). Valable pour indicators.js, records.js (fin de partie) et badges.js (événements).
+- **Records** : ~~seulement les départs ≥ 301~~ — **annulé en 0.28.1** (09/12/2026, demande de Guillaume : « les records
+  concernent toutes les parties »). « Manche la plus courte », « meilleure moyenne » et « meilleur départ » comptent toutes
+  les parties, 101 et 201 compris, au handicap aussi ; `countsForRecords` et `RECORD_MIN_START` (engine/x01.js) sont retirés.
 - **Synchro** : un enregistrement dont un départ vaut 101 ou 201 part en `fmt: 2`, les autres en `fmt: 1` ; le client lit
   jusqu'à `CLOUD_FORMAT_MAX = 2`. Un ancien client répond « trop récent » et relit tout après sa mise à jour (`cloudSync.tooNew`).
 - **En ligne** : `PROTO` passe à 2 (invité ancien refusé « mettez l'appli à jour »).
