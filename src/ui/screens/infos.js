@@ -245,7 +245,7 @@ export function indicatorScreen(arg = '') {
   const fromStats = via === 'filtres' && sp === 'p'; // adresse …/<clé>/filtres : ouverte depuis une tuile de Stats › Parties
   const flt = fromStats ? currentFilters() : null;
   const d = dataOf(sp, pid, ui.period, flt);
-  const home = sp === 'p' ? '#/stats/parties' : `#/tableau/e/${encodeURIComponent(pid)}`; // lot C4b : le tableau en tuiles des parties est remplacé par Stats › Parties
+  const home = sp === 'p' ? '#/stats/parties' : via === 'stats' ? '#/stats/entrainement/exercices' : `#/tableau/e/${encodeURIComponent(pid)}`; // lot C4b : le tableau en tuiles des parties est remplacé par Stats › Parties
   const back = backFrom(home);
   const who = `${esc(playerById(pid).name).toUpperCase()} · ${SPACE[sp].toUpperCase()}`;
   if (key && key.startsWith('ex-')) return exerciseScreen(d, key.slice(3), back, who);

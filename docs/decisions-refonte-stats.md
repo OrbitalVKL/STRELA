@@ -202,3 +202,26 @@ onglets Résumé, Entraînement (inchangé jusqu'au lot D), Badges.
   « Toutes les parties » sans coquilles. Libellés du tableau de bord : « Le plus de volées à 100+ » (`tons`), « Le plus de fléchettes hors cible » (`misses`).
 - Tests : `rattachement-soiree` (nouveau), `profil-liens` (nouveau), `indicateur-unique` (ami présent, tous blocs ouverts), `routes-redirections`,
   `soiree-glossaire` (Cricket d'avant la première partie).
+
+## Lot D1 (0.29.0) — Stats › Entraînement : entrée et Exercices (09/12/2026)
+- **Séance = une journée** d'exercices (jour décalé de 6 h, `sessionDayKey`) : « dernière séance » et habitude se comptent par séance ; « Séances » =
+  nombre de journées de la période (sans flèche : un compte), avec le nombre d'exercices de la dernière en dessous.
+- **Habitude** (`exerciseFigures`) : moyenne, par séance antérieure à la dernière, des mêmes chiffres, avec les filtres d'exercice et de jeu de
+  l'écran mais jamais la période (comme Parties). Tendances par exercice : `habit.js › previousSessions` (séances précédentes du même exercice, hors
+  mises de côté). Précision et groupement : plus bas = mieux (`dir` −1, écart « égal » ≤ 1 mm).
+- **Exercices seulement** : précision, groupement, dans la cible ; les parties solo (mode « jeu », X01 et Cricket) n'y entrent jamais ; un filtre
+  d'exercice de partie solo (reste d'un ancien réglage) vaut « tous ». Séances mises de côté exclues (`countedTrainings`).
+- **Filtres** : période, exercice, jeu de fléchettes (feuille propre à l'entraînement) ; départ et source n'y existent pas (une séance n'a ni l'un
+  ni l'autre : une source « en ligne » vide tout) et ne s'y affichent ni ne s'y réinitialisent ; RÉINITIALISER à l'entraînement laisse départ et source
+  tels que Parties les a réglés. Mémorisés (`statsFilters`, aucune migration).
+- **Joueur** : profil principal par défaut ; amis en lecture seule ; les joueurs du téléphone n'ont pas de stats d'entraînement (lot A) : un joueur
+  du téléphone choisi dans Parties laisse la place au profil (`pickedTrainPlayer`).
+- **Carte de chaleur des exercices** (maquette 05a) : on montre les fléchettes des exercices, avec une note (la cible est imposée). Triples et doubles
+  des jeux : lot D2 (Parties solo). Ancienne règle de 0.14.0 (carte réservée aux jeux et aux parties) conservée pour les parties solo.
+- **Reprise sans perte** : tout ce que montre `trainstats.js` pour les exercices (chiffres, hors cible, simples int. / ext., bulls, approximations
+  du pavé, courbes, précision et groupement par exercice et par jeu, dernier et meilleur, niveau, objectifs, badges, carte) est dans un bloc.
+  Pas encore repris (D2/D3) : exports FEUILLE À PARTAGER et EXPORT POUR UNE IA (restent dans le profil › Entraînement), fiche Évolution du X01 solo, triples et
+  doubles des jeux, source « parties » / « les deux ».
+- **Glossaire** : `precision`, `hitRate`, `spread`, `sessions`, `rings` ajoutés (docs/glossaire-stats.md).
+- **Écarts de chiffres** : la précision, le groupement et « dans la cible » de la période sont ceux de l'ancien écran (`aimKpis`, mêmes séances, mêmes
+  pondérations) ; nouveauté : valeurs par séance (journée) pour la dernière séance et l'habitude.

@@ -274,7 +274,7 @@ export function trainingHub() {
   }
   const mine = countedTrainings(allTrainings()).filter(r => r.player === su.player); // lot B : mises de côté non comptées
   const tiles = [
-    ['#/entrainement/stats', 'stats', 'Stats', mine.length ? plural(mine.length, 'séance', 'séances') : 'aucune séance'],
+    ['#/stats/entrainement', 'stats', 'Stats', mine.length ? plural(mine.length, 'séance', 'séances') : 'aucune séance'],
     ['#/conseils', 'info', 'Conseils', '4 fiches'],
     ['#/armurerie', 'wrench', 'Armurerie', plural(store.dartSets.filter(x => !x.archived).length, 'jeu', 'jeux')],
   ];
@@ -287,7 +287,7 @@ export function trainingHub() {
       ${mode}${body}
       <nav class="tiles2 trtiles" aria-label="Entraînement">${tiles.map(([h, i, l, s]) => `<a class="tile2" href="${h}">${ico(i)}<b data-shrink>${l}</b><span data-shrink>${s}</span></a>`).join('')}</nav>
       ${mine.length ? `<div class="sec">Dernières séances <span class="n">${mine.length}</span></div><ul class="trl">${mine.slice(0, 8).map(sessionRow).join('')}</ul>
-        ${mine.length > 8 ? '<a class="btn ghost" href="#/entrainement/stats">TOUTES LES SÉANCES DANS LES STATS</a>' : ''}` : ''}
+        ${mine.length > 8 ? '<a class="btn ghost" href="#/stats/entrainement">TOUTES LES SÉANCES DANS LES STATS</a>' : ''}` : ''}
     </div></div>`;
 }
 

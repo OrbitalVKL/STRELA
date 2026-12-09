@@ -4,7 +4,8 @@
 //   #/stats                 l'entrée
 //   #/stats/parties         Stats › Parties › joueur (lot C1b, statsparties.js)
 //   #/stats/parties/<id>    lien vers un joueur : le choisit, puis ouvre #/stats/parties
-//   #/stats/entrainement    → #/tableau/e (jusqu'aux nouveaux écrans de Stats › Entraînement)
+//   #/stats/entrainement    Stats › Entraînement (lot D1, statsentrainement.js) : entrée, /exercices, /parties (Parties solo, D2)
+//   #/stats/entrainement/<id>  lien vers un joueur : le choisit, puis ouvre #/stats/entrainement
 //   #/stats/essai           banc d'essai du socle : filtres, feuille, sélecteur de joueur, bloc replié (sommaire et tests)
 //   #/stats/<joueur>        ancien lien : renvoyé vers #/stats/parties, ce joueur choisi (redirects.js)
 import { store, allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
@@ -14,6 +15,7 @@ import { stateOf } from '../../engine/index.js';
 import { countedTrainings } from '../../engine/training.js';
 import { sessionTitle } from './training.js';
 import { statsPartiesScreen } from './statsparties.js';
+import { statsEntrainementRoute } from './statsentrainement.js';
 import { groupSessions } from '../../engine/statsparties.js';
 import { cricketSoireeMap } from '../../engine/soiree.js';
 import { sessionBannerHtml } from '../session-banner.js';
@@ -98,7 +100,12 @@ export function statsRoute(arg) {
   if (!arg) return statsEntryScreen();
   if (arg === 'parties') return statsPartiesScreen(); // lot C1b
   if (arg.startsWith('parties/')) { setPickedPlayer(decodeURIComponent(arg.slice(8))); go('#/stats/parties', { replace: true }); return ''; } // lien vers un joueur
-  if (arg === 'entrainement') { go('#/tableau/e', { replace: true }); return ''; }
+  if (arg === 'entrainement' || arg.startsWith('entrainement/')) {
+    const sub = arg.slice(13);
+    const html = statsEntrainementRoute(sub);
+    if (html !== null) return html;
+    setPickedPlayer(decodeURIComponent(sub)); go('#/stats/entrainement', { replace: true }); return ''; // lien vers un joueur
+  }
   if (arg === 'essai') return sandboxScreen();
   go('#/stats', { replace: true }); // adresse inconnue (les anciens #/stats/<joueur> sont renvoyés avant, par redirects.js)
   return '';

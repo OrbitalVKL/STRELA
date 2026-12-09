@@ -6,7 +6,7 @@
 //   #/stats/<joueur>                                → #/stats/parties (ce joueur)
 // Lien direct vers un joueur : #/stats/parties/<joueur> (statsentry.js : le choisit, puis ouvre #/stats/parties).
 //   #/joueur/<joueur>/parties                       → #/stats/parties (ce joueur)
-//   #/stats/entrainement                            → #/tableau/e (jusqu'au lot D, Stats › Entraînement)
+//   (lot D1 : #/stats/entrainement est un vrai écran, Stats › Entraînement ; plus de redirection)
 const STATS_KEYS = new Set(['parties', 'entrainement', 'essai']);
 
 /** Adresse de remplacement d'une ancienne adresse (`path` sans le « # », déjà décodé comme le fait app.js › draw), ou null. */
@@ -18,7 +18,6 @@ export function legacyRoute(path, space = 'p') {
     return sp === 'p' ? { hash: '#/stats/parties', player: c !== undefined && b === 'p' ? c : null } : null;
   }
   if (a === 'stats' && b && !STATS_KEYS.has(b)) return { hash: '#/stats/parties', player: b };
-  if (a === 'stats' && b === 'entrainement') return { hash: '#/tableau/e', player: null };
   if (a === 'joueur' && c === 'parties' && b && b !== 'nouveau') return { hash: '#/stats/parties', player: b };
   return null;
 }

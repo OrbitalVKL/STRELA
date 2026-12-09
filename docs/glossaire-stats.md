@@ -36,6 +36,11 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `kingOfOnes` | Roi des uns (à vie) | · | Badge à rangs : fléchettes dans le 1 cumulées depuis toujours (le classement « Le plus de 1 », lui, suit la période affichée). | `badges.js › BADGES.uns` |
 | `bulls` | Bulls | ↑ | Fléchettes tombées dans le bull (25 ou 50). | `indicators.js › x01Indicators.bulls` |
 | `form` | Forme du soir | ↑ | Moyenne de la soirée comparée à l'habitude du joueur : ▲ au-dessus, ▼ en dessous (écart d'un point ou moins : égal). | `evolution.js › formOfEvening` |
+| `precision` | Précision | ↓ | Écart moyen entre chaque fléchette d'un exercice et le point visé, en centimètres sur une vraie cible : plus c'est bas, plus c'est précis. Un hors cible posé sur la cible compte avec sa distance ; saisi au pavé, une fléchette est placée au centre de sa case (distance approchée). Exercices seulement : un jeu n'a pas de cible imposée. | `statsentrainement.js › aimOf.prec` |
+| `hitRate` | Dans la cible | ↑ | Fléchettes d'un exercice tombées dans la cible visée ÷ fléchettes lancées (exercices seulement). | `statsentrainement.js › aimOf.rate` |
+| `spread` | Groupement | ↓ | Distance moyenne des fléchettes d'un exercice à leur centre, en centimètres sur une vraie cible : plus c'est bas, plus elles sont groupées (au moins 3 fléchettes placées ; exercices seulement). | `statsentrainement.js › aimOf.spread` |
+| `sessions` | Séances | · | Séances d'entraînement : les exercices faits dans une même journée (une séance lancée avant 6 h compte pour la veille). Les séances mises de côté ne comptent pas. | `statsentrainement.js › dayGroups` |
+| `rings` | Simples int. / ext. | · | Fléchettes dans le simple intérieur (entre le centre et le triple) et dans le simple extérieur (entre le triple et le double), quand l'anneau est connu. | `statsentrainement.js › exerciseFlags` |
 | `habit` | Habitude | · | Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période, mais avec les filtres de départ et de source de l'écran. Les flèches comparent la dernière séance affichée à cette habitude (totaux et meilleures valeurs : moyenne par séance). | `habit.js › habit / habitOf` |
 
 ## Règles communes

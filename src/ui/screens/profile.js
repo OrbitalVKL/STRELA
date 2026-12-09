@@ -125,7 +125,7 @@ function resumeHtml(p) {
   const link = (href, icon, title, sub) => `<a class="lrow" href="${href}">${ico(icon)}<span><b>${title}</b><small>${sub}</small></span>${ico('chev')}</a>`;
   const stats = [
     listed ? link(`#/stats/parties/${encodeURIComponent(p.id)}`, 'stats', 'Voir ses stats', 'Stats › Parties : séances, chiffres clés, courbe, records') : '',
-    isMe(p) && appModes().train ? link(`#/tableau/e/${encodeURIComponent(p.id)}`, 'sniper', 'Voir ses stats d\'entraînement', 'Exercices, jeux de cible, séances') : '',
+    isMe(p) && appModes().train ? link(`#/stats/entrainement/${encodeURIComponent(p.id)}`, 'sniper', 'Voir ses stats d\'entraînement', 'Exercices, parties solo') : '',
   ].join('');
   return `<div class="pad presume">
     <div class="pmini">${cells.join('')}</div>

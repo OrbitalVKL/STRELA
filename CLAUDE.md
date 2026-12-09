@@ -267,6 +267,12 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   indicateur-unique ; chiffres, profil-parcours, defilement et autres réécrits sur Stats › Parties.
 - Suite : lot D (Stats › Entraînement et ménage de l'entraînement).
 
+## État (version 0.29.0 : lot D1, Stats › Entraînement : entrée et Exercices)
+
+- **0.29.0** : `#/stats/entrainement` (+ `/exercices`, `/parties` minimal), src/engine/statsentrainement.js, src/ui/screens/statsentrainement.js ;
+  décisions : docs/decisions-refonte-stats.md « Lot D1 ». `trainstats.js`, `#/tableau/e`, `#/seances` restent jusqu'à D3. Suite : D2 (Parties solo,
+  fiche d'une séance solo), D3 (ménage, exports, Records fusionnés).
+
 ## État (version 0.27.4 : lots C2 et C3 — résumé de partie, clôture automatique)
 
 - **0.27.3** : résumé en haut du détail d'une partie (src/engine/resume.js, screens/resume.js), tour par tour replié.

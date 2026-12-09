@@ -1373,3 +1373,20 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
   « Tableau de bord de la soirée » dans une séance de soirée, « Classement par chiffre » dans le bloc Classement.
 - Routes : `src/ui/redirects.js` (table pure), `#/stats/parties/<joueur>` (lien direct). Fichier `screens/statsblocks.js` (ex `v2/stats2.js`).
 - Scènes du sommaire « Stats joueur » : maintenant Stats › Parties (`v78-stats-*`, `ck-stats`, `v96-profil-face`) ; retirées : `v24-profil-parties*`, `v26-tableau*`.
+
+## Version 0.29.0 (09/12 : lot D1, Stats › Entraînement : entrée et Exercices)
+- **Routes** : `#/stats/entrainement` (entrée : deux cartes EXERCICES et PARTIES SOLO, dernière séance et deux chiffres chacune),
+  `#/stats/entrainement/exercices` (maquette 05a), `#/stats/entrainement/parties` (page minimale : dernière séance, chiffres existants,
+  renvoi vers `#/seances` et `#/tableau/e` ; le lot D2 la remplit), `#/stats/entrainement/<joueur>` (le choisit puis ouvre l'entrée).
+  La redirection `#/stats/entrainement` → `#/tableau/e` est supprimée. Fiche d'un chiffre : `#/indicateur/e/<joueur>/<clé>/stats` (retour vers Exercices).
+- **Fichiers** : `src/engine/statsentrainement.js` (calculs, pur, tests/stats-entrainement.test.js), `src/ui/screens/statsentrainement.js`
+  (écrans, état `se`, actions `se-*`, scènes du sommaire `stats-entrainement*`, `stats-exercices*`, `stats-parties-solo`) ; `statsui.js` :
+  `statsFilterBar({ train })`, `filtersSheet({ train })` (période, exercice, jeu de fléchettes), `pickedTrainPlayer()`, `playerPicker / playerSheet({ train })`.
+- **Écran Exercices** : dernière séance (tableau exercice / résultat clé / objectif tenu), séances précédentes par jour, 4 chiffres clés
+  (Précision cm, Dans la cible, Groupement cm, Séances ; flèche « dernière séance ▲ / ▼ » contre l'habitude, habitude écrite), courbe de
+  précision par séance, détails repliés : tendances par exercice (+ précision et groupement sur 10 séances), dernier et meilleur (avec
+  objectif), par jeu de fléchettes, niveau et séances tenues, badges et petits défis, impacts (hors cible, simples int. / ext., bulls,
+  approximations du pavé), carte de chaleur, courbe d'un chiffre (zoom, tous les chiffres), toutes les séances.
+- **Rien n'est supprimé** : `trainstats.js`, `#/tableau/e`, l'onglet Entraînement du profil, `#/seances` restent jusqu'à D3. Liens redirigés vers
+  le nouvel écran : tuile Stats et « toutes les séances » de l'accueil Entraînement, « Voir ses stats d'entraînement » du profil, bascule Soirée /
+  Entraînement des anciens écrans.

@@ -2,6 +2,9 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.29.0', date: '2026-12-09', title: 'Stats › Entraînement : Exercices', items: [
+    'Stats › Entraînement : Exercices (précision, groupement, dans la cible, la dernière séance comparée à ton habitude, courbe, niveau, badges, carte de chaleur) et Parties solo, avec tes filtres de période, d\'exercice et de jeu de fléchettes ; la page détaillée des parties solo arrive au prochain lot.',
+  ] },
   { v: '0.28.0', date: '2026-12-09', title: 'La soirée parle comme les Stats', items: [
     'Stats réorganisées : Parties, avec sa fiche joueur ; Historique et Séances sont dedans.',
     'Le tableau de bord d\'une soirée, le rapport et le résumé utilisent les mêmes noms et les mêmes chiffres que les Stats, et le Cricket joué pendant la soirée compte (classement, parties, MPR).',

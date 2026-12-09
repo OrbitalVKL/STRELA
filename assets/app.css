@@ -2767,3 +2767,33 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 /* 0.28.0 : les boutons côte à côte d'un bloc replié de la soirée tiennent dans la largeur (corps de bloc plus étroit) */
 .dash2 .btns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dash2 .btns.two .btn { min-width: 0; padding-left: 8px; padding-right: 8px; gap: 6px; }
+
+/* Stats › Entraînement (lot D1, 0.29.0) : classes sxe-, jetons seulement */
+.sxe-cards .sx-entry { min-height: 0; }
+.sxe-kp { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--fg); }
+.sxe-kp > div { min-width: 0; padding: 8px 10px; }
+.sxe-kp > div + div { border-left: 1px solid var(--fg); }
+.sxe-kp small { display: block; font-size: 10px; font-weight: 700; color: var(--dim); letter-spacing: 0.07em; text-transform: uppercase; overflow-wrap: anywhere; }
+.sxe-kp b { display: block; margin-top: 2px; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sxe-kp b small { display: inline; font-size: 12px; color: var(--dim); }
+.sxe-tbl { margin-top: 2px; }
+.sxe-hd, .sxe-r { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) 84px; align-items: center; column-gap: 8px; }
+.sxe-hd { padding: 6px 0; border-bottom: var(--rule); font-size: 10px; font-weight: 700; color: var(--dim); letter-spacing: 0.06em; }
+.sxe-hd span:last-child, .sxe-r .o { text-align: right; }
+.sxe-r { min-height: 48px; padding: 4px 0; border-bottom: var(--rule); color: var(--fg); text-decoration: none; font-size: 12.5px; overflow-wrap: anywhere; }
+.sxe-r:last-of-type { border-bottom: 0; }
+.sxe-r:active { background: var(--fg); color: var(--bg); }
+.sxe-r .e { font-weight: 700; }
+.sxe-r .v small { font-size: 10.5px; color: var(--dim); }
+.sxe-r .o { font-size: 11px; font-weight: 700; color: var(--dim); }
+.sxe-r .o.ok { color: var(--good-text); }
+.sxe-trl { list-style: none; margin: 6px 0 0; padding: 0; }
+.sxe-trl li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 4px 0; border-bottom: var(--rule); }
+.sxe-trl .nm { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.sxe-trl .tr { display: grid; justify-items: end; text-align: right; font-size: 12px; }
+.sxe-trl .tr small { font-size: 10.5px; color: var(--dim); }
+.sxe-trl .tr.up b { color: var(--good-text); }
+.sxe-trl .tr.down b { color: var(--red-text); }
+.sxe small.goal { display: block; font-size: 10px; font-weight: 400; color: var(--dim); letter-spacing: 0; text-transform: none; }
+.sxe-soon .btn { margin-top: 10px; min-height: 48px; }
+.sxe .ktile .ktr { overflow-wrap: anywhere; }

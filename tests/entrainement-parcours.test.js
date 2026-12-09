@@ -128,7 +128,12 @@ test('séance coachée au pavé : intérieur / extérieur, hors cible, ANNULER, 
     assert.equal(db.current, null, 'aucune partie créée');
     // La séance est dans les stats d'entraînement et en tête des dernières séances.
     assert.equal(await page.locator('.trl .trow').count(), 1);
-    await page.click('.tile2[href="#/entrainement/stats"]');
+    await page.click('.tile2[href="#/stats/entrainement"]'); // lot D1 : la tuile Stats ouvre Stats › Entraînement
+    await page.waitForSelector('.sxe[data-space="entrainement"]');
+    await page.click('.sx-entry.train');
+    await page.waitForSelector('.sxe[data-space="exercices"] .ktile[data-k="rate"]');
+    assert.match(await page.innerText('.ktile[data-k="rate"] > b'), /44\s*%/);
+    await page.evaluate(() => { location.hash = '#/entrainement/stats'; }); // l'ancien écran (profil › Entraînement) tient jusqu'au lot D3
     await page.waitForSelector('.trstats .kpi[data-k="rate"]');
     assert.match(await page.innerText('.kpi[data-k="rate"]'), /44 %/);
     // Filtre « parties » : aucune partie, écran vide avec une action.

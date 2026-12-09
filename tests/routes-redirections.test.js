@@ -19,10 +19,11 @@ test('table des redirections : anciennes adresses → écran de remplacement', (
   assert.deepEqual(to('/stats/p2'), { hash: '#/stats/parties', player: 'p2' });
   assert.deepEqual(to('/stats/u:ab-12'), { hash: '#/stats/parties', player: 'u:ab-12' }, 'identifiant d\'ami (chemin déjà décodé)');
   assert.deepEqual(to('/joueur/p3/parties'), { hash: '#/stats/parties', player: 'p3' });
-  // Jusqu'au lot D.
-  assert.deepEqual(to('/stats/entrainement'), { hash: '#/tableau/e', player: null });
+  // Lot D1 : Stats › Entraînement est un vrai écran, plus une redirection.
+  assert.equal(to('/stats/entrainement'), null);
+  assert.equal(to('/stats/entrainement/exercices'), null);
   // Adresses valides : aucune redirection.
-  for (const ok of ['/', '/stats', '/stats/parties', '/stats/parties/p1', '/stats/essai', '/joueur/p1', '/joueur/p1/badges', '/joueur/p1/entrainement',
+  for (const ok of ['/', '/stats', '/stats/parties', '/stats/parties/p1', '/stats/essai', '/stats/entrainement', '/joueur/p1', '/joueur/p1/badges', '/joueur/p1/entrainement',
     '/joueur/p1/modifier', '/joueur/nouveau', '/historique', '/classement', '/face/p1/p2', '/seances', '/records/p', '/indicateur/p/p1/average/filtres', '/partie/g1']) {
     assert.equal(to(ok, 'p'), null, ok);
   }
@@ -58,11 +59,11 @@ test('anciennes adresses dans la vraie appli : on arrive sur Stats › Parties, 
       assert.match(await picked(), /Bravo/, `${old} : le joueur est gardé`);
     }
     // Les écrans conservés restent ouverts tels quels (pas de redirection).
-    for (const [h, sel] of [['#/historique', '.history2, .empty'], ['#/classement', '.ranking2, .empty'], ['#/seances', '.screen'], ['#/stats/entrainement', '.dash']]) {
+    for (const [h, sel] of [['#/historique', '.history2, .empty'], ['#/classement', '.ranking2, .empty'], ['#/seances', '.screen'], ['#/stats/entrainement', '.sxe[data-space="entrainement"]']]) {
       await page.evaluate(x => { location.hash = x; }, h);
       await page.waitForSelector(sel);
     }
-    assert.match(await hash(page), /^#\/tableau\/e/, '#/stats/entrainement → tableau d\'entraînement (jusqu\'au lot D)');
+    assert.equal(await hash(page), '#/stats/entrainement', 'Stats › Entraînement reste ouvert tel quel (lot D1)');
     // 0.28.1 : l'ancienne adresse, remplacée aussitôt, ne devient pas « l'adresse d'avant » (goBackTo ne doit pas y revenir par l'historique).
     await page.evaluate(() => { location.hash = '#/'; });
     await page.waitForSelector('.home2, .home');

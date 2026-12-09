@@ -60,6 +60,14 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
     assert.equal(await page.locator('.spx .chlegend .lg-mean').count(), 0, 'plus de « moyenne » de la courbe (≠ tuile)');
     noDup(await pairs(page, '.spx .kpi, .spx .ktile, .spx-recs li'), 'Stats › Parties avec un ami, tous blocs ouverts');
 
+    // Stats › Entraînement › Exercices (lot D1) : tuiles et chiffres de tous les blocs ouverts, aucune paire en double.
+    await show(page, { scene: 'stats-exercices' });
+    await page.waitForSelector('.sxe[data-space="exercices"] [data-block="derniere"]');
+    await page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.sxe [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+    const se = await pairs(page, '.sxe .kpi, .sxe .ktile');
+    assert.ok(se.length >= 8, `${se.length} paires`);
+    noDup(se, 'Stats › Entraînement › Exercices');
+
     // Profil : Résumé (niveau, badges), puis la vitrine des badges (médailles, familles) : aucune paire en double.
     await show(page, { scene: 'v24-profil' });
     await page.waitForSelector('.profile .presume');
