@@ -100,6 +100,8 @@ export function storageIssue() {
   if (store.db.openCode === 'NEWER') return { kind: 'newer' };
   if (store.db.openCode) return { kind: 'open', detail: store.db.error };
   if (store.db.writeFail) return { kind: store.db.writeFail.full ? 'full' : 'write', detail: store.db.writeFail.name };
+  // 0.27.5 : une petite écriture réussie efface writeFail, mais la mémoire reste plus récente que la base : RÉESSAYER reste proposé.
+  if (store.db.unsaved) return { kind: 'write' };
   return null;
 }
 
@@ -889,10 +891,19 @@ function claimSoireeDrinks(g, ids, at = 0, save = true) {
 const hasDrinks = d => !!d && typeof d === 'object' && Object.values(d).some(l => Array.isArray(l) && l.length);
 const sortAt = list => list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
 
-/** Parties X01 closes de cette soirée, la plus récente d'abord : seules à accueillir des verres (le tableau de bord de la soirée et l'alcoolémie ne lisent pas les verres d'un Cricket). */
-function soireeHosts(s) {
-  return store.games.filter(g => !g.owner && g.soiree === s.id && !isCricket(g)).sort((a, b) => b.startedAt - a.startedAt);
+/**
+ * Parties closes pouvant accueillir les verres d'une soirée, la plus récente d'abord : les parties X01 de la soirée (le tableau
+ * de bord et l'alcoolémie les lisent) ; à défaut, les parties de Cricket de la soirée (0.27.5 : elles gardent les verres
+ * comme avant la 0.27.4, rien ne se perd même si le tableau de bord ne les montre pas). `since` : début de la soirée (ou
+ * une borne approchée quand la soirée n'existe plus).
+ */
+function hostsFor(sid, since) {
+  const byRecent = (a, b) => b.startedAt - a.startedAt;
+  const x01 = sid ? store.games.filter(g => !g.owner && g.soiree === sid && !isCricket(g)).sort(byRecent) : [];
+  if (x01.length) return x01;
+  return store.ckGames.filter(g => !g.owner && g.startedAt >= since).sort(byRecent);
 }
+const soireeHosts = s => hostsFor(s.id, s.startedAt);
 /** Hôte des verres d'un joueur : sa dernière partie X01 de la soirée, sinon la dernière partie X01 de la soirée (spectateur). */
 const hostFor = (hosts, id) => hosts.find(g => g.config.players.includes(id)) || hosts[0] || null;
 
@@ -905,12 +916,14 @@ function planSoireeClose() {
   const s = store.soiree;
   const hosts = soireeHosts(s);
   const c = store.current && store.current.soiree === s.id ? store.current : null;
+  // 0.27.5 : à défaut, un Cricket en cours de la soirée garde les verres (comme une partie X01 en cours).
+  const ckOpen = store.ck && !store.ck.owner && store.ck.startedAt >= s.startedAt ? store.ck : null;
   const moves = [];
   let blocked = false;
   for (const id of Object.keys(s.drinks || {})) {
     const list = s.drinks[id];
     if (!Array.isArray(list) || !list.length) continue;
-    const host = hostFor(hosts, id) || c;
+    const host = hostFor(hosts, id) || c || ckOpen;
     if (host) moves.push({ id, from: 'soiree', host, list }); else blocked = true;
   }
   if (c && !c.darts.length && hasDrinks(c.drinks)) {
@@ -922,6 +935,9 @@ function planSoireeClose() {
   }
   return { moves, blocked };
 }
+
+/** La fin de la soirée est-elle refusée en ce moment ? (des verres hors partie sans aucun endroit où se ranger) */
+export const soireeEndBlocked = () => !!store.soiree && planSoireeClose().blocked;
 
 /** Verres de `list` rangés dans la partie close `g` (à la place `at` = sa fin, pintes gardées). */
 function putDrinksInto(g, id, list) {
@@ -960,7 +976,7 @@ function endSoireeCore({ strict = false } = {}) {
       }
       if (!touched.includes(m.host)) touched.push(m.host);
     }
-    for (const g of touched) ops.push(g === store.current ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+    for (const g of touched) ops.push(g === store.current || g === store.ck ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
     if (curTouched) ops.push({ store: 'games', put: currentRecord(store.current) });
     report = { soiree: before, claims };
   }
@@ -1138,7 +1154,7 @@ export function archiveCurrent(abandoned) {
       // 0.27.4 : la soirée est close (fin manuelle ou clôture automatique) ou il n'y en a pas : les verres de la partie vide
       // vont dans la dernière partie X01 de la soirée ; sans hôte, la partie vide est rangée abandonnée AVEC ses verres
       // (jamais supprimée : aucun verre n'est perdu).
-      const hosts = g.soiree ? store.games.filter(x => !x.owner && x.soiree === g.soiree && !isCricket(x)).sort((a, b) => b.startedAt - a.startedAt) : [];
+      const hosts = g.soiree ? hostsFor(g.soiree, g.startedAt - 6 * 3600e3) : []; // soirée déjà close : borne approchée pour le repli Cricket
       const ops = [];
       const touched = [];
       const left = {};
@@ -1753,9 +1769,13 @@ async function sweep(now) {
   if (store.tr && !store.tr.owner && !Number.isFinite(store.tr.activeAt)) { store.tr.activeAt = now; stamp.push({ store: 'trainings', put: trainingRecord(store.tr) }); }
   if (store.soiree && !Number.isFinite(store.soiree.activeAt)) { store.soiree.activeAt = now; stamp.push({ store: 'settings', key: 'soiree', put: store.soiree }); }
   // Une activité notée dans le futur (horloge qui a reculé) est ramenée à maintenant : jamais de clôture ni d'avis datés d'après maintenant.
-  for (const g of [store.current, store.ck]) if (g && !g.owner && g.activeAt > now) { g.activeAt = now; stamp.push({ store: 'games', put: currentRecord(g) }); }
-  if (store.tr && !store.tr.owner && store.tr.activeAt > now) { store.tr.activeAt = now; stamp.push({ store: 'trainings', put: trainingRecord(store.tr) }); }
-  if (store.soiree && store.soiree.activeAt > now) { store.soiree.activeAt = now; stamp.push({ store: 'settings', key: 'soiree', put: store.soiree }); }
+  // 0.27.5 : la base est relue AVANT (un autre onglet a pu continuer : on n'écrase pas son activité par une remise à maintenant).
+  const future = [store.current, store.ck].some(g => g && !g.owner && g.activeAt > now) || (store.tr && !store.tr.owner && store.tr.activeAt > now) || (store.soiree && store.soiree.activeAt > now);
+  if (future && !stamp.length && (await verifyAgainstDb()) === 'same') {
+    for (const g of [store.current, store.ck]) if (g && !g.owner && g.activeAt > now) { g.activeAt = now; stamp.push({ store: 'games', put: currentRecord(g) }); }
+    if (store.tr && !store.tr.owner && store.tr.activeAt > now) { store.tr.activeAt = now; stamp.push({ store: 'trainings', put: trainingRecord(store.tr) }); }
+    if (store.soiree && store.soiree.activeAt > now) { store.soiree.activeAt = now; stamp.push({ store: 'settings', key: 'soiree', put: store.soiree }); }
+  }
   if (stamp.length) await write(stamp);
   const kept = pruneNotices(store.autoNotices, now);
   if (kept.length !== store.autoNotices.length) { store.autoNotices = kept; await write([noticeOp()]); }
@@ -1833,14 +1853,14 @@ export function reopenAuto(key, now = Date.now()) {
     const back = []; // verres venus d'une partie en cours vide : rendus à cette partie si elle est toujours là, sinon à la soirée
     const reopened = soireeRecord(n.soiree);
     for (const c of n.claims || []) {
-      const g = [...store.games, ...store.ckGames, ...(store.current ? [store.current] : [])].find(x => x.id === c.game);
+      const g = [...store.games, ...store.ckGames, ...(store.current ? [store.current] : []), ...(store.ck ? [store.ck] : [])].find(x => x.id === c.game);
       const list = g && g.drinks && g.drinks[c.player];
       if (!list) continue;
       const rest = [...list];
       for (const t of c.t) { const i = rest.findIndex(d => drinkTime(d) === t); if (i >= 0) rest.splice(i, 1); }
       g.drinks = { ...g.drinks, [c.player]: rest };
       if (!rest.length) delete g.drinks[c.player];
-      ops.push(g === store.current ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+      ops.push(g === store.current || g === store.ck ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
       if (c.cur && Array.isArray(c.d)) back.push(c);
     }
     for (const c of back) {

@@ -13,6 +13,7 @@ import { store, saveCloudKey, profilePlayer, applyReceived, friendPlayers, finis
 import { addSyncStep, cloudAccount } from './cloud.js';
 import { log } from './journal.js';
 import { toCloud, fromCloud, fingerprint } from '../engine/sync.js';
+import { isShell } from '../engine/stats.js';
 import { CLOUD_FORMAT_MAX } from '../engine/cloud.js';
 
 const cs = () => store.cloudSync || {};
@@ -41,7 +42,7 @@ export function shareContext(me) {
 export function ownRecords() {
   // 0.26.0 : la partie finie restée sur l'écran de fin (avant ACCUEIL ou REVANCHE) part aussi, dès la dernière fléchette.
   const open = [finishedOpenGame(), finishedOpenCk()].filter(Boolean);
-  const games = [...store.games, ...store.ckGames, ...open].filter(g => !g.owner && !(g.online && g.online.role === 'guest'));
+  const games = [...store.games, ...store.ckGames, ...open].filter(g => !g.owner && !isShell(g) && !(g.online && g.online.role === 'guest'));
   // 0.26.1 : seules les séances d'entraînement du profil principal partent (celles d'un autre profil local restent ici,
   // à trier : #/entrainement/tri). Les parties de soirée des joueurs locaux partent comme avant.
   const mine = profilePlayer();

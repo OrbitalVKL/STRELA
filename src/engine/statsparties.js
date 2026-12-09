@@ -5,7 +5,7 @@
 //   keyFigures({ games, ckGames, habitGames, habitCkGames, pid, start })   les 6 chiffres clés (X01, ou Cricket au filtre Cricket),
 //                               chacun avec la valeur de la dernière séance comparée à l'habitude
 //   sessionAverages(sessions, pid, { cricket, friend })   points de la courbe : moyenne / 3 fl. (ou MPR) de chaque séance
-import { playerStats, gameWinner } from './stats.js';
+import { playerStats, gameWinner, isShell } from './stats.js';
 import { computeCricket, cricketPlayerStats, isCricket } from './cricket.js';
 import { habit, previousGames, compare } from './habit.js';
 
@@ -26,7 +26,7 @@ export function winnerOf(g) {
  * day (jour de soirée), games (de la plus ancienne à la plus récente) }.
  */
 export function groupSessions(games, pid) {
-  const mine = games.filter(g => g.config && Array.isArray(g.config.players) && g.config.players.includes(pid)).sort((a, b) => a.startedAt - b.startedAt);
+  const mine = games.filter(g => g.config && Array.isArray(g.config.players) && g.config.players.includes(pid) && !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
   const by = new Map();
   for (const g of mine) {
     const key = g.soiree ? `s:${g.soiree}` : `d:${eveningDay(g.startedAt)}`;

@@ -155,7 +155,7 @@ test('I1 : verres d\'un spectateur (sans partie close) rangés dans la dernière
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I2 : soirée de Cricket seulement : pas de partie X01 pour accueillir les verres, la soirée n\'est pas clôturée (le Cricket n\'en porte jamais)', { skip, timeout: 120e3 }, async () => {
+test('I2 : soirée de Cricket seulement : la dernière partie de Cricket accueille les verres (0.27.5, comme avant la 0.27.4), soirée clôturée', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -168,8 +168,9 @@ test('I2 : soirée de Cricket seulement : pas de partie X01 pour accueillir les 
     await reload(page);
     await settle(page);
     const db = await readDb(page);
-    assert.equal(db.settings.soiree.drinks[moi].length, 1, 'verre intact dans la soirée');
-    assert.equal(db.games.find(g => g.id === 'c1').drinks, undefined);
+    assert.equal(db.settings.soiree, undefined, 'soirée close');
+    assert.equal(db.games.find(g => g.id === 'c1').drinks[moi].length, 1, 'verre rangé dans le Cricket');
+    assert.deepEqual(drinkTimesOf(db), [last]);
   } finally { await browser.close(); await srv.close(); }
 });
 

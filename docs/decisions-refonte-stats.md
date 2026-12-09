@@ -96,13 +96,15 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
 ## Lot C3 (0.27.4) — clôture automatique : décisions des revues (09/12/2026)
 - **Principe** : jamais de suppression ni d'adoption destructive. Sans endroit sûr pour des verres, l'action est refusée
   (clôture automatique : sautée, journal ; fin manuelle : bloquée avec un message d'une ligne, soirée et verres intacts).
-- **Hôte d'un verre hors partie** : dernière partie X01 de la soirée du joueur, sinon dernière partie X01 de la soirée
-  (spectateur), sinon la partie en cours de la soirée (elle les garde), sinon refus. Le Cricket n'en reçoit JAMAIS (le tableau de
-  bord de la soirée et l'alcoolémie ne lisent que les verres des parties X01) : une soirée de Cricket seulement avec verres hors
-  partie n'est donc pas close automatiquement ; à la main, démarrer une partie X01 puis TERMINER range les verres dans elle.
+- **Hôte d'un verre hors partie** (3e revue, 0.27.5) : dernière partie X01 de la soirée du joueur, sinon dernière partie X01 de
+  la soirée (spectateur) ; **à défaut de X01, la dernière partie de Cricket de la soirée** (comme avant la 0.27.4 : rien ne se perd,
+  même si le tableau de bord ne montre pas les verres d'un Cricket) ; puis la partie en cours (X01, sinon Cricket) qui les garde ;
+  refus seulement s'il n'y a vraiment aucun hôte. Même repli pour la partie vide avec verres (`archiveCurrent`) et la clôture auto.
 - **Partie en cours vide qui porte des verres** : à la clôture ils vont dans un hôte X01 s'il y en a un, sinon ils y restent ;
   `archiveCurrent` (soirée close ou sans soirée) les rend à un hôte, sinon la partie vide est rangée **abandonnée avec ses
-  verres** au lieu d'être supprimée (une partie vide abandonnée apparaît alors dans l'historique : choix assumé).
+  verres** au lieu d'être supprimée. **Partie-coquille (0 fléchette) : jamais comptée** (`isShell`, engine/stats.js : playerStats,
+  faceToFace, séances des Stats › Parties) **ni envoyée aux amis** (`ownRecords`) ; elle reste visible dans l'historique (ABANDON)
+  et ses verres restent comptés dans les verres. Une partie abandonnée AVEC fléchettes compte comme avant.
 - **Deux onglets / écriture refusée** : on relit la base avant de clore ; si elle diffère de la mémoire (activeAt, fléchettes,
   verres, parties X01 et Cricket de la soirée), rien n'est clos ni écrit cette fois-ci, et la mémoire n'est JAMAIS remplacée par la
   base. Le marqueur `store.db.unsaved` (écriture refusée) n'est effacé que par RÉESSAYER (`resaveAll`), pas par une écriture
@@ -113,4 +115,8 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
 - **Dates** : `activeAt` ou avis daté d'après maintenant (horloge qui a reculé) ramené à maintenant au contrôle suivant.
 - Mineurs : resaveAll et REMPLACER TOUT nettoient `soiree` / `autoclose` ; soirée sans `activeAt` = maintenant ; Cricket d'ami
   ignoré ; séance vide supprimée = écran redessiné ; ROUVRIR restitue les changements de jeu (et rend les verres, pintes comprises).
-- **Limite connue** : la partie vide rangée abandonnée (cas sans hôte) pollue l'historique d'une ligne à 0 fléchette.
+- **Alerte d'enregistrement** (0.27.5) : `storageIssue()` reste active tant que `store.db.unsaved` est posé (pas seulement
+  `writeFail`) : une petite écriture réussie n'enlève plus RÉESSAYER. Refus de fin de soirée (`blockedMsg`) effacé au rendu quand
+  la cause est levée (`soireeEndBlocked`). La remise à « maintenant » d'une activité datée du futur n'est écrite qu'après
+  relecture de la base (autre onglet).
+- **Limite connue** : la partie-coquille (cas sans hôte) garde une ligne à 0 fléchette dans l'historique.

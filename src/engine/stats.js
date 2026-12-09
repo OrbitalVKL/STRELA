@@ -44,6 +44,12 @@ export function filterByStart(games, start, playerId = null) {
 }
 
 /** État X01 d'une partie (mis en cache sur l'objet, la liste des fléchettes ne change pas). */
+/**
+ * Partie « coquille » : aucune fléchette lancée (0.27.5). Elle peut n'exister que pour porter des verres rangés par sécurité
+ * (clôture de soirée) : elle reste visible dans l'historique mais ne compte ni dans les stats ni dans ce qu'on envoie aux amis.
+ */
+export const isShell = game => !!game && Array.isArray(game.darts) && game.darts.length === 0;
+
 export function gameState(game) {
   if (!game._state || game._state.dartCount !== game.darts.length) {
     Object.defineProperty(game, '_state', { value: computeState(game.config, game.darts), configurable: true, writable: true });
@@ -103,7 +109,7 @@ export function playerStats(games, playerId) {
 
   for (const game of sorted) {
     const p = game.config.players.indexOf(playerId);
-    if (p < 0) continue;
+    if (p < 0 || isShell(game)) continue;
     const s = gameState(game);
     const outMode = s.config.outMode;
     out.played += 1;
@@ -209,7 +215,7 @@ export function faceToFace(games, playerId, opponentId) {
   for (const g of [...games].sort((x, y) => y.startedAt - x.startedAt)) {
     const ids = g.config.players;
     const a = ids.indexOf(playerId), b = ids.indexOf(opponentId);
-    if (a < 0 || b < 0 || a === b) continue;
+    if (a < 0 || b < 0 || a === b || isShell(g)) continue;
     const s = gameState(g);
     const row = {
       id: g.id, at: g.startedAt, config: g.config,

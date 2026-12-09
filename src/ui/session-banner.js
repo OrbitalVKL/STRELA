@@ -4,7 +4,7 @@
 //     TERMINER (44 px au moins, confirmation sur une ligne), même fin que celle des écrans de la soirée / de l'entraînement ;
 //   - un avis par clôture automatique (6 h d'inactivité) : « … terminée automatiquement », ROUVRIR, fermer.
 // Aucune minuterie : le bandeau se met à jour quand l'écran est redessiné.
-import { openSessions, endSession, autoNoticeKey, canReopenAuto, reopenAuto, dismissAutoNotice, store } from './store.js';
+import { openSessions, endSession, autoNoticeKey, canReopenAuto, reopenAuto, dismissAutoNotice, soireeEndBlocked, store } from './store.js';
 import { esc, ico, plural } from './dom.js';
 import { refresh } from './nav.js';
 import { autoBackup } from './autobackup.js';
@@ -25,6 +25,7 @@ const ui = { asking: null, blocked: null }; // blocked : fin refusée (verres sa
 const WHAT = { soiree: 'Soirée', training: 'Entraînement' };
 
 function bannerHtml(s, now, count) {
+  if (ui.blocked && ui.blocked.kind === 'soiree' && !soireeEndBlocked()) ui.blocked = null; // refus périmé : la cause est levée
   const asking = ui.asking === s.kind;
   const confirm = asking
     ? `<div class="sess-ask" role="alertdialog" aria-label="Terminer ?"><span>Terminer ${s.kind === 'soiree' ? 'la soirée' : 'la séance'} ?</span>
