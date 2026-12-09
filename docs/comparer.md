@@ -108,3 +108,34 @@ statssolo.js, indicators.js), jamais de totaux bruts.
 - RÉGULARITÉ absente quand la durée retenue vaut une semaine (`weeksOf`) : elle répéterait le nombre de séances.
 - Joueur b par défaut en Entraînement : le plus de séances. Sans deux joueurs en Entraînement : AJOUTER UN AMI (`#/amis`).
 - Courbe de précision limitée aux exercices communs. Espace : `compareSpace()` (src/ui/comparespace.js), bascule seulement si les deux modes sont allumés.
+
+## Retours du 09/12 sur la 0.32.0 (0.33.0, une seule livraison)
+
+Maquettes : /mnt/project-files/comparer/maquettes-0.33/ (hors dépôt). Demande de Guillaume, dictée :
+
+1. **Bug** : depuis l'accueil Entraînement (home2.js, tuiles de l'espace Entraînement, et l'accueil de l'entraînement
+   training.js), « Stats » ouvrait `#/stats/entrainement` ; il ouvre `#/stats` (le menu). Le menu ne se saute plus
+   jamais (il a toujours au moins deux cartes, avec Comparer) : `statsBack` ne renvoie plus à l'accueil depuis un écran
+   de premier niveau quand un seul mode est allumé.
+2. **Menu Stats** dans cet ordre : PARTIES (si le mode soirée est allumé), ENTRAÎNEMENT (si le mode entraînement est
+   allumé), COMPARER en dernier. **Une couleur par entrée** (jetons de theme.css, mêlés au fond comme `--mode-*`) :
+   Parties = or (`--mode-soiree`), Entraînement = vert (`--mode-train`), Comparer = violet (`--mode-compare`, nouveau,
+   `--dart-violet` 34 %). Dans Stats › Entraînement : Exercices = bleu (`--mode-ex`, `--dart-bleu` 30 %), Parties solo =
+   cuivre (`--mode-solo`, `--dart-cuivre` 30 %) — plus jamais la couleur des Parties ni de l'Entraînement.
+3. **Couleur de chaque joueur dans Comparer** = celle de son avatar : fond de pictogramme ou d'initiales (`--av-N`), ou
+   couleur dominante de sa photo (canvas, teinte la plus fréquente parmi les pixels assez saturés, mémorisée par photo).
+   Couleur ramenée à une clarté lisible dans le thème (même teinte, saturation et clarté bornées). Deux couleurs trop
+   proches (écart de teinte < 45°, ou deux gris) : le joueur b prend la teinte la plus éloignée d'une courte liste.
+   Moteur pur : src/engine/playercolor.js (tests).
+4. **Noms en tête de chaque bloc** : la ligne « Critères gagnés ■ a – b ● » devient « ■ NOM A   a – b   NOM B ■ »
+   (le bouton (i) reste).
+5. **Carte de chaleur** (bloc repliable CARTE DE CHALEUR, version B des maquettes) : une grande cible par joueur, l'une
+   sous l'autre (chiffre de touches sur chaque secteur, échelle de chaleur du réglage), puis un tableau miroir des
+   8 secteurs les plus touchés à eux deux et du bull (barres aux couleurs des joueurs). Parties : fléchettes des parties
+   X01 filtrées (comme les autres blocs). Entraînement : fléchettes des séances comptées de la période. Ne compte pas
+   dans le verdict.
+6. **Armurerie** (bloc repliable ARMURERIE, dans les deux espaces) : le jeu de chacun (par défaut le plus utilisé :
+   le plus de séances, sinon le plus récent ; choix par une feuille), dessiné à la même échelle (`dartSvg`, même
+   `span`), puis pièce par pièce en miroir : poids, longueur montée, fût, pointe, tige, empennage, jeux dans
+   l'armurerie, séances avec ce jeu, précision avec ce jeu. Ce qui diffère en gras, pas de gagnant, hors verdict. Jeux
+   d'un ami : ceux reçus de son téléphone (`setsOfPlayer`). Aucun jeu : « Pas de jeu dans son armurerie ».
