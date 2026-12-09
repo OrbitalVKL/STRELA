@@ -396,7 +396,7 @@ if (new URLSearchParams(location.search).has('maquette')) {
   log('appli', `démarrage v${BUILD.version} (${isApk() ? 'APK' : 'web'}, base v${store.db.version ?? '?'}${store.db.error ? `, ${store.db.error}` : ''})`);
   requestPersistence();
   // 0.27.4 : soirées et séances restées 6 h sans activité closes à l'ouverture, puis à chaque retour au premier plan.
-  autoCloseSweep();
+  await autoCloseSweep();
   watchAutoClose(() => render());
   // Écritures en cours (lu par les tests de parcours avant un rechargement : 0 = tout est sur le disque).
   window.__strelaSaving = () => saving.pending;

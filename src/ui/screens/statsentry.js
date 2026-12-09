@@ -78,7 +78,7 @@ export function statsEntryScreen() {
     both ? entry('soiree', '#/stats/parties', 'target', 'Parties', 'X01 et Cricket', p, 'Aucune partie pour l\'instant') : '',
     m.train ? entry('train', '#/stats/entrainement', 'sniper', 'Entraînement', 'Exercices, cibles', t, 'Aucune séance pour l\'instant') : '',
   ].join('');
-  return `<div class="screen sx-entries">${topBar('Stats', backFrom('#/'))}<div class="pad sx-cards">${sessionBannerHtml()}${cards}</div></div>`;
+  return `<div class="screen sx-entries">${topBar('Stats', backFrom('#/'))}<div class="pad sx-cards">${sessionBannerHtml(Date.now(), { count: false })}${cards}</div></div>`;
 }
 
 // ------------------------------------------------------------------ banc d'essai du socle

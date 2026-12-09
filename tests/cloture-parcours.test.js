@@ -39,7 +39,7 @@ function scenario(moi, ami, now, ago) {
   const cfg = { players: [moi, ami], startScore: 301, outMode: 'double', legsToWin: 1 };
   return {
     last,
-    soiree: { id: 's-old', startedAt: now - ago - 2 * H, players: [moi, ami], drinks: { [moi]: [{ t: last - 30 * 60000 }] } },
+    soiree: { id: 's-old', startedAt: now - ago - 2 * H, players: [moi, ami], drinks: { [moi]: [{ t: last - 30 * 60000 }] }, activeAt: last },
     games: [
       { id: 'g-closed', startedAt: now - ago - 90 * 60000, endedAt: now - ago - 45 * 60000, config: cfg, darts: [T(20, 3), T(20, 3), T(20, 3)], validated: 3, abandoned: true, soiree: 's-old' },
       { id: 'g-open', startedAt: now - ago - 20 * 60000, endedAt: null, config: cfg, darts: [T(20, 3), T(19, 3)], validated: 2, abandoned: false, soiree: 's-old', activeAt: last },
@@ -131,7 +131,7 @@ test('clôture automatique à 6 h : fin = dernière activité, message, ROUVRIR 
 
     // 3. Bandeau : durée, parties, TERMINER de 44 px au moins, confirmation sur une ligne, Stats.
     const ban = page.locator('.sess[data-sess="soiree"]');
-    assert.match(await ban.textContent(), /SÉANCE\sEN\sCOURS\s*9\sh\s\d\d\s·\s2\sparties\s*Soirée\s·\sdepuis\s\d\d:\d\d\s*TERMINER/);
+    assert.match(await ban.textContent(), /SÉANCE\sEN\sCOURS\s*9\sh\s\d\d\s·\s2\sparties\s*Soirée\s·\sdepuis\s\d\d:\d\d\s*OUVRIR\s*TERMINER/);
     const box = await ban.locator('[data-act="sess-end"]').boundingBox();
     assert.ok(box.height >= 44 && box.width >= 44, `TERMINER ${box.width}x${box.height}`);
     for (const hash of ['#/stats', '#/stats/parties']) {

@@ -1330,8 +1330,20 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
 - **Bandeau** (src/ui/session-banner.js, maquette 07) : « SÉANCE EN COURS · durée · n parties (ou exercices) · Soirée /
   Entraînement · depuis hh:mm », TERMINER (52 px) puis « Terminer la soirée ? NON / OUI » sur une ligne (retour d'Android :
   `sess-end-no`). Même fin que les écrans (`endSoiree` + sauvegarde automatique ; `closeTraining`), fin = maintenant. Sur
-  l'accueil (les deux espaces), Stats (#/stats) et Stats › Parties. Les boutons « SOIRÉE EN COURS » / « ENTRAÎNEMENT EN COURS »
-  de l'accueil sont conservés (ils portent les verres et mènent à l'écran) : doublon volontaire, à trancher.
+  l'accueil (les deux espaces), Stats (#/stats) et Stats › Parties. **Revue du 09/12** : le bandeau REMPLACE les boutons « SOIRÉE EN COURS » /
+  « ENTRAÎNEMENT EN COURS » de l'accueil (plus de doublon) ; il porte un lien OUVRIR (soirée ou séance) à côté de TERMINER ; dans
+  Stats il n'affiche pas le nombre de parties (durée et heure de début seulement : il contredirait « Dernier événement » / la
+  carte Dernière séance). Compte : séance de jeu « 1 partie solo », exercices : nombre de séries.
   Avis : bandeau inverse « … du 07/12 terminée automatiquement (6 h d'inactivité) », ROUVRIR, fermer.
+- **Aucune perte de données** (revue du 09/12, tests/cloture-donnees.test.js) : à la clôture automatique les verres hors partie
+  ET ceux d'une partie en cours encore vide vont dans la dernière partie close de la soirée (celle du joueur, sinon la dernière
+  partie X01 ou Cricket de la soirée : spectateur, soirée de Cricket) ; sans partie pour les accueillir, la soirée n'est PAS
+  clôturée (jamais de verre seulement dans l'avis). `archiveCurrent` d'une partie vide d'une soirée déjà close rend aussi ses verres
+  à la dernière partie de la soirée. Avant d'écrire, la base est relue (`verifyAgainstDb`) : si `activeAt`, les fléchettes, les
+  verres ou les parties de la soirée ont changé (autre onglet), rien n'est clos et l'état en mémoire est rechargé ; la
+  clôture est asynchrone (`autoCloseSweep` rend { notices, changed }). `resaveAll` retire les clés `soiree` / `autoclose` vides ;
+  REMPLACER TOUT vide les avis ; une soirée sans `activeAt` reçoit « maintenant » à la première ouverture comme une séance ;
+  les parties de Cricket reçues d'un ami ne comptent pas dans l'activité ; ROUVRIR une séance restitue `setId` / `setChanges`
+  d'avant le rangement (gardés dans l'avis) et rend les verres d'une partie vide à cette partie (pintes comprises).
 - Sommaire : scènes `seance-en-cours`, `seance-en-cours-stats`, `seance-en-cours-terminer`, `seance-cloturee`. Tests :
   tests/cloture-auto.test.js (moteur, champs, sauvegarde, synchro), tests/cloture-parcours.test.js (vraie appli).

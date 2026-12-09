@@ -222,6 +222,7 @@ function gamesPlan(local, backup, mode) {
     ops.push({ store: 'settings', key: 'display', put: display });
     if (backup.settings.lastSetup) ops.push({ store: 'settings', key: 'lastSetup', put: backup.settings.lastSetup });
     else ops.push({ store: 'settings', del: 'lastSetup' });
+    ops.push({ store: 'settings', del: 'autoclose' }); // 0.27.4 : avis de clôture automatique d'avant (m8)
     // Lot 8 du 23/11 : soirée en cours et derniers choix de l'entraînement, s'ils sont dans la sauvegarde.
     if (backup.settings.soiree) ops.push({ store: 'settings', key: 'soiree', put: backup.settings.soiree });
     if (backup.settings.training) ops.push({ store: 'settings', key: 'training', put: backup.settings.training });

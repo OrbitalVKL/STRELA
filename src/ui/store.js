@@ -112,7 +112,9 @@ export function resaveAll() {
     ...(store.ck ? [{ store: 'games', put: currentRecord(store.ck) }] : []),
     { store: 'settings', key: 'display', put: { ...store.settings } },
     ...(store.lastSetup ? [{ store: 'settings', key: 'lastSetup', put: store.lastSetup }] : []),
-    ...(store.soiree ? [{ store: 'settings', key: 'soiree', put: store.soiree }] : []),
+    // 0.27.4 : une clé « soiree » ou « autoclose » devenue vide est retirée (sinon la copie de la base garderait des verres déjà rangés dans les parties).
+    store.soiree ? { store: 'settings', key: 'soiree', put: store.soiree } : { store: 'settings', del: 'soiree' },
+    noticeOp(),
     ...store.trainings.map(r => ({ store: 'trainings', put: trainingRecord(r) })),
     ...store.friendGames.map(g => ({ store: 'games', put: g })),
     ...store.friendTrainings.map(r => ({ store: 'trainings', put: trainingRecord(r) })),
@@ -126,6 +128,29 @@ export function resaveAll() {
 /** La base peut-elle relire cette partie ? (une partie illisible est gardée dans la base, pas affichée) */
 const readable = g => { try { if (isCricket(g)) computeCricket(g.config, g.darts); else computeState(g.config, g.darts); return true; } catch (e) { return false; } };
 
+/** Une séance d'entraînement lisible, ou null (une séance illisible est gardée dans la base, pas affichée). */
+const trOk = r => { const x = trainingRecord(r); if (!x) return null; try { trainingState(x, x.darts); return x; } catch (e) { return null; } };
+
+/**
+ * Parties, partie en cours, soirée, avis de clôture, séances : l'état en mémoire d'après ce que la base contient
+ * (démarrage ; 0.27.4 : aussi quand un autre onglet a écrit entre-temps, voir autoCloseSweep). Aucune écriture.
+ */
+function adoptSessions(data) {
+  const games = data.games.filter(readable);
+  store.db.unreadable = data.games.length - games.length;
+  store.games = games.filter(g => !isCricket(g));
+  store.ckGames = games.filter(isCricket);
+  const cur = data.current && readable(data.current) ? data.current : null;
+  const keep = (old, id) => (old && old.id === id ? old.ui : null);
+  store.current = cur && !isCricket(cur) ? { ...cur, ui: keep(store.current, cur.id) || freshUi() } : null;
+  store.ck = cur && isCricket(cur) ? { ...cur, ui: keep(store.ck, cur.id) || freshCkUi() } : null;
+  store.soiree = soireeRecord(data.settings.soiree);
+  store.autoNotices = cleanNotices(data.settings.autoclose); // 0.27.4 : avis de clôture automatique
+  store.trainings = (data.trainings || []).map(trOk).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
+  const tr = data.training && trOk(data.training);
+  store.tr = tr ? { ...tr, ui: keep(store.tr, tr.id) || freshTrUi() } : null;
+}
+
 /**
  * Ouvre la base et charge tout (démarrage de l'appli). Réglages : la base fait foi ; au tout premier lancement, ceux
  * de la maquette (localStorage) y sont recopiés. `onVersionChange` : une version plus récente de l'appli ouvre la base.
@@ -136,23 +161,10 @@ export async function openStorage({ onVersionChange } = {}) {
   store.db.version = db.version;
   const data = await db.loadAll();
   store.players = data.players;
-  const games = data.games.filter(readable);
-  store.db.unreadable = data.games.length - games.length;
-  store.games = games.filter(g => !isCricket(g));
-  store.ckGames = games.filter(isCricket);
+  adoptSessions(data);
   if (data.stale.length) write(data.stale.map(g => ({ store: 'games', put: g })));
-  const cur = data.current && readable(data.current) ? { ...data.current, ui: freshUi() } : null;
-  store.current = cur && !isCricket(cur) ? cur : null;
-  store.ck = cur && isCricket(cur) ? { ...cur, ui: freshCkUi() } : null;
-  store.lastSetup = data.settings.lastSetup || null;
-  store.soiree = soireeRecord(data.settings.soiree);
-  store.autoNotices = cleanNotices(data.settings.autoclose); // 0.27.4 : avis de clôture automatique
-  // Lot 8 : entraînement (une séance illisible est gardée dans la base, pas affichée).
-  const trOk = r => { const x = trainingRecord(r); if (!x) return null; try { trainingState(x, x.darts); return x; } catch (e) { return null; } };
-  store.trainings = (data.trainings || []).map(trOk).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
   if (data.trainingStale && data.trainingStale.length) write(data.trainingStale.map(r => ({ store: 'trainings', put: r })));
-  const tr = data.training && trOk(data.training);
-  store.tr = tr ? { ...tr, ui: freshTrUi() } : null;
+  store.lastSetup = data.settings.lastSetup || null;
   const trBad = (data.trainings || []).length - store.trainings.length;
   if (trBad) log('base', `${trBad} séance(s) d'entraînement illisible(s) : gardée(s) dans la base, non affichée(s)`);
   if (store.db.unreadable) log('base', `${store.db.unreadable} partie(s) illisible(s) : gardée(s) dans la base, non affichée(s)`);
@@ -873,28 +885,80 @@ function claimSoireeDrinks(g, ids, at = 0, save = true) {
   return moved;
 }
 
+const hasDrinks = d => !!d && typeof d === 'object' && Object.values(d).some(l => Array.isArray(l) && l.length);
+const sortAt = list => list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+
+/** Parties closes pouvant accueillir des verres de cette soirée : X01 rangées dans la soirée, Cricket joué depuis son début (la plus récente d'abord). */
+function soireeHosts(s) {
+  const x01 = store.games.filter(g => !g.owner && g.soiree === s.id);
+  const ck = store.ckGames.filter(g => !g.owner && (g.soiree === s.id || g.startedAt >= s.startedAt));
+  return [...x01, ...ck].sort((a, b) => b.startedAt - a.startedAt);
+}
+/** Hôte des verres d'un joueur : sa dernière partie de la soirée, sinon (spectateur) la dernière partie close de la soirée. */
+const hostFor = (hosts, id) => hosts.find(g => g.config.players.includes(id)) || hosts[0] || null;
+
+/** Verres à ranger à la fin de la soirée : ceux hors partie, et ceux d'une partie en cours encore vide ; `blocked` = pas d'hôte pour certains. */
+function planSoireeClose() {
+  const s = store.soiree;
+  const hosts = soireeHosts(s);
+  const moves = [];
+  let blocked = false;
+  for (const id of Object.keys(s.drinks || {})) {
+    const list = s.drinks[id];
+    if (!Array.isArray(list) || !list.length) continue;
+    const host = hostFor(hosts, id);
+    if (host) moves.push({ id, from: 'soiree', host, list }); else blocked = true;
+  }
+  const c = store.current;
+  if (c && c.soiree === s.id && !c.darts.length && hasDrinks(c.drinks)) {
+    for (const [id, list] of Object.entries(c.drinks)) {
+      if (!Array.isArray(list) || !list.length) continue;
+      const host = hostFor(hosts, id);
+      if (host) moves.push({ id, from: 'current', host, list }); else blocked = true;
+    }
+  }
+  return { moves, blocked };
+}
+
+/** Verres de `list` rangés dans la partie close `g` (à la place `at` = sa fin, pintes gardées). */
+function putDrinksInto(g, id, list) {
+  const at = g.darts.length;
+  const moved = list.map(d => (typeof d === 'number' ? { t: d, at } : { ...d, at }));
+  g.drinks = { ...(g.drinks || {}), [id]: sortAt([...moved, ...((g.drinks && g.drinks[id]) || [])]) };
+}
+
 /**
  * Fin de soirée sans écrire (0.27.4) : met l'état en mémoire à jour et renvoie { ops, report } ; `report` = ce qu'il faut
- * pour rouvrir : { soiree (copie d'avant), claims: [{ game, player, t: [instants des verres déplacés] }] }.
+ * pour rouvrir : { soiree (copie d'avant), claims: [{ game, player, t: [instants des verres déplacés], cur?, d? }] }.
+ * Aucun verre ne disparaît : ceux d'une partie en cours encore vide vont aussi dans la dernière partie close de la soirée.
+ * `strict` (clôture automatique) : sans partie pour accueillir tous les verres, rien n'est fait et le résultat est null.
  */
-function endSoireeCore() {
+function endSoireeCore({ strict = false } = {}) {
   const s = store.soiree;
   const ops = [];
   let report = null;
   if (s) {
+    const { moves, blocked } = planSoireeClose();
+    if (strict && blocked) return null;
     const before = soireeRecord(JSON.parse(JSON.stringify(s)));
     const claims = [];
     const touched = [];
-    for (const id of Object.keys(s.drinks || {})) {
-      const g = [...store.games].filter(x => x.soiree === s.id && x.config.players.includes(id)).sort((a, b) => b.startedAt - a.startedAt)[0];
-      const own = s.drinks[id];
-      const ts = Array.isArray(own) ? own.map(drinkTime) : [];
-      if (g && claimSoireeDrinks(g, [id], g.darts.length, false)) {
-        claims.push({ game: g.id, player: id, t: ts });
-        if (!touched.includes(g)) touched.push(g);
+    let curTouched = false;
+    for (const m of moves) {
+      const ts = m.list.map(drinkTime);
+      putDrinksInto(m.host, m.id, m.list);
+      if (m.from === 'soiree') { s.drinks = { ...s.drinks }; delete s.drinks[m.id]; claims.push({ game: m.host.id, player: m.id, t: ts }); }
+      else {
+        const c = store.current;
+        c.drinks = { ...c.drinks }; delete c.drinks[m.id];
+        if (!Object.keys(c.drinks).length) delete c.drinks;
+        curTouched = true;
+        claims.push({ game: m.host.id, player: m.id, t: ts, cur: c.id, d: m.list.map(d => (typeof d === 'number' ? { t: d } : { ...d })) });
       }
+      if (!touched.includes(m.host)) touched.push(m.host);
     }
     for (const g of touched) ops.push({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+    if (curTouched) ops.push({ store: 'games', put: currentRecord(store.current) });
     report = { soiree: before, claims };
   }
   store.soiree = null;
@@ -1066,6 +1130,22 @@ export function archiveCurrent(abandoned) {
       for (const [id, list] of Object.entries(g.drinks)) if (list.length) drinks[id] = [...(drinks[id] || []), ...list.map(d => (isPint(d) ? { t: d.t, v: PINT_L } : { t: d.t ?? d }))]; // 0.11.2 : la pinte reste une pinte
       sv.drinks = drinks;
       saveSoiree();
+    } else if (g.soiree && hasDrinks(g.drinks)) {
+      // 0.27.4 : la soirée est close (fin manuelle ou clôture automatique) : les verres de la partie vide vont dans la
+      // dernière partie close de cette soirée (jamais perdus avec elle).
+      const hosts = [...store.games.filter(x => !x.owner && x.soiree === g.soiree), ...store.ckGames.filter(x => !x.owner && x.soiree === g.soiree)]
+        .sort((a, b) => b.startedAt - a.startedAt);
+      const ops = [];
+      const touched = [];
+      for (const [id, list] of Object.entries(g.drinks)) {
+        const host = Array.isArray(list) && list.length ? hostFor(hosts, id) : null;
+        if (!host) continue;
+        putDrinksInto(host, id, list);
+        if (!touched.includes(host)) touched.push(host);
+      }
+      for (const h of touched) ops.push({ store: 'games', put: closedRecord(h, h.abandoned, h.endedAt) });
+      write([...ops, { store: 'games', del: g.id }]);
+      return;
     }
     write([{ store: 'games', del: g.id }]);
   }
@@ -1141,6 +1221,7 @@ export function applyImport(backup, mode) {
   store.dartSets = [...plan.state.dartSets];
   store.trDraft = null;
   if (plan.state.soiree) store.soiree = plan.state.soiree; // lot 8 du 23/11 : soirée en cours de la sauvegarde
+  if (mode === 'replace') store.autoNotices = []; // 0.27.4 : les avis de clôture (et leur copie de soirée) ne valent plus pour les données remplacées
   if (plan.state.trSetup) store.trSetup = cleanTrSetup(plan.state.trSetup);
   Object.assign(store.settings, plan.state.display);
   if (mode === 'replace' && !('profile' in plan.state.display)) delete store.settings.profile;
@@ -1595,60 +1676,112 @@ export function cleanNotices(list) {
   return list.filter(n => n && typeof n === 'object' && (n.kind === 'soiree' || n.kind === 'training') && typeof n.id === 'string' && n.id
     && Number.isFinite(n.closedAt) && Number.isFinite(n.at))
     .map(n => ({ kind: n.kind, id: n.id, closedAt: n.closedAt, at: n.at,
-      ...(n.kind === 'soiree' ? { soiree: soireeRecord(n.soiree), claims: Array.isArray(n.claims) ? n.claims.filter(c => c && typeof c.game === 'string' && typeof c.player === 'string' && Array.isArray(c.t)) : [] } : {}) }));
+      ...(n.kind === 'soiree' ? { soiree: soireeRecord(n.soiree), claims: Array.isArray(n.claims) ? n.claims.filter(c => c && typeof c.game === 'string' && typeof c.player === 'string' && Array.isArray(c.t)) : [] } : {}),
+      // Séance : jeu et changements de jeu d'avant le rangement (m5), pour que ROUVRIR les restitue.
+      ...(n.kind === 'training' && n.setId !== undefined ? { setId: typeof n.setId === 'string' && n.setId ? n.setId : null } : {}),
+      ...(n.kind === 'training' && Array.isArray(n.setChanges) ? { setChanges: n.setChanges.filter(c => c && Number.isInteger(c.at) && (c.setId === null || typeof c.setId === 'string')).map(c => ({ at: c.at, setId: c.setId })) } : {}) }));
 }
 
-/** Activité de la soirée en cours : elle-même, ses parties (aussi celle en cours), les parties de Cricket jouées depuis son début. */
+/** Activité de la soirée en cours : elle-même, ses parties (aussi celle en cours), les parties de Cricket jouées depuis son début (hors parties reçues d'un ami). */
 function soireeActivityRecord() {
   const s = store.soiree;
-  const cricket = [...store.ckGames, ...(store.ck ? [store.ck] : [])].filter(g => (g.endedAt ?? g.activeAt ?? g.startedAt) >= s.startedAt || g.startedAt >= s.startedAt);
-  return { startedAt: s.startedAt, activeAt: s.activeAt, drinks: s.drinks, games: [...soireeGames(), ...cricket] };
+  const cricket = [...store.ckGames, ...(store.ck ? [store.ck] : [])].filter(g => !g.owner && ((g.endedAt ?? g.activeAt ?? g.startedAt) >= s.startedAt || g.startedAt >= s.startedAt));
+  return { startedAt: s.startedAt, activeAt: s.activeAt, drinks: s.drinks, games: [...soireeGames().filter(g => !g.owner), ...cricket] };
+}
+
+// Contrôle avant de clore : l'état en mémoire peut dater (un autre onglet a continué la séance, la soirée) ; on relit la
+// base et on ne clôt rien si elle a changé depuis (activeAt, fléchettes, verres, parties de la soirée).
+const countDrinks = d => (d && typeof d === 'object' ? Object.values(d).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0);
+const openSig = g => (g ? `${g.id}|${Number.isFinite(g.activeAt) ? g.activeAt : ''}|${g.darts.length}|${countDrinks(g.drinks)}` : null);
+const closedSig = g => `${g.id}|${g.darts.length}|${countDrinks(g.drinks)}`;
+const sessionSig = (soiree, open, tr, closedGames) => JSON.stringify([
+  soiree ? [soiree.id, soiree.activeAt ?? null, countDrinks(soiree.drinks)] : null, openSig(open), openSig(tr),
+  closedGames.filter(g => soiree && g.soiree === soiree.id).map(closedSig).sort(),
+]);
+
+/** 'same' : la base est comme la mémoire ; 'adopted' : elle avait changé, l'état en mémoire est rechargé ; 'blocked' : impossible de trancher. */
+async function verifyAgainstDb() {
+  for (let i = 0; i < 40 && saving.pending > 1; i++) await new Promise(r => setTimeout(r, 50)); // nos propres écritures d'abord
+  if (store.db.writeFail) return 'blocked'; // la mémoire est plus récente que la base : rien ne doit la remplacer
+  let data;
+  try { data = await db.loadAll(); } catch (e) { log('erreur', `clôture automatique : base illisible (${(e && e.message) || e})`); return 'blocked'; }
+  const games = data.games.filter(readable);
+  const cur = data.current && readable(data.current) ? data.current : null;
+  const tr = data.training && trOk(data.training);
+  const mine = sessionSig(store.soiree, store.current || store.ck, store.tr, [...store.games, ...store.ckGames, ...store.friendGames]);
+  const theirs = sessionSig(soireeRecord(data.settings.soiree), cur, tr, games);
+  if (mine === theirs) return 'same';
+  log('appli', 'clôture automatique : la base a changé depuis le chargement (autre onglet ?) : état rechargé, rien n\'est clos');
+  adoptSessions(data);
+  partitionReceived();
+  return 'adopted';
 }
 
 /**
- * Clôture ce qui est éligible (soirée, séance d'entraînement) ; renvoie les avis créés. À appeler à l'ouverture de l'appli
- * et quand elle revient au premier plan. Une seule écriture par clôture (la clôture et son avis vont ensemble).
+ * Clôture ce qui est éligible (soirée, séance d'entraînement) ; renvoie { notices: avis créés, changed: l'écran doit être redessiné }.
+ * À appeler à l'ouverture de l'appli et quand elle revient au premier plan. Une seule écriture par clôture (la clôture et
+ * son avis vont ensemble). Avant d'écrire, la base est relue : si un autre onglet a continué, rien n'est clos.
  */
-export function autoCloseSweep(now = Date.now()) {
-  if (store.maquette || !db || store.db.openCode) return [];
+export async function autoCloseSweep(now = Date.now()) {
+  if (store.maquette || !db || store.db.openCode) return { notices: [], changed: false };
+  saving.pending++; // les tests attendent la fin du contrôle comme celle d'une écriture
+  try { return await sweep(now); } catch (e) { log('erreur', `clôture automatique : ${(e && e.message) || e}`); return { notices: [], changed: false }; } finally { saving.pending--; saving.done++; }
+}
+
+async function sweep(now) {
   const made = [];
+  let changed = false;
   // Un enregistrement ouvert d'avant la 0.27.4 n'a pas d'instant d'activité : on part de maintenant (jamais de clôture à l'aveugle).
   const stamp = [];
   for (const g of [store.current, store.ck]) if (g && !g.owner && !Number.isFinite(g.activeAt)) { g.activeAt = now; stamp.push({ store: 'games', put: currentRecord(g) }); }
   if (store.tr && !store.tr.owner && !Number.isFinite(store.tr.activeAt)) { store.tr.activeAt = now; stamp.push({ store: 'trainings', put: trainingRecord(store.tr) }); }
-  if (stamp.length) write(stamp);
+  if (store.soiree && !Number.isFinite(store.soiree.activeAt)) { store.soiree.activeAt = now; stamp.push({ store: 'settings', key: 'soiree', put: store.soiree }); }
+  if (stamp.length) await write(stamp);
   const kept = pruneNotices(store.autoNotices, now);
-  if (kept.length !== store.autoNotices.length) { store.autoNotices = kept; write([noticeOp()]); }
+  if (kept.length !== store.autoNotices.length) { store.autoNotices = kept; await write([noticeOp()]); }
 
-  if (store.tr && !store.tr.owner && shouldClose(store.tr, now)) {
+  const trDue = () => store.tr && !store.tr.owner && shouldClose(store.tr, now);
+  const soireeDue = () => store.soiree && shouldClose(soireeActivityRecord(), now);
+  if (trDue() || soireeDue()) {
+    const v = await verifyAgainstDb();
+    if (v !== 'same') return { notices: made, changed: v === 'adopted' };
+  }
+  if (trDue()) {
     try {
       const r = store.tr;
       const at = closeAt(r, now);
       const empty = !r.darts.length;
-      const n = { kind: 'training', id: r.id, closedAt: at, at: now };
+      // setId / setChanges d'avant le rangement : ROUVRIR les restitue (le rangement retire les changements de jeu sans fléchette).
+      const n = { kind: 'training', id: r.id, closedAt: at, at: now, setId: r.setId ?? null, ...(r.setChanges && r.setChanges.length ? { setChanges: r.setChanges.map(c => ({ at: c.at, setId: c.setId })) } : {}) };
       if (!empty) store.autoNotices = pruneNotices([...store.autoNotices, n], now);
       closeTraining({ auto: true, extraOps: empty ? [] : [noticeOp()] }, at);
       log('appli', empty ? `clôture automatique : séance vide ${r.id} supprimée (inactive depuis ${new Date(at).toISOString()})` : `clôture automatique : séance ${r.id}, fin ${new Date(at).toISOString()} (dernière activité)`);
+      changed = true; // aussi une séance vide supprimée : l'écran de saisie ne doit plus s'afficher
       if (!empty) made.push(n);
     } catch (e) { log('erreur', `clôture automatique de la séance : ${(e && e.message) || e}`); }
   }
-  if (store.soiree && shouldClose(soireeActivityRecord(), now)) {
+  if (soireeDue()) {
     try {
       const at = closeAt(soireeActivityRecord(), now);
-      const { ops, report } = endSoireeCore();
-      const n = { kind: 'soiree', id: report.soiree.id, closedAt: at, at: now, soiree: report.soiree, claims: report.claims };
-      store.autoNotices = pruneNotices([...store.autoNotices, n], now);
-      write([...ops, noticeOp()]);
-      log('appli', `clôture automatique : soirée ${n.id}, fin ${new Date(at).toISOString()} (dernière activité)${store.current && store.current.soiree === n.id ? ', partie en cours gardée (reprenable)' : ''}`);
-      made.push(n);
+      const core = endSoireeCore({ strict: true });
+      if (!core) log('appli', `clôture automatique : soirée ${store.soiree.id} gardée ouverte (des verres n'ont aucune partie pour les accueillir)`);
+      else {
+        const { ops, report } = core;
+        const n = { kind: 'soiree', id: report.soiree.id, closedAt: at, at: now, soiree: report.soiree, claims: report.claims };
+        store.autoNotices = pruneNotices([...store.autoNotices, n], now);
+        write([...ops, noticeOp()]);
+        log('appli', `clôture automatique : soirée ${n.id}, fin ${new Date(at).toISOString()} (dernière activité)${store.current && store.current.soiree === n.id ? ', partie en cours gardée (reprenable)' : ''}`);
+        made.push(n);
+        changed = true;
+      }
     } catch (e) { log('erreur', `clôture automatique de la soirée : ${(e && e.message) || e}`); }
   }
-  return made;
+  return { notices: made, changed };
 }
 
 /** Le retour au premier plan et l'ouverture déclenchent la même vérification (jamais de minuterie). */
 export function watchAutoClose(onChange) {
-  const run = () => { if (autoCloseSweep().length) onChange(); };
+  const run = () => autoCloseSweep().then(r => { if (r.changed || r.notices.length) onChange(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(); });
   return run;
 }
@@ -1670,13 +1803,17 @@ export function reopenAuto(key, now = Date.now()) {
     let done = false;
     try { done = trainingState(r, r.darts).done; } catch (e) { /* */ }
     store.trainings = store.trainings.filter(x => x.id !== n.id);
-    store.tr = { ...trainingRecord({ ...rest, endedAt: null, activeAt: now, ...(done ? { finishedAt: r.endedAt } : {}) }), ui: freshTrUi() };
+    const back = n.setId !== undefined ? { setId: n.setId, setChanges: n.setChanges || [] } : {}; // m5 : changements de jeu retirés au rangement
+    store.tr = { ...trainingRecord({ ...rest, ...back, endedAt: null, activeAt: now, ...(done ? { finishedAt: r.endedAt } : {}) }), ui: freshTrUi() };
+    if (back.setChanges && !back.setChanges.length) delete store.tr.setChanges;
     write([{ store: 'trainings', put: trainingRecord(store.tr) }, noticeOp()]);
   } else {
     // Les verres déplacés dans les parties à la clôture y sont repris (un pour un, par instant) et rendus à la soirée.
     const ops = [];
+    const back = []; // verres venus d'une partie en cours vide : rendus à cette partie si elle est toujours là, sinon à la soirée
+    const reopened = soireeRecord(n.soiree);
     for (const c of n.claims || []) {
-      const g = store.games.find(x => x.id === c.game);
+      const g = [...store.games, ...store.ckGames].find(x => x.id === c.game);
       const list = g && g.drinks && g.drinks[c.player];
       if (!list) continue;
       const rest = [...list];
@@ -1684,8 +1821,16 @@ export function reopenAuto(key, now = Date.now()) {
       g.drinks = { ...g.drinks, [c.player]: rest };
       if (!rest.length) delete g.drinks[c.player];
       ops.push({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+      if (c.cur && Array.isArray(c.d)) back.push(c);
     }
-    store.soiree = { ...soireeRecord(n.soiree), activeAt: now };
+    for (const c of back) {
+      const cur = store.current && store.current.id === c.cur && !store.current.darts.length ? store.current : null;
+      if (cur) {
+        cur.drinks = { ...(cur.drinks || {}), [c.player]: sortAt([...(cur.drinks && cur.drinks[c.player] || []), ...c.d.map(d => ({ ...d, at: d.at ?? 0 }))]) };
+        ops.push({ store: 'games', put: currentRecord(cur) });
+      } else reopened.drinks = { ...reopened.drinks, [c.player]: [...(reopened.drinks[c.player] || []), ...c.d] };
+    }
+    store.soiree = { ...reopened, activeAt: now };
     store.setupDraft = null;
     ops.push({ store: 'settings', key: 'soiree', put: store.soiree }, noticeOp());
     write(ops);
@@ -1712,7 +1857,12 @@ export function openSessions() {
   }
   if (store.tr && !store.tr.owner) {
     const r = store.tr;
-    out.push({ kind: 'training', startedAt: r.startedAt, count: Array.isArray(r.blocks) && r.blocks.length ? r.blocks.length : 1, unit: ['exercice', 'exercices'], href: '#/entrainement' });
+    // Séance de jeu (X01, Cricket en solo) : « 1 partie solo » ; exercices : le nombre de séries commencées.
+    let series = 1;
+    if (r.mode !== 'jeu') { try { series = trainingState(r, r.darts).blocks.length; } catch (e) { series = Array.isArray(r.blocks) ? r.blocks.length : 0; } }
+    out.push(r.mode === 'jeu'
+      ? { kind: 'training', startedAt: r.startedAt, count: 1, unit: ['partie solo', 'parties solo'], href: '#/entrainement' }
+      : { kind: 'training', startedAt: r.startedAt, count: series, unit: ['série', 'séries'], href: '#/entrainement' });
   }
   return out;
 }

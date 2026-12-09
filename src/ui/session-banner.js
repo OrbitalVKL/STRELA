@@ -24,16 +24,16 @@ export function durationText(ms) {
 const ui = { asking: null }; // type de séance dont TERMINER attend sa confirmation
 const WHAT = { soiree: 'Soirée', training: 'Entraînement' };
 
-function bannerHtml(s, now) {
+function bannerHtml(s, now, count) {
   const asking = ui.asking === s.kind;
   const confirm = asking
     ? `<div class="sess-ask" role="alertdialog" aria-label="Terminer ?"><span>Terminer ${s.kind === 'soiree' ? 'la soirée' : 'la séance'} ?</span>
         <button type="button" class="btn" data-act="sess-end-no">NON</button><button type="button" class="btn alert" data-act="sess-end-yes" data-arg="${s.kind}">OUI</button></div>`
     : '';
   return `<div class="sess" data-sess="${s.kind}">
-    <a class="sess-go" href="${s.href}"><small><i class="live"></i>SÉANCE EN COURS</small><b>${esc(durationText(now - s.startedAt))} · ${esc(plural(s.count, s.unit[0], s.unit[1]))}</b>
+    <a class="sess-go" href="${s.href}"><small><i class="live"></i>SÉANCE EN COURS</small><b>${esc(durationText(now - s.startedAt))}${count ? ` · ${esc(plural(s.count, s.unit[0], s.unit[1]))}` : ''}</b>
       <span class="d">${WHAT[s.kind]} · depuis ${hhmm(s.startedAt)}</span></a>
-    ${asking ? '' : `<button type="button" class="btn alert" data-act="sess-end" data-arg="${s.kind}">TERMINER</button>`}${confirm}</div>`;
+    ${asking ? '' : `<span class="sess-btns"><a class="btn" href="${s.href}">OUVRIR</a><button type="button" class="btn alert" data-act="sess-end" data-arg="${s.kind}">TERMINER</button></span>`}${confirm}</div>`;
 }
 
 function noticeHtml(n) {
@@ -44,13 +44,19 @@ function noticeHtml(n) {
     <button type="button" class="x" data-act="auto-dismiss" data-arg="${esc(key)}" aria-label="Fermer">${ico('close')}</button></div>`;
 }
 
-/** Avis de clôture puis bandeaux des séances ouvertes ; vide s'il n'y a rien. */
-export function sessionBannerHtml(now = Date.now()) {
-  if (store.maquette && !store.mockSessions) return '';
+/** Le bandeau s'affiche-t-il ? (pas dans la maquette sans séance fictive : l'accueil garde alors ses boutons « en cours ») */
+export const bannerOn = () => !(store.maquette && !store.mockSessions);
+
+/**
+ * Avis de clôture puis bandeaux des séances ouvertes ; vide s'il n'y a rien. `count: false` (Stats) : durée et heure de début
+ * seulement, sans nombre de parties (il contredirait le « Dernier événement » / la carte Dernière séance de l'écran).
+ */
+export function sessionBannerHtml(now = Date.now(), { count = true } = {}) {
+  if (!bannerOn()) return '';
   const sessions = openSessions();
   const notices = store.autoNotices || [];
   if (!sessions.length && !notices.length) return '';
-  return `<div class="sessions">${notices.map(noticeHtml).join('')}${sessions.map(s => bannerHtml(s, now)).join('')}</div>`;
+  return `<div class="sessions">${notices.map(noticeHtml).join('')}${sessions.map(s => bannerHtml(s, now, count)).join('')}</div>`;
 }
 
 export const actions = {

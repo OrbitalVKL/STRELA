@@ -297,7 +297,7 @@ export function statsPartiesScreen() {
   const ckGames = flt.ckGames.filter(g => g.config.players.includes(pid));
   const sheets = `${filtersSheet()}${playerSheet()}`;
   if (!games.length && !ckGames.length) {
-    return `<div class="screen spx">${top}<div class="pad">${sessionBannerHtml()}${statsFilterBar()}${note}${emptyState(p, f, mineAll.length > 0)}</div>${sheets}</div>`;
+    return `<div class="screen spx">${top}<div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${statsFilterBar()}${note}${emptyState(p, f, mineAll.length > 0)}</div>${sheets}</div>`;
   }
   const sessions = groupSessions([...games, ...ckGames], pid);
   const last = sessions[0];
@@ -316,7 +316,7 @@ export function statsPartiesScreen() {
   const details = [...x01Details, cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p)].join('');
   const curveTitle = cricketMode ? 'MPR par séance' : 'Moyenne par séance';
   return `<div class="screen spx" data-player="${esc(pid)}">${top}
-    <div class="pad">${sessionBannerHtml()}${statsFilterBar()}${note}
+    <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${statsFilterBar()}${note}
       ${lastCard(last, pid)}${previous(sessions.slice(1), pid)}
       ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}
       <div class="kgrid spx-grid">${figs.map(x => tile(x, pid)).join('')}</div>

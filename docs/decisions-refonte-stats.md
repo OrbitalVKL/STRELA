@@ -92,3 +92,15 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
 - **Partie abandonnée** : valeurs et habitude affichées, jamais de flèche « mieux / moins bien ».
 - Détails : « Fléchettes pour finir » sans décimale quand entier (8, pas 8,0) ; étoile de victoire hors de l'ellipse du nom ; date
   du Cricket « jj/mm HH:MM » ; nom du gagnant du Classement Cricket n'est plus échappé deux fois (« L'Ours »).
+
+## Lot C3 (0.27.4) — clôture automatique : décisions de la revue (09/12/2026)
+- **Aucun verre ne disparaît** : à la clôture, verres hors partie et verres d'une partie en cours vide vont dans la dernière
+  partie close de la soirée (joueur présent, sinon dernière partie X01 ou Cricket de la soirée) ; sans hôte, pas de clôture
+  (la soirée reste ouverte, journal). Fin manuelle sans partie hôte : comportement d'avant conservé (les verres hors partie
+  n'ont nulle part où aller) — limite connue.
+- **Deux onglets** : on relit la base avant de clore ; si elle diffère de la mémoire (activeAt, fléchettes, verres, parties de la
+  soirée), rien n'est écrit, la mémoire est rechargée. Si une écriture a échoué (`writeFail`), la mémoire fait foi : on ne clôt pas.
+- **Bandeau** : remplace les boutons « en cours » de l'accueil (lien OUVRIR) ; sans nombre de parties dans Stats ; compte des
+  séances d'entraînement : « 1 partie solo » (jeu) ou nombre de séries.
+- Mineurs : resaveAll et REMPLACER TOUT nettoient `soiree` / `autoclose` ; soirée sans `activeAt` = maintenant ; Cricket d'ami
+  ignoré ; séance vide supprimée = écran redessiné ; ROUVRIR restitue les changements de jeu.

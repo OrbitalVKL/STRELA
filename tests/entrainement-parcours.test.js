@@ -105,8 +105,9 @@ test('séance coachée au pavé : intérieur / extérieur, hors cible, ANNULER, 
     await reload(page);
     await page.waitForSelector('.game.train'); // rouverte à l'écran de saisie
     await page.evaluate(() => { location.hash = '#/'; });
-    await page.waitForSelector('a.tr-btn.on'); // ENTRAÎNEMENT EN COURS à l'accueil
-    await page.click('a.tr-btn');
+    await page.waitForSelector('.sess[data-sess="training"]'); // 0.27.4 : bandeau SÉANCE EN COURS (plus de bouton « en cours »)
+    assert.equal(await page.locator('a.tr-btn.on').count(), 0, 'plus de doublon du bandeau');
+    await page.click('.sess[data-sess="training"] a.btn[href="#/entrainement"]'); // OUVRIR
     await page.click('a.tr-resume');
     await page.waitForSelector('.game.train');
     assert.match(await page.innerText('.taim .tp'), /2\/3\s+VOLÉE/, 'volée 2 sur 3 (lot 8 du 23/11)');

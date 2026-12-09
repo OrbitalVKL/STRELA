@@ -8,7 +8,7 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
 | B Moteur unique | 0.27.0 | fait, publié | PR 57 |
 | F Départs 101/201 | 0.27.1 | fait, publié | PR 58 |
 | C1 Stats › Parties (entrée, filtres, écran joueur) | 0.27.2 | fait, publié | PR 59 |
-| C2 résumé de partie, séances d’amis | 0.27.3 | à faire | |
+| C2 résumé de partie, séances d’amis | 0.27.3 | codé, revu | PR 60 |
 | C3 clôture auto + bandeau | 0.27.4 | codé (tests verts), à relire | |
 | C4 soirée + ménage | 0.28.0 | à faire | |
 | D Stats › Entraînement | 0.29.0 | à faire | |

@@ -120,7 +120,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
       '1, D10 : 21, manche gagnée',
     ]);
     const summary = await page.$$eval('.score-table tbody tr', trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText.trim())));
-    assert.deepEqual(summary.map(r => r.slice(1)), [['1', '100,3', '9', '180'], ['0', '80,7', '9', '120']], 'manches, moyenne, fléchettes, meilleure volée');
+    assert.deepEqual(summary.map(r => r.slice(1)), [['1', '9', 'voir au-dessus'], ['0', '9', '80,7', '120']], 'manches, fléchettes, moyenne, meilleure volée (Alpha : chiffres dans les tuiles du résumé, 100,3 et 180)');
     assert.match(await page.innerText('.leg-h'), /ALPHA en 9 fl\./i);
 
     // Stats d'Alpha, toutes périodes.
