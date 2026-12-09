@@ -93,7 +93,7 @@ src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
 tools/animations.mjs      captures des animations de tour figées à plusieurs instants (lot 7.4)
 src/ui/sheet.js           fiche de score : modèle, dessin sur canvas (demi-page A5 paysage ou A4, lot 7.3), PDF (lot 7.1) ; screens/printsheet.js : boutons et envoi
-src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face)
+src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md ; entraînement 0.32.0) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face) ; src/ui/comparespace.js : espace Parties / Entraînement
 src/engine/records.js     records personnels (lot 9) ; src/ui/autobackup.js : sauvegarde automatique (APK, lot 9)
 src/engine/defis.js       défis de soirée (lot 9, tirage déterministe) ; src/engine/badges.js : badges, tableau d'honneur
 src/ui/screens/cricket.js écrans du Cricket (lot 10) : jeu (face à face / grille), fin, détail d'une partie
