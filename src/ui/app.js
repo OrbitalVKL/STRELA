@@ -13,7 +13,7 @@ import { applyVowels, clearVowelFall } from './vowels.js';
 import { syncTurnFx, leaveGameFx } from './turnfx.js';
 import { legEnd, matchEnd, actions as resultActions } from './screens/results.js';
 import { historyDetail, leaveHistory, actions as historyActions } from './screens/history.js';
-import { faceScreen, actions as statsActions } from './screens/stats.js';
+import { actions as statsActions } from './screens/stats.js';
 import { applyTheme, onBackupFile, actions as settingsActions } from './screens/settings.js';
 import { cropScreen, mountCrop, onPhotoFile, actions as photoActions } from './screens/photo.js';
 import { animateRolls, rollScope } from './roll.js';
@@ -27,6 +27,7 @@ import { soireeScreen, actions as soireeActions } from './screens/soiree.js';
 import { settings2Screen } from './screens/settings.js';
 import { statsRoute } from './screens/statsentry.js';
 import { actions as statsPartiesActions } from './screens/statsparties.js';
+import { actions as compareActions, closeCompare } from './screens/compare.js';
 import { actions as statsEntrainementActions } from './screens/statsentrainement.js';
 import { actions as sessionActions } from './session-banner.js';
 import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets, setPickedPlayer } from './statsui.js';
@@ -85,7 +86,6 @@ const ROUTES = [
   [/^\/cricket\/fin$/, cricketEnd],
   [/^\/cricket\/partie\/(.+)$/, cricketDetail],
   [/^\/nouveautes$/, changelogScreen],
-  [/^\/face\/([^/]+)\/(.+)$/, faceScreen],
   [/^\/reglages$/, settings2Screen],
   [/^\/recadrage$/, cropScreen],
   [/^\/apropos$/, aboutScreen],
@@ -125,7 +125,7 @@ const ACTIONS = {
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
   ...trainingActions, ...trainSortActions, ...trainExportActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
-  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions, ...statsEntrainementActions, ...sessionActions,
+  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions, ...compareActions, ...statsEntrainementActions, ...sessionActions,
 };
 const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
 
@@ -183,7 +183,7 @@ function draw() {
   if (legacy) { if (legacy.player) setPickedPlayer(legacy.player); go(legacy.hash, { replace: true }); return; }
   const returning = noteRoute(location.hash || '#/');
   voiceRoute(location.hash || '#/'); // lot 9.3 : l'écoute s'arrête en quittant l'écran de saisie
-  if (path !== lastPath) { closeStatsSheets(path); leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
+  if (path !== lastPath) { closeStatsSheets(path); closeCompare(path); leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
   let html = null;
   let screenIdx = -1;
   for (const [i, [re, screen]] of ROUTES.entries()) {

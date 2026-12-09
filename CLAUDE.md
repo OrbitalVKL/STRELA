@@ -93,6 +93,7 @@ src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
 tools/animations.mjs      captures des animations de tour figées à plusieurs instants (lot 7.4)
 src/ui/sheet.js           fiche de score : modèle, dessin sur canvas (demi-page A5 paysage ou A4, lot 7.3), PDF (lot 7.1) ; screens/printsheet.js : boutons et envoi
+src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face)
 src/engine/records.js     records personnels (lot 9) ; src/ui/autobackup.js : sauvegarde automatique (APK, lot 9)
 src/engine/defis.js       défis de soirée (lot 9, tirage déterministe) ; src/engine/badges.js : badges, tableau d'honneur
 src/ui/screens/cricket.js écrans du Cricket (lot 10) : jeu (face à face / grille), fin, détail d'une partie
@@ -251,6 +252,15 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.31.0 : comparer deux joueurs)
+
+- **0.31.0** (09/12) : Stats › Comparer (`#/stats/comparer[/<a>/<b>]`), demande de Guillaume, choisi sur maquettes (A en blocs repliables + écart de B). Spécification :
+  docs/comparer.md. Moteur : src/engine/compare.js ; écran : src/ui/screens/compare.js ; carte COMPARER dans screens/statsentry.js. Remplace l'écran
+  Face-à-face (`#/face/<a>/<b>` redirigé, redirects.js) et le bloc « Face à mes amis » de Stats › Parties (`versusBody`, `VERSUS_METRICS`, `versusOf` supprimés).
+- Aucune migration : réglage `compare` { a, b, together } dans `store.settings` (voyage avec « display »). Tests : tests/comparer.test.js, tests/comparer-parcours.test.js.
+- Choix faits sans Guillaume (à lui dire) : joueur b par défaut = celui qui a le plus de parties communes avec le profil principal ; carte COMPARER absente si seul le
+  mode Entraînement est allumé ; joueur inconnu dans l'adresse = on garde la comparaison mémorisée ; Score ouvert d'office à la première ouverture seulement.
 
 ## État (version 0.30.0 : Armurerie v2, la fléchette pièce par pièce)
 

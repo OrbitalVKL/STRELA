@@ -22,7 +22,7 @@ import { drinkTally, drinksText } from '../../engine/alcohol.js';
 import { groupSessions, gameRow, sessionWinner, sessionAverages, keyFigures } from '../../engine/statsparties.js';
 import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer, currentFilters, isFoldOpen, openFold } from '../statsui.js';
 import { board, countOf, pickedBoard } from './stats.js';
-import { defisOf, worstPerGame, sectorTable, onesKpi, drinksBlock, cricketBlock, bestList, chartBlock, multiSummary, versusBody } from './statsblocks.js';
+import { defisOf, worstPerGame, sectorTable, onesKpi, drinksBlock, cricketBlock, bestList, chartBlock, multiSummary } from './statsblocks.js';
 import { summaryHtml } from '../evolution.js';
 import { badgeCounts, recentRewards, rewardTile, profileHref } from './profile.js';
 import { refHref } from './infos.js';
@@ -240,9 +240,9 @@ function faceBlock(pid, st) {
   if (!heads.length) return '';
   const list = heads.map(([oid, h]) => {
     const o = playerById(oid);
-    return `<li><a class="h2h-row" href="#/face/${esc(pid)}/${esc(oid)}">${avatarHtml(o, 32)}<span class="nm ell b">${esc(o.name)}</span><span class="sc">${h.won} – ${h.lost}</span>${ico('chev')}</a></li>`;
+    return `<li><a class="h2h-row" href="#/stats/comparer/${esc(pid)}/${esc(oid)}">${avatarHtml(o, 32)}<span class="nm ell b">${esc(o.name)}</span><span class="sc">${h.won} – ${h.lost}</span>${ico('chev')}</a></li>`;
   }).join('');
-  return detailFold('sp-face', 'Face-à-face', plural(heads.length, 'adversaire', 'adversaires'), `<ul class="h2h">${list}</ul><p class="note">Victoires – défaites contre chacun. Un appui ouvre le détail du duel.</p>`);
+  return detailFold('sp-face', 'Face-à-face', plural(heads.length, 'adversaire', 'adversaires'), `<ul class="h2h">${list}</ul><p class="note">Victoires – défaites contre chacun. Un appui ouvre la comparaison des deux joueurs.</p>`);
 }
 function rankBlock(pid, f) {
   const all = applyFilters(allGames(), allCkGames(), f);
@@ -283,11 +283,6 @@ function chartPartBlock(games, pid, st) {
   if (!st.played) return '';
   const body = `${summaryHtml(multiSummary(st), 'Pas encore de tendance nette sur la période (il faut au moins quatre parties).')}${chartBlock(games, pid, true)}`;
   return detailFold('sp-courbe-partie', 'Courbe partie par partie', 'tous les chiffres, zoom, comparaison', body);
-}
-/** Les chiffres qui se comparent, ce joueur et ses amis liés. */
-function versusBlock(allGamesOfFilters, pid, ckGames) {
-  const v = versusBody(allGamesOfFilters, pid, ckGames);
-  return v ? detailFold('sp-versus', v.title, v.summary, v.body) : '';
 }
 /** Toutes les parties : l'historique complet (soirées, filtres, regrouper en soirée, supprimer), avec les parties de tous les joueurs. */
 function allGamesBlock() {
@@ -339,7 +334,7 @@ export function statsPartiesScreen() {
   const ind = x01Indicators(x01Sources('p', { games }, pid), pid);
   const x01Details = cricketMode ? [] : [scoreBlock(games, pid, st, ind), precisionBlock(st), finishBlock(st, ind), defisBlock(games, pid), drinksBlockUi(games, pid)];
   // Au filtre Cricket, les tuiles portent déjà tous les chiffres du bloc Cricket : il ne revient pas.
-  const details = [...x01Details, cricketMode ? '' : chartPartBlock(games, pid, st), cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), cricketMode ? '' : versusBlock(flt.games, pid, f.start === 'tous' ? flt.ckGames : []), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p), allGamesBlock()].join('');
+  const details = [...x01Details, cricketMode ? '' : chartPartBlock(games, pid, st), cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p), allGamesBlock()].join('');
   const curveTitle = cricketMode ? 'MPR par séance' : 'Moyenne par séance';
   return `<div class="screen spx" data-player="${esc(pid)}">${top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${statsFilterBar()}${note}

@@ -1,6 +1,6 @@
 // Blocs communs des Stats (0.28.0, lot C4b : ce fichier est ce qui reste de l'ancien v2/stats2.js, dont les écrans
 // « Stats d'un joueur » et « profil › Parties » sont remplacés par Stats › Parties, statsparties.js).
-// - Blocs réutilisés par Stats › Parties : courbe d'un chiffre partie par partie (zoom, comparaison), « face à mes amis »,
+// - Blocs réutilisés par Stats › Parties : courbe d'un chiffre partie par partie (zoom, comparaison),
 //   phrase de tendance, meilleures volées et pire volée de chaque partie, carte des secteurs, défis, verres, Cricket, roi des uns.
 // - Classement (#/classement) : palmarès (le meilleur et le pire de chaque chiffre) et classement complet par chiffre ;
 //   il s'ouvre depuis le bloc Classement de Stats › Parties.
@@ -13,12 +13,11 @@ import { playerStats, inPeriod, gameState } from '../../engine/stats.js';
 import { drinkTally, averageByDrinks } from '../../engine/alcohol.js';
 import { refresh, backFrom } from '../nav.js';
 import { label, shortLabel, defOf } from '../../engine/glossary.js';
-import { board, countOf, tally, currentPeriod, pickedBoard } from './stats.js';
+import { board, countOf, currentPeriod, pickedBoard } from './stats.js';
 import { gameDefis } from '../../engine/defis.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
 import { onesOf } from '../../engine/soiree.js';
-import { winRate } from '../../engine/statsparties.js';
-import { VERSUS_METRICS, versusOf, summaryLine } from '../../engine/evolution.js';
+import { summaryLine } from '../../engine/evolution.js';
 import { trend } from '../../engine/trends.js';
 
 const dec1 = v => (v === null || v === undefined || Number.isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
@@ -333,45 +332,6 @@ export function multiSummary(st) {
   ]);
 }
 
-/**
- * Face aux autres : ce qui est propre à la comparaison, les amis liés (ou moi, pour un ami). Le joueur affiché n'a pas de colonne :
- * ses chiffres sont déjà dans les tuiles de l'écran (une seule fois) ; chaque ami est lu avec son écart au joueur affiché.
- * Le taux de victoire est celui des tuiles (statsparties.js › winRate : X01 et Cricket ensemble, `ckGames` = Cricket des filtres,
- * vide quand le filtre de départ n'est pas « tous »). { title, summary, body } ou null.
- */
-export function versusBody(games, pid, ckGames = []) {
-  const p = playerById(pid);
-  const me = profilePlayer();
-  const others = p.friend ? (me && me.id !== pid ? [me] : []) : store.players.filter(q => q.friend && q.id !== pid && !q.archived);
-  const read = q => {
-    const mine = list => list.filter(g => g.config.players.includes(q.id));
-    const v = versusOf(playerStats(games, q.id));
-    const wr = winRate([...mine(games), ...mine(ckGames)], q.id);
-    const n = v.played + cricketPlayerStats(mine(ckGames), q.id).played;
-    return { q, v: { ...v, winRate: wr, played: n }, x01: v.played };
-  };
-  const base = read(p);
-  const cols = others.map(read).filter(c => c.x01 > 0 || c.v.played > 0);
-  if (!cols.length) return null;
-  const shown = cols.slice(0, 2);
-  const everyone = [base, ...shown];
-  const best = m => { const vs = everyone.map(c => c.v[m.k]).filter(v => v !== null && v !== undefined); return vs.length ? (m.dir > 0 ? Math.max(...vs) : Math.min(...vs)) : null; };
-  const num = (m, v) => (m.fmt === 'pct' ? pct(v) : m.fmt === 'int' ? String(v) : avg(v));
-  const gap = (m, v) => {
-    const b = base.v[m.k];
-    if (v === null || v === undefined || b === null || b === undefined) return '';
-    const d = v - b;
-    if (m.fmt === 'pct') { const r = Math.round(d * 100); return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r)} pt${Math.abs(r) > 1 ? 's' : ''}`; }
-    const r = m.fmt === 'int' ? Math.round(d) : Math.round(d * 10) / 10;
-    return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${m.fmt === 'int' ? Math.abs(r) : avg(Math.abs(r))}`;
-  };
-  const cell = (m, c) => { const v = c.v[m.k]; return `<td${v !== null && v !== undefined && v === best(m) ? ' class="vbest"' : ''}>${v === null || v === undefined ? '—' : num(m, v)}${m.k === 'played' ? '' : `<small> ${gap(m, v)}</small>`}</td>`; };
-  const rows = [...VERSUS_METRICS.map(m => ({ ...m, label: m.k === 'winRate' ? label('won') : m.label })), { k: 'played', label: label('played'), fmt: 'int', dir: 0 }];
-  return { title: p.friend ? 'Face à moi' : 'Face à mes amis', summary: shown.map(c => c.q.name).join(', '), body: `
-    ${infoBox('versus', `Tes amis sur les parties de la période, avec l'écart à ${esc(p.name)} (tes chiffres sont dans les tuiles). ${VERSUS_METRICS.map(m => `<b>${esc(m.k === 'winRate' ? label('won') : m.label)}</b> : ${esc(m.k === 'winRate' ? defOf('winRate') : m.info)}`).join(' ')} En gras : le meilleur de la ligne, toi compris.`)}
-    <table class="sectab vstab"><thead><tr><th>${infoBtn('versus')}</th>${shown.map(c => `<th class="ell">${esc(c.q.name)}</th>`).join('')}</tr></thead><tbody>
-    ${rows.map(m => `<tr data-k="${m.k}"><th>${esc(m.label)}</th>${shown.map(c => cell(m, c)).join('')}</tr>`).join('')}</tbody></table>` };
-}
 /** 0.11.1 : défis du joueur sur la période (réussis, tirés, ratés : `gages`) et ses badges (depuis toujours). */
 export function defisOf(games, pid) {
   let ok = 0, n = 0, gages = 0;

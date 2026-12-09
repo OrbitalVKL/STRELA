@@ -1409,3 +1409,10 @@ Liste complète des routes redirigées, fichiers supprimés et informations dép
   Badges ; « Voir ses stats d'entraînement » aussi pour un ami.
 - Tests : `routes-redirections` (table, retour, pas de boucle), `indicateur-unique` (accueil Entraînement, profil, Exercices avec Exporter, Parties solo avec
   Records), `stats-entrainement-parties-parcours` et `stats-entrainement-parcours` (blocs, exports) ; anciens parcours de l'onglet réécrits sur Stats › Entraînement.
+
+## Version 0.31.0 (09/12 : Stats › Comparer)
+
+Écran `#/stats/comparer[/<a>/<b>]` (src/ui/screens/compare.js) : deux cases joueur et ⇄, filtres communs des Stats, bascule TOUTES / ENSEMBLE, verdict,
+duel direct, sept familles de critères en blocs repliés (Score ouvert d'office, résumé « a – b », barres en miroir, écart sous chaque ligne), courbe à deux lignes.
+Carte COMPARER sur `#/stats`. Spécification, critères et choix : docs/comparer.md. Remplace l'écran Face-à-face et le bloc « Face à mes amis » (supprimés ;
+`#/face/<a>/<b>` redirigé). Actions préfixées `cmp-` (et `face-play`, déplacée). Styles `.cmp-*` en fin d'assets/app.css. Aucune migration.

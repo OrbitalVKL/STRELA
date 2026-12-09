@@ -212,23 +212,6 @@ export { tName, isHit };
 
 // ------------------------------------------------------------------ multijoueur
 /**
- * Chiffres qui se comparent entre joueurs (parties X01) : moyenne, meilleure volée, busts par partie, taux de victoire.
- * `ps` = playerStats(games, id) (stats.js).
- */
-export const VERSUS_METRICS = Object.freeze([
-  { k: 'average', label: label('average'), short: 'ta moyenne', dir: 1, fmt: 'dec1', info: defOf('average') },
-  { k: 'bestVisit', label: label('bestVisit'), short: 'ta meilleure volée', dir: 1, fmt: 'int', info: defOf('bestVisit') },
-  { k: 'bustsPerGame', label: 'Busts par partie', short: 'les busts', dir: -1, fmt: 'dec1', info: 'Volées bust (comptées 0) en moyenne par partie.' },
-  { k: 'winRate', label: 'Taux de victoire', short: 'tes victoires', dir: 1, fmt: 'pct', info: 'Part des parties terminées gagnées (les abandons ne comptent pas).' },
-]);
-export function versusOf(ps) {
-  return {
-    average: ps.average, bestVisit: ps.played ? ps.bestVisit : null,
-    bustsPerGame: ps.played ? ps.busts / ps.played : null, winRate: (ps.finished ?? ps.played) ? ps.won / (ps.finished ?? ps.played) : null, played: ps.played, // lot B : les abandons hors du taux
-  };
-}
-
-/**
  * Forme du soir : moyenne d'une soirée comparée à l'habitude du joueur (engine/habit.js : toutes ses parties d'avant,
  * hors soirée en cours, sans filtre de période).
  * { tonight, usual, diff, state, games } ou null (pas de soirée ou rien à comparer).

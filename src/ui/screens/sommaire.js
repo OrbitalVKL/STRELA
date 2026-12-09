@@ -650,8 +650,8 @@ export const SCENES = {
   'v24-profil-chrono': v78('#/joueur/p1/badges', () => { mockCloud('ok'); presetProfile({ badges: 'chrono' }); }),
   'v24-profil-local': v78('#/joueur/p3', () => presetProfile()),
   'v24-profil-ami': () => { mockFriends(); presetFriends(); presetProfile(); return '#/joueur/u:b2c3d4e5-0000-4000-8000-00000000000a'; },
-  // Lot 9.6 B : stats contextuelles (Évolution du X01 solo, séance d'exercice comparée, face à mes amis, forme du soir).
-  'v96-profil-face': spScene('p1', ['sp-versus', 'sp-courbe-partie'], () => { store.players = store.players.map(q => (q.id === 'p2' ? { ...q, friend: 'b2c3d4e5-0000-4000-8000-0000000000f2' } : q)); }),
+  // Lot 9.6 B : stats contextuelles (Évolution du X01 solo, séance d'exercice comparée, forme du soir ; « face à mes amis » remplacé par Comparer en 0.31.0).
+  'v96-profil-face': spScene('p1', ['sp-courbe-partie'], () => { store.players = store.players.map(q => (q.id === 'p2' ? { ...q, friend: 'b2c3d4e5-0000-4000-8000-0000000000f2' } : q)); }),
   // 0.26.0 : refonte des infos (deux espaces, stats en tuiles, fiche, records, séances, déroulé ouvert sur une volée)
   'v26-accueil': v78('#/', () => { store.settings.statsMode = 'soiree'; }),
   'v26-accueil-entr': v78('#/', () => { store.settings.statsMode = 'train'; }),
@@ -822,7 +822,7 @@ export const SCENES = {
   // Lot 4 : écrans vides et erreurs
   secours: () => '#/secours',
   'stats-vide': () => { const p = store.players.find(q => q.id === 'p5'); store.games = store.games.filter(g => !g.config.players.includes('p5')); return p ? '#/stats/parties/p5' : '#/stats'; },
-  'face-vide': () => { store.games = store.games.filter(g => !(g.config.players.includes('p1') && g.config.players.includes('p4'))); return '#/face/p1/p4'; },
+  'face-vide': () => { store.games = store.games.filter(g => !(g.config.players.includes('p1') && g.config.players.includes('p4'))); return '#/stats/comparer/p1/p4'; },
   'nouvelle-archives': () => { store.current = null; store.setupDraft = null; store.players.forEach(p => { p.archived = true; }); return '#/nouvelle'; },
   'base-inaccessible': () => { mockIssue({ openCode: 'OPEN', error: 'base indisponible (UnknownError)' }); return '#/'; },
   'base-recente': () => { mockIssue({ openCode: 'NEWER', error: 'base plus récente que l\'appli' }); return '#/'; },
@@ -1048,8 +1048,8 @@ export function sommaire() {
       ${L('histo-selection', '8 · Historique : sélection', 'appui long')}
       ${L('histo-selection-confirmer', '8 · Supprimer 3 parties', 'confirmation')}
       ${H('#/stats/parties/p1', '9 · Stats joueur')}
-      ${H('#/face/p1/p2', '9 · Face-à-face', 'Guillaume contre Mathilde')}
-      ${H('#/face/p3/p1', '9 · Face-à-face', 'à 3 et 4 joueurs')}
+      ${H('#/stats/comparer/p1/p2', '9 · Comparer', 'Guillaume contre Mathilde')}
+      ${H('#/stats/comparer/p3/p1', '9 · Comparer', 'à 3 et 4 joueurs')}
       ${H('#/reglages', '10 · Réglages')}
       ${L('reglages-apk', '10 · Réglages de l\'appli Android', 'mise à jour, désinstallation')}
       ${L('maj-disponible', '1 · Accueil : mise à jour disponible', 'repère discret')}
@@ -1088,7 +1088,7 @@ export function sommaire() {
       ${L('v24-badge-joueurs', '● 0.24.0 : fenêtre d\'un badge', 'partie à 5 joueurs : plus de débordement')}
       ${L('tr-seance-x01', '● 0.25.0 : X01 en solo, fiche Évolution', 'comparée aux parties précédentes')}
       ${L('v96-cible-comparee', '● 0.25.0 : exercice comparé', 'par secteur, dérive')}
-      ${L('v96-profil-face', '● 0.25.0 : profil, Parties', 'résumé, forme du soir, face à mes amis')}
+      ${L('v96-profil-face', '● 0.25.0 : profil, Parties', 'résumé, forme du soir')}
       ${L('v26-accueil', '● 0.26.0 : accueil, Parties', 'bascule et six tuiles')}
       ${L('v26-accueil-entr', '● 0.26.0 : accueil, Entraînement')}
       ${L('v261-accueil-tri', '● 0.26.1 : accueil, bandeau « séances à trier »')}
@@ -1229,7 +1229,7 @@ export function sommaire() {
       ${L('nouvelle-vide', 'Aucun joueur', 'nouvelle partie')}
       ${L('historique-vide', 'Historique vide')}
       ${L('stats-vide', 'Stats sans partie', 'NOUVELLE PARTIE')}
-      ${L('face-vide', 'Face-à-face sans partie commune', 'jouer entre eux')}
+      ${L('face-vide', 'Comparer sans partie commune', 'jouer entre eux')}
       ${L('nouvelle-archives', 'Nouvelle partie : tous archivés')}
       ${L('base-inaccessible', 'Base inaccessible', 'accueil')}
       ${L('base-recente', 'Base d\'une version plus récente', 'accueil')}
