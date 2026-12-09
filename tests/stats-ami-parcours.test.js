@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { serve, loadPlaywright } from '../tools/lib/serve.mjs';
 import { pgAvailable } from '../tools/lib/pg.mjs';
 import { fakeSupabase } from '../tools/lib/fake-supabase.mjs';
-import { openApp, createPlayer, newGame, throwDarts, ack, settle } from '../tools/lib/app.mjs';
+import { openApp, createPlayer, newGame, throwDarts, ack, settle, readDb } from '../tools/lib/app.mjs';
 
 const pw = await loadPlaywright();
 const V = { viewport: { width: 410, height: 914 }, reducedMotion: 'reduce' };
@@ -118,7 +118,12 @@ test('ami vu d\'un autre téléphone : ses jeux au filtre, sa séance ouverte, s
     await A.page.click('.sx-sheet [data-act="sf-set"][data-arg="ds-torpedo-22"]');
     await A.page.click('[data-act="sf-apply"]');
     await gotoExercices(mathilde.id);
+    // Le filtre « torpedo » laissé par Guillaume : Mathilde ne l'a pas, l'écran retombe sur TOUS (0.23.4) sans toucher au réglage.
+    assert.match(await A.page.innerText('.sx-sum'), /tous les jeux/, 'filtre retombé sur TOUS');
+    assert.equal(await A.page.locator('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]').count(), 1, 'la séance de Mathilde reste visible');
+    assert.equal((((await readDb(A.page)).settings.display || {}).statsFilters || {}).set, 'ds-torpedo-22', 'le réglage mémorisé n\'est pas modifié');
     await openSheet();
+    assert.equal(await A.page.getAttribute('.sx-sheet [data-act="sf-set"][data-arg="tous"]', 'aria-pressed'), 'true', 'TOUS dans la feuille');
     const chip = A.page.locator('.sx-sheet [data-act="sf-set"][data-arg="ds-droit-22"]');
     assert.equal(await chip.count(), 1, 'son jeu proposé au filtre');
     assert.match(await chip.innerText(), /fût droit/i);
@@ -127,10 +132,11 @@ test('ami vu d\'un autre téléphone : ses jeux au filtre, sa séance ouverte, s
     await A.page.click('[data-act="sf-apply"]');
     await A.page.waitForSelector('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]');
     assert.equal(await A.page.locator('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]').count(), 1, 'la séance de Mathilde');
-    await A.page.click('[data-act="sx-fold"][data-arg="se-sets"]');
-    const tabs = (await A.page.locator('[data-fold="se-sets"] .trtab').allInnerTexts()).join('\n');
-    assert.match(tabs, /fût droit/i, 'tableau par jeu au nom de son jeu');
-    assert.doesNotMatch(tabs, /\?/);
+    // Un seul jeu : plus de bloc « Par jeu de fléchettes » (il répétait les tuiles) ; son nom est dans la ligne d'état, pas « ? ».
+    assert.equal(await A.page.locator('[data-fold="se-sets"]').count(), 0);
+    const tabs = await A.page.innerText('.sx-sum');
+    assert.match(tabs, /fût droit/i, 'ligne d\'état au nom de son jeu');
+    assert.doesNotMatch(tabs, /\?|inconnu/i);
     // Sa séance s'ouvre (avant : introuvable, retour à l'entraînement), en lecture seule.
     await A.page.click('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]');
     await A.page.waitForSelector('.screen.trend .trhead');

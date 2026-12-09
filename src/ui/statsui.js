@@ -23,11 +23,13 @@ const here = () => decodeURIComponent(location.hash.replace(/^#/, ''));
  * Filtres que les écrans de parties montrent : période, départ, source. L'exercice et le jeu de fléchettes (lot D) n'y sont pas
  * dans la feuille : ni la pastille, ni RÉINITIALISER, ni le décompte ne doivent s'allumer pour eux.
  */
-const visible = (f, mode = 'parties') => (mode === 'train' ? { ...f, start: 'tous', source: 'toutes' } : mode === 'solo' ? { ...f, exercise: 'tous', source: 'toutes' } : { ...f, exercise: 'tous', set: 'tous' });
+const visible = (f, mode = 'parties', kind = 'x01') => (mode === 'train' ? { ...f, start: 'tous', source: 'toutes' }
+  // Parties solo : le choix X01 | CRICKET est propre à l'écran (jamais le départ « cricket » de Stats › Parties) ; au Cricket il n'y a pas de départ.
+  : mode === 'solo' ? { ...f, exercise: 'tous', source: 'toutes', start: kind === 'cricket' || f.start === 'cricket' ? 'tous' : f.start } : { ...f, exercise: 'tous', set: 'tous' });
 /** Mode d'un écran : 'train' (entraînement : période, exercice, jeu), 'solo' (parties solo : période, départ, jeu), sinon 'parties'. */
 const modeOf = ({ train = null, solo = null } = {}) => (train ? 'train' : solo ? 'solo' : 'parties');
 /** Remet à zéro les filtres visibles ; l'exercice et le jeu (propres à l'entraînement) restent tels quels (et, à l'entraînement, le départ et la source). */
-const cleared = (f, mode = 'parties') => (mode === 'train' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : mode === 'solo' ? { ...DEFAULT_FILTERS, source: f.source, exercise: f.exercise } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
+const cleared = (f, mode = 'parties') => (mode === 'train' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : mode === 'solo' ? { ...DEFAULT_FILTERS, source: f.source, exercise: f.exercise, start: f.start === 'cricket' ? 'cricket' : 'tous' } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
 /** Lot D1 : à l'entraînement (#/stats/entrainement…), les filtres sont la période, l'exercice et le jeu de fléchettes (ni départ ni source). */
 const inTrain = () => here().startsWith('/stats/entrainement');
 /** Lot D2 : sur Parties solo (#/stats/entrainement/parties), les filtres sont la période, le départ (X01, Cricket) et le jeu de fléchettes. */
@@ -50,11 +52,11 @@ export function closeStatsSheets(path) { if (ui.path === path) return; ui.open =
 /** Ligne d'état : filtres en clair, RÉINITIALISER (grisé quand rien n'est filtré) et FILTRES (marque rouge discrète si un filtre est actif). */
 export function statsFilterBar({ train = null, solo = null } = {}) {
   const mode = modeOf({ train, solo });
-  const f = visible(currentFilters(), mode);
+  const f = visible(currentFilters(), mode, solo && solo.kind);
   const def = isDefault(f);
   const parts = [`Période : <b>${esc(periodText(f.period))}</b>`];
   if (train) parts.push(`<b>${esc(train.exercise)}</b>`, `<b>${esc(train.set)}</b>`);
-  else if (solo) parts.push(`<b>${esc(startText(f.start))}</b>`, `<b>${esc(solo.set)}</b>`);
+  else if (solo) parts.push(...(solo.kind === 'cricket' ? ['<b>Cricket</b>'] : [`<b>${esc(startText(f.start))}</b>`]), `<b>${esc(solo.set)}</b>`);
   else {
     parts.push(`<b>${esc(startText(f.start))}</b>`);
     if (f.source !== 'toutes') parts.push(`<b>${f.source === 'enligne' ? 'en ligne' : 'locales'}</b>`);
@@ -73,19 +75,21 @@ export function filtersSheet({ train = null, solo = null } = {}) {
   if (!ui.open) return '';
   const mode = modeOf({ train, solo });
   const d = ui.draft || currentFilters();
-  const changed = !isDefault(visible(d, mode));
+  const changed = !isDefault(visible(d, mode, solo && solo.kind));
   const periodSeg = `<div class="seg" role="group" aria-label="Période">${PERIOD_BTNS.map(([k, l]) => `<button type="button" data-act="sf-period" data-arg="${k}" aria-pressed="${d.period === k}">${l}</button>`).join('')}<button type="button" data-act="sf-range" aria-pressed="${rangeOn(d.period) || ui.range}">PLAGE…</button></div>`;
   const rg = rangeOn(d.period) ? d.period : null;
   const range = rangeOn(d.period) || ui.range
     ? `<div class="sx-rng"><label>Du<input type="date" data-input="sf-from" value="${rg ? isoDay(rg.from) : ''}" aria-label="Début de la plage"></label><label>Au<input type="date" data-input="sf-to" value="${rg ? isoDay(rg.to) : ''}" aria-label="Fin de la plage"></label></div>`
     : '';
   const chip = (act, k, label, on) => `<button type="button" class="chip2" data-act="${act}" data-arg="${k}" aria-pressed="${on}">${label}</button>`;
-  const starts = `<div class="sx-chips" role="group" aria-label="Départ">${chip('sf-start', 'tous', 'TOUS', d.start === 'tous')}${STARTS.map(s => chip('sf-start', s, String(s), d.start === s)).join('')}${chip('sf-start', 'cricket', 'CRICKET', d.start === 'cricket')}</div>`;
+  const starts = `<div class="sx-chips" role="group" aria-label="Départ">${chip('sf-start', 'tous', 'TOUS', d.start === 'tous' || (!!solo && d.start === 'cricket'))}${STARTS.map(s => chip('sf-start', s, String(s), d.start === s)).join('')}${solo ? '' : chip('sf-start', 'cricket', 'CRICKET', d.start === 'cricket')}</div>`;
   const sources = `<div class="seg" role="group" aria-label="Source">${[['toutes', 'TOUTES'], ['locales', 'LOCALES'], ['enligne', 'EN LIGNE']].map(([k, l]) => `<button type="button" data-act="sf-source" data-arg="${k}" aria-pressed="${d.source === k}">${l}</button>`).join('')}</div>`;
-  const n = activeCount(visible(d, mode));
-  const setPick = list => `<div class="sx-sec">Jeu de fléchettes${d.set !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Jeu de fléchettes">${chip('sf-set', 'tous', 'TOUS', d.set === 'tous')}${list.map(x => chip('sf-set', esc(x.id), esc(x.name.toUpperCase()), d.set === x.id)).join('')}</div>`;
-  const picks = solo ? `<div class="sx-sec">Départ${d.start !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}${setPick(solo.sets)}` : train ? `<div class="sx-sec">Exercice${d.exercise !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Exercice">${chip('sf-exercise', 'tous', 'TOUS', d.exercise === 'tous')}${train.exercises.map(x => chip('sf-exercise', esc(x.k), esc(x.name.toUpperCase()), d.exercise === x.k)).join('')}</div>
-      <div class="sx-sec">Jeu de fléchettes${d.set !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Jeu de fléchettes">${chip('sf-set', 'tous', 'TOUS', d.set === 'tous')}${train.sets.map(x => chip('sf-set', esc(x.id), esc(x.name.toUpperCase()), d.set === x.id)).join('')}</div>` : `<div class="sx-sec">Départ${d.start !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}
+  const n = activeCount(visible(d, mode, solo && solo.kind));
+  // Un jeu mémorisé que le joueur affiché n'a pas : l'écran retombe sur TOUS (sans toucher au réglage), la feuille aussi.
+  const setOf = list => (d.set !== 'tous' && !list.some(x => x.id === d.set) ? 'tous' : d.set);
+  const setPick = list => `<div class="sx-sec">Jeu de fléchettes${setOf(list) !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Jeu de fléchettes">${chip('sf-set', 'tous', 'TOUS', setOf(list) === 'tous')}${list.map(x => chip('sf-set', esc(x.id), esc(x.name.toUpperCase()), setOf(list) === x.id)).join('')}</div>`;
+  const picks = solo ? `${solo.kind === 'cricket' ? '' : `<div class="sx-sec">Départ${d.start !== 'tous' && d.start !== 'cricket' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}`}${setPick(solo.sets)}` : train ? `<div class="sx-sec">Exercice${d.exercise !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Exercice">${chip('sf-exercise', 'tous', 'TOUS', d.exercise === 'tous')}${train.exercises.map(x => chip('sf-exercise', esc(x.k), esc(x.name.toUpperCase()), d.exercise === x.k)).join('')}</div>
+      ${setPick(train.sets)}` : `<div class="sx-sec">Départ${d.start !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}
       <div class="sx-sec">Source${d.source !== 'toutes' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${sources}`;
   return `<div class="sx-scrim" data-act="sf-close" data-layer></div>
     <div class="sx-sheet" role="dialog" aria-label="Filtres" data-layer><div class="sx-grip"></div>

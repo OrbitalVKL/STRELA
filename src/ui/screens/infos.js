@@ -8,7 +8,7 @@
 //   #/seances                                historique des séances (même rangement que l'historique des parties)
 // Les chiffres X01 et Cricket viennent du même calcul des deux côtés (engine/indicators.js) : un X01 en solo à
 // l'entraînement est lu comme une partie à un joueur.
-import { store, playerById, allGames, allCkGames, allTrainings, profilePlayer, appModes, saveSetting, activePlayers } from '../store.js';
+import { store, playerById, allGames, allCkGames, allTrainings, profilePlayer, appModes, saveSetting, activePlayers, setsOfPlayer } from '../store.js';
 import { esc, ico, topBar, avg, pct, plural, shortDate, when } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { go, refresh, backFrom } from '../nav.js';
@@ -19,7 +19,8 @@ import { levelOf, LEVELS, sessionValue, isGameSession, countedTrainings, EXERCIS
 import { statsPlayers } from './statsblocks.js';
 import { applyFilters, describeFilters, normalizeFilters } from '../../engine/statsfilter.js';
 import { currentFilters } from '../statsui.js';
-import { aimOf } from '../../engine/statsentrainement.js';
+import { aimOf, exerciseSessions } from '../../engine/statsentrainement.js';
+import { soloPool, soloFilters } from '../../engine/statssolo.js';
 import { fmtValue, sessionTitle, sessionFlags } from './training.js';
 
 // ------------------------------------------------------------------ espace (réglage « statsMode » : 'soiree' | 'train')
@@ -83,7 +84,31 @@ function pickPlayer(sp, id) {
 }
 
 /** Tous les chiffres d'un joueur dans un espace, sur la période choisie (`period` : '7j', '30j', 'tout'). */
-function dataOf(sp, pid, period = ui.period, filters = null) {
+/**
+ * Séances de l'entraînement d'un joueur d'après les filtres d'un écran de Stats › Entraînement (lot D, revue) : `via` 'exercices' (période,
+ * jeu de fléchettes, exercice) ou 'solo' (X01 ou Cricket, période, départ, jeu). Un jeu mémorisé que le joueur n'a pas : TOUS, comme l'écran.
+ */
+function trainingPool(pid, via, key, filters) {
+  const raw = normalizeFilters(filters);
+  const f0 = raw.set !== 'tous' && !setsOfPlayer(pid).some(x => x.id === raw.set) ? { ...raw, set: 'tous' } : raw;
+  if (via === 'solo') {
+    const sf = soloFilters({ ...f0, start: f0.start === 'cricket' ? 'tous' : f0.start });
+    const kind = IND[key] && IND[key].fam === 'cricket' ? 'cricket' : 'x01';
+    return { list: soloPool(allTrainings(), pid, sf, { kind }), setId: sf.set === 'tous' ? null : sf.set, f: sf, kind };
+  }
+  const list = exerciseSessions(allTrainings(), pid, { ...f0, exercise: key && key.startsWith('ex-') ? 'tous' : f0.exercise });
+  return { list: key && key.startsWith('ex-') ? list.filter(r => r.exercise === key.slice(3)) : list, setId: f0.set === 'tous' ? null : f0.set, f: f0 };
+}
+function dataOf(sp, pid, period = ui.period, filters = null, via = null, key = null) {
+  if (sp === 'e' && filters) {
+    // Fiche ouverte depuis une tuile de Stats › Entraînement : les séances de l'écran d'origine, pas la période de la fiche.
+    const pool = trainingPool(pid, via, key, filters);
+    const src = { games: [], ckGames: [], trainings: pool.list };
+    const x = x01Indicators(x01Sources('e', src, pid), pid);
+    const c = cricketIndicators(cricketSources('e', src, pid), pid);
+    const mine = countedTrainings(pool.list).filter(r => r.player === pid);
+    return { sp, pid, x, c, mixed: false, ex: exerciseBests(mine, pid), aim: aimOf(mine, pool.setId), sessions: mine.length, pool: mine, filtered: pool.f };
+  }
   const trs = inPeriod(allTrainings(), period);
   // Lot C1b : depuis Stats › Parties, la fiche porte sur les filtres de l'écran (période, départ, source), pas sur sa propre période.
   const f = filters && sp === 'p' ? applyFilters(allGames(), allCkGames(), filters, pid) : null;
@@ -179,10 +204,13 @@ export function indicatorScreen(arg = '') {
   const sp = sp0 === 'e' ? 'e' : 'p';
   const pid = pickPlayer(sp, pid0);
   if (!pid) return noPlayer('Stats');
-  const fromStats = via === 'filtres' && sp === 'p'; // adresse …/<clé>/filtres : ouverte depuis une tuile de Stats › Parties
+  // Adresse …/<clé>/filtres (Stats › Parties) ou …/<clé>/exercices | solo (Stats › Entraînement, lot D) : ouverte depuis une tuile, elle porte sur
+  // les filtres de l'écran d'origine. « stats » : ancienne forme des tuiles d'Exercices, lue comme « exercices ».
+  const eVia = sp === 'e' ? (via === 'stats' ? 'exercices' : ['exercices', 'solo'].includes(via) ? via : null) : null;
+  const fromStats = (via === 'filtres' && sp === 'p') || !!eVia;
   const flt = fromStats ? currentFilters() : null;
-  const d = dataOf(sp, pid, ui.period, flt);
-  const home = sp === 'p' ? '#/stats/parties' : via === 'stats' ? '#/stats/entrainement/exercices' : '#/stats/entrainement'; // lots C4b et D3 : les tableaux en tuiles sont remplacés par Stats › Parties et Stats › Entraînement
+  const d = dataOf(sp, pid, ui.period, flt, eVia, key);
+  const home = sp === 'p' ? '#/stats/parties' : eVia === 'solo' ? '#/stats/entrainement/parties' : eVia === 'exercices' ? '#/stats/entrainement/exercices' : '#/stats/entrainement'; // lots C4b et D3 : les tableaux en tuiles sont remplacés par Stats › Parties et Stats › Entraînement
   const back = backFrom(home);
   const who = `${esc(playerById(pid).name).toUpperCase()} · ${SPACE[sp].toUpperCase()}`;
   if (key && key.startsWith('ex-')) return exerciseScreen(d, key.slice(3), back, who);
@@ -212,14 +240,15 @@ export function indicatorScreen(arg = '') {
     lists = '';
   }
   return `<div class="screen kfiche">${topBar(def.label, back, fromStats ? '' : `<span class="act dim">${PERIODS.find(p => p[0] === ui.period)[1]}</span>`)}
-    <div class="pad">${fromStats ? `<p class="note">${esc(describeFilters(flt).join(' · ') || 'Toutes les parties')}</p>` : ''}${hero}${chartSvg(ser, def.fmt || n1, def.dir || 1)}
+    <div class="pad">${fromStats ? `<p class="note">${esc(describeFilters(d.filtered || flt).join(' · ') || (sp === 'e' ? 'Toutes les séances' : 'Toutes les parties'))}</p>` : ''}${hero}${chartSvg(ser, def.fmt || n1, def.dir || 1)}
       ${def.info ? `<p class="note">${d.mixed && def.infoMixed ? def.infoMixed : def.info}</p>` : ''}${lists}</div></div>`;
 }
 function exerciseScreen(d, key, back, who) {
   const row = d.ex.find(x => x.key === key);
   const name = (EXERCISES[key] || {}).name || 'Exercice';
   if (!row) return `<div class="screen kfiche">${topBar(name, back)}<p class="note pad">Aucune séance de cet exercice sur la période.</p></div>`;
-  const ser = countedTrainings(allTrainings()).filter(r => r.player === d.pid && r.exercise === key && !r.stopped && inPeriod([r], ui.period).length)
+  const pool = d.pool || countedTrainings(allTrainings()).filter(r => r.player === d.pid && inPeriod([r], ui.period).length); // filtres de l'écran d'origine, sinon la période de la fiche
+  const ser = pool.filter(r => r.player === d.pid && r.exercise === key && !r.stopped)
     .sort((a, b) => a.startedAt - b.startedAt).map(r => { const sv = sessionValue(r); return sv ? { v: sv.v, at: r.startedAt, ref: { kind: 'training', id: r.id } } : null; }).filter(Boolean);
   const fmt = v => fmtValue({ v, fmt: row.fmt });
   const sorted = [...ser].sort((a, b) => (b.v - a.v) * row.dir || b.at - a.at).slice(0, 5);
@@ -290,7 +319,9 @@ const typeOf = r => (r.exercise === 'x01' || r.exercise === 'cricket' ? r.exerci
 const sf = { player: null, type: 'all', month: 'all', open: null };
 
 /** Historique des séances : groupées par jour, mêmes filtres que l'historique des parties (joueur, type, mois). */
-export function sessionsScreen() {
+export function sessionsScreen(arg = '') {
+  // #/seances/<joueur> : la liste s'ouvre sur le joueur affiché dans les stats (lot D, revue) ; l'adresse suit ensuite le choix du joueur.
+  if (arg) { const id = decodeURIComponent(arg); if (store.players.some(p => p.id === id)) sf.player = id; }
   const all = allTrainings().filter(r => r.darts.length).sort((a, b) => b.startedAt - a.startedAt);
   if (!all.length) {
     return `<div class="screen history2">${topBar('Séances', backFrom('#/'))}<div class="empty"><div class="big">AUCUNE SÉANCE</div><p>Les séances d'entraînement s'afficheront ici, jour par jour.</p><a class="btn primary" href="#/entrainement">${ico('sniper')} S'ENTRAÎNER</a></div></div>`;
@@ -322,7 +353,7 @@ export function sessionsScreen() {
       ${isOpen ? `<ul class="hrows">${g.rows.map(sessionRow).join('')}</ul>` : ''}</li>`;
   }
   const filtered = sf.player || sf.type !== 'all' || sf.month !== 'all';
-  return `<div class="screen history2">${topBar('Séances', backFrom('#/'), `<span class="act dim" style="font-weight:600">${all.length}</span>`)}
+  return `<div class="screen history2">${topBar('Séances', backFrom('#/stats/entrainement'), `<span class="act dim" style="font-weight:600">${all.length}</span>`)}
     <div class="hfilters">
       ${ids.length > 1 ? `<div class="pchips"><button type="button" class="pchip all" data-act="se-player" data-arg="" aria-pressed="${!sf.player}"><span class="allbox">${ico('players')}</span><span class="nm">TOUS</span></button>${ids.map(pchip).join('')}</div>` : ''}
       <div class="chips2"><span class="seg-l"></span>${TYPES.map(([k, l]) => `<button type="button" class="chip2" data-act="se-type" data-arg="${k}" aria-pressed="${sf.type === k}">${l.toUpperCase()}</button>`).join('')}</div>
@@ -346,10 +377,10 @@ function sessionRow(r) {
 // ------------------------------------------------------------------ actions
 export const actions = {
   space(sp) { setSpace(sp); refresh(); },
-  'se-player'(id) { sf.player = id && sf.player !== id ? id : null; sf.open = null; refresh(); },
+  'se-player'(id) { sf.player = id && sf.player !== id ? id : null; sf.open = null; go(sf.player ? `#/seances/${encodeURIComponent(sf.player)}` : '#/seances', { replace: true }); },
   'se-type'(k) { sf.type = k; sf.open = null; refresh(); },
   'se-month'(k) { sf.month = k; sf.open = null; refresh(); },
-  'se-clear'() { sf.player = null; sf.type = 'all'; sf.month = 'all'; sf.open = null; refresh(); },
+  'se-clear'() { sf.player = null; sf.type = 'all'; sf.month = 'all'; sf.open = null; if (/^#\/seances\/./.test(location.hash)) go('#/seances', { replace: true }); else refresh(); },
   'se-open'(key) {
     if (!sf.open) {
       const all = allTrainings().filter(r => r.darts.length).sort((a, b) => b.startedAt - a.startedAt);

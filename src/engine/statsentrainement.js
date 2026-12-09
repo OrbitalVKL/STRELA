@@ -17,6 +17,8 @@ import { filterPeriod, normalizeFilters } from './statsfilter.js';
 import { habit, compare, previousSessions } from './habit.js';
 import { sessionDayKey } from './statsparties.js';
 import { trend } from './trends.js';
+import { gameState, playerStats } from './stats.js';
+import { applyFilters } from './statsfilter.js';
 
 /** Exercices à cible (tout sauf les parties solo X01 et Cricket). */
 export const EXERCISE_KEYS = Object.freeze(ALL_EXERCISES.filter(k => !GAME_EXERCISES.includes(k)));
@@ -306,4 +308,29 @@ export function goalsHeld(sessions, level) {
     if (m) held += 1;
   }
   return { held, of };
+}
+
+// ------------------------------------------------------------------ parties de soirée des exports (source PARTIES / LES DEUX, revue du lot D)
+/** Fléchettes d'un joueur dans une partie (illisible : aucune). */
+export function gameDartsOf(g, pid) {
+  const i = g.config.players.indexOf(pid);
+  const out = [];
+  try { for (const v of gameState(g).visits) if (v.player === i) out.push(...v.darts); } catch (e) { /* partie illisible */ }
+  return out;
+}
+/**
+ * Parties X01 de soirée du joueur pour les exports : période et départ des filtres de l'écran ; aucune quand un jeu de fléchettes ou un exercice
+ * est choisi (une partie n'a ni l'un ni l'autre). De la plus ancienne à la plus récente.
+ */
+export function exportGames(allGames, pid, raw, now = Date.now()) {
+  const f = normalizeFilters(raw);
+  if (f.set !== 'tous' || f.exercise !== 'tous') return [];
+  return applyFilters(allGames.filter(g => g.config.players.includes(pid) && g.darts.length), [], { ...f, source: 'toutes' }, pid, now).games.sort((a, b) => a.startedAt - b.startedAt);
+}
+/** Section « parties de soirée » du fichier pour une IA : { n, average, tripleRate, doubleHitRate, finishRate, list } (null sans partie). */
+export function partiesExport(games, pid) {
+  if (!games.length) return null;
+  const ps = playerStats(games, pid);
+  return { n: games.length, average: ps.average, tripleRate: ps.tripleRate ?? null, doubleHitRate: ps.doubleHitRate ?? null, finishRate: ps.checkoutRate ?? null,
+    list: games.map(g => { const s1 = playerStats([g], pid); return { at: g.startedAt, label: `${g.config.startScore} ${g.config.outMode === 'single' ? 'simple' : 'double'} · ${g.config.players.length} joueurs`, average: s1.average, result: s1.won ? 'gagnée' : g.abandoned ? 'abandonnée' : 'perdue' }; }) };
 }

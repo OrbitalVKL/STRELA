@@ -51,7 +51,7 @@ async function trainingCount(page, id) {
   await page.waitForSelector('.sx-entry.train');
   await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
   await page.waitForSelector('.sxe[data-space="exercices"] [data-fold="se-toutes"] .fold');
-  return Number(/(\d+)\s+séance/.exec(await page.textContent('[data-fold="se-toutes"] .fold'))[1]);
+  return Number(/(\d+)\s+exercices?/.exec(await page.textContent('[data-fold="se-toutes"] .fold'))[1]);
 }
 
 /** Écrit dans la base du téléphone (comme une version d'avant l'aurait laissée), puis recharge. */

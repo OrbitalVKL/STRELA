@@ -14,8 +14,11 @@
 import { countedTrainings, isGameSession, setsUsed, gameConfig, gameLabel, gamePart } from './training.js';
 import { normalizeFilters, filterPeriod, STARTS } from './statsfilter.js';
 import { asGame, x01Indicators, cricketIndicators } from './indicators.js';
-import { dayGroups, analysisOf, idxOfSet } from './statsentrainement.js';
+import { dayGroups, analysisOf, idxOfSet, dartsOfSet } from './statsentrainement.js';
 import { habit, compare } from './habit.js';
+import { x01SoloMetrics, X01_METRICS } from './evolution.js';
+import { label, defOf } from './glossary.js';
+import { MISS } from './darts.js';
 import { recordsFromIndicators } from './records.js';
 
 /** Filtres lus pour les parties solo : la source (locale / en ligne) et l'exercice n'y ont pas de sens. */
@@ -29,11 +32,11 @@ const startOf = r => { const c = gameConfig(r); return c ? c.startScore : null; 
  * choisi (X01 ou Cricket), du départ choisi (X01), du jeu de fléchettes choisi. `period: false` : sans filtre de période (habitude) ;
  * `start: false` : sans filtre de départ (raccourcis par départ).
  */
-export function soloPool(trainings, pid, raw, { period = true, start = true, now = Date.now() } = {}) {
+export function soloPool(trainings, pid, raw, { period = true, start = true, kind: forced = null, now = Date.now() } = {}) {
   const f = soloFilters(raw);
-  const kind = soloKind(f);
+  const kind = forced || soloKind(f); // `kind` : le choix X01 | CRICKET de l'écran, propre à Parties solo (jamais le départ partagé avec Stats › Parties)
   let list = countedTrainings(trainings).filter(r => r.player === pid && Array.isArray(r.darts) && r.darts.length > 0 && isGameSession(r) && r.exercise === kind
-    && (f.set === 'tous' || setsUsed(r).includes(f.set)) && (!start || kind === 'cricket' || f.start === 'tous' || startOf(r) === f.start));
+    && (f.set === 'tous' || setsUsed(r).includes(f.set)) && (!start || kind === 'cricket' || f.start === 'tous' || f.start === 'cricket' || startOf(r) === f.start)); // départ « cricket » (de Stats › Parties) : sans effet sur le X01
   if (period) list = filterPeriod(list, f.period, now);
   return list.sort((a, b) => a.startedAt - b.startedAt);
 }
@@ -50,7 +53,7 @@ const X01_FIGURES = [
   { k: 'first9', ind: 'first9', term: 'first9', fmt: 'avg', dfmt: 'avg', dir: 1, eps: 0.05, val: i => i.first9 },
   { k: 'bestVisit', ind: 'bestVisit', term: 'bestVisit', fmt: 'int', dfmt: 'avg', dir: 1, eps: 0.05, val: i => (i.bestVisit ? i.bestVisit.value : null) },
   { k: 'busts', ind: 'busts', term: 'busts', fmt: 'int', dfmt: 'avg', dir: -1, eps: 0.05, val: i => (i.played ? i.busts : null) },
-  { k: 'bustCost', ind: null, term: 'bustCost', fmt: 'pts', dfmt: 'avg', dir: -1, eps: 0.05, val: i => (i.played ? i.bustPoints : null) },
+  { k: 'bustCost', ind: null, term: 'bustCost', fmt: 'pts', dfmt: 'pts1', dir: -1, eps: 0.05, val: i => (i.played ? i.bustPoints : null) },
   { k: 'checkoutRate', ind: 'checkout', term: 'checkoutRate', fmt: 'pct', dfmt: 'pct', dir: 1, eps: 0.005, val: i => i.checkoutRate },
 ];
 const CRICKET_FIGURES = [
@@ -169,4 +172,45 @@ export function bySetGameRows(sessions, onlySet = null) {
     const counted = x.parts.reduce((n, p) => n + p.counted, 0);
     return { k: x.k, n: x.n, value: counted ? x.parts.reduce((n, p) => n + (p.value || 0) * p.counted, 0) / counted : null, triples: x.n ? x.t / x.n : null, doubles: x.n ? x.d / x.n : null };
   });
+}
+
+// ------------------------------------------------------------------ courbes d'un chiffre (revue du lot D : aucune courbe de l'ancien écran n'est perdue)
+const share = (ds, f) => (ds.length ? ds.filter(f).length / ds.length : null);
+const SHARES = {
+  tripleRate: { label: () => label('tripleRate'), info: () => defOf('tripleRate'), f: d => d.multiplier === 3 && d.segment > 0 },
+  doubleRate: { label: () => label('doubleHitRate'), info: () => defOf('doubleHitRate'), f: d => d.multiplier === 2 && d.segment > 0 },
+  offRate: { label: () => label('offRate'), info: () => defOf('offRate'), f: d => d.segment === MISS },
+};
+/** Clés des courbes proposées pour un jeu : chaque chiffre de l'Évolution du X01 (moyenne comprise), puis triples, doubles, hors cible ; au Cricket : MPR et les trois parts. */
+export function soloMetricKeys(kind) {
+  const x01 = X01_METRICS.map(m => m.k).filter(k => k !== 'offRate');
+  return kind === 'cricket' ? ['mpr', 'tripleRate', 'doubleRate', 'offRate'] : [...x01, 'tripleRate', 'doubleRate', 'offRate'];
+}
+/**
+ * Courbe d'un chiffre, une partie solo = un point, de la plus ancienne à la plus récente : { points: [{ at, v, id }], fmt ('dec1' | 'int' | 'pct' | 'pm' | 'mpr'),
+ * label, info, dir }. `setId` : jeu de fléchettes filtré (pour les parts de fléchettes).
+ */
+export function soloMetricCurve(sessions, kind, key, pid, setId = null) {
+  const points = [];
+  let fmt = 'dec1', lab = key, info = '', dir = 1;
+  if (SHARES[key]) {
+    const def = SHARES[key];
+    fmt = 'pct'; lab = def.label(); info = def.info(); dir = key === 'offRate' ? -1 : 1;
+    for (const r of sessions) { const v = share(dartsOfSet(r, setId), def.f); if (v !== null) points.push({ at: r.startedAt, v, id: r.id }); }
+  } else if (key === 'mpr') {
+    fmt = 'mpr'; lab = label('mpr'); info = defOf('mpr');
+    for (const r of sessions) { const v = indicatorsOf([r], 'cricket', pid).mpr; if (v !== null && v !== undefined) points.push({ at: r.startedAt, v, id: r.id }); }
+  } else {
+    const m = X01_METRICS.find(x => x.k === key);
+    if (m) {
+      fmt = m.fmt; lab = m.label; info = m.info; dir = m.dir;
+      for (const r of sessions) {
+        if (r.exercise !== 'x01') continue;
+        let v = null;
+        try { v = x01SoloMetrics(r)[key]; } catch (e) { v = null; }
+        if (v !== null && v !== undefined && Number.isFinite(v)) points.push({ at: r.startedAt, v, id: r.id });
+      }
+    }
+  }
+  return { points, fmt, label: lab, info, dir };
 }

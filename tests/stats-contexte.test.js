@@ -33,7 +33,7 @@ test('stats contextuelles : X01 solo, exercice à cible, multijoueur', { skip, t
     assert.match(t, /évolution séance à séance/i);
     assert.ok(await page.locator('.sxe .evl li').count(), 'chiffres de l\'Évolution');
     assert.equal(await page.locator('.sxe [data-fold="ss-evo"]').count(), 1, 'bloc Évolution (son résumé en clair est sur sa ligne repliée)');
-    assert.match(await page.getAttribute('.sxe .ktile[data-k="busts"]', 'href'), /\/busts\/stats$/, 'la tuile des busts ouvre sa fiche (courbe)');
+    assert.match(await page.getAttribute('.sxe .ktile[data-k="busts"]', 'href'), /\/busts\/solo$/, 'la tuile des busts ouvre sa fiche (courbe)');
     // Exercice à cible : comparé, par secteur, dérive ; pas de stats X01.
     t = await text('v96-cible-comparee');
     assert.match(t, /COMPARÉ AUX SÉANCES PRÉCÉDENTES/);

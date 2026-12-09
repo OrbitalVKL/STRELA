@@ -14,8 +14,8 @@ import { backFrom, refresh, go } from '../nav.js';
 import { EXERCISES, levelOf, LEVELS, goalOf } from '../../engine/training.js';
 import { FUN_KEYS } from '../../engine/fun.js';
 import { gameState } from '../../engine/stats.js';
-import { applyFilters, normalizeFilters } from '../../engine/statsfilter.js';
-import { soloFilters, soloKind, soloPool, soloKeyFigures, soloRows, soloCurve, soloStarts } from '../../engine/statssolo.js';
+import { applyFilters } from '../../engine/statsfilter.js';
+import { soloFilters, soloPool, soloKeyFigures, soloRows, soloCurve, soloStarts, soloMetricCurve, soloMetricKeys } from '../../engine/statssolo.js';
 import { x01PeriodHtml } from '../evolution.js';
 import { label, defOf } from '../../engine/glossary.js';
 import { timeAxis, labelIndexes } from '../../engine/trends.js';
@@ -36,6 +36,7 @@ import { soloRecords, bySetGameRows } from '../../engine/statssolo.js';
 
 // ------------------------------------------------------------------ état de l'écran
 const se = { lastOpen: true, more: false, metric: null };
+// Lot D (revue) : le choix X01 | CRICKET de Parties solo est le sien (`so.kind`), jamais le départ « cricket » partagé avec Stats › Parties.
 /** Sommaire de maquette et tests : état préparé. */
 export function presetStatsEntrainement({ lastOpen = true, more = false, metric = null } = {}) { se.lastOpen = lastOpen; se.more = more; se.metric = metric; }
 
@@ -71,10 +72,12 @@ function senseText(f, lab = '') {
 }
 
 // ------------------------------------------------------------------ contexte : joueur, filtres, séances
+/** Un jeu de fléchettes mémorisé par un autre joueur (ou ailleurs) que le joueur affiché n'a pas : on retombe sur TOUS, sans toucher au réglage (0.23.4). */
+const knownSet = (f, pid) => (f.set !== 'tous' && !setsOfPlayer(pid).some(x => x.id === f.set) ? { ...f, set: 'tous' } : f);
 function context() {
   const p = pickedTrainPlayer();
   if (!p) return null;
-  const f = trainFilters(currentFilters());
+  const f = knownSet(trainFilters(currentFilters()), p.id);
   const all = allTrainings();
   const setId = f.set === 'tous' ? null : f.set;
   const mine = all.filter(r => r.player === p.id);
@@ -178,6 +181,8 @@ function previous(groups, level) {
 }
 
 // ------------------------------------------------------------------ étage 2 : chiffres clés
+/** Fiche d'un chiffre ouverte depuis une tuile : porte sur les filtres de l'écran d'origine (`via` : 'exercices' ou 'solo'). */
+const ficheHref = (pid, key, via) => `#/indicateur/e/${encodeURIComponent(pid)}/${key}/${via}`;
 function tile(f, pid) {
   const lab = label(f.term);
   const val = f.value === null || f.value === undefined ? '—' : f.fmt === 'cm' ? `${cm(f.value)}<small> cm</small>` : f.fmt === 'pct' ? `${Math.round(f.value * 100)}<small> %</small>` : String(Math.round(f.value));
@@ -191,7 +196,7 @@ function tile(f, pid) {
   const inner = `<small>${esc(lab)}</small><b>${val}</b>${lastLine}${hab}`;
   return f.k === 'sessions'
     ? `<div class="ktile" data-k="${f.k}">${inner}</div>`
-    : `<a class="ktile" href="#/indicateur/e/${encodeURIComponent(pid)}/${f.k}/stats" data-k="${f.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`;
+    : `<a class="ktile" href="${ficheHref(pid, f.k, 'exercices')}" data-k="${f.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`;
 }
 
 // ------------------------------------------------------------------ étage 3 : courbe
@@ -268,22 +273,22 @@ function bestBlock(c, level) {
   const rows = exerciseTable(c.sessions);
   if (!rows.length) return '';
   const fmtSv = (sv, fmt) => (sv ? FMT_SV({ ...sv, fmt: sv.fmt || fmt }) : '—');
-  const body = `<table class="sectab trtab"><thead><tr><th>Exercice</th><th>Séances</th><th>Dernière</th><th>Meilleure</th></tr></thead><tbody>
-    ${rows.map(r => { const g = goalOf(r.key, level.level); return `<tr><th class="ell"><a href="#/indicateur/e/${encodeURIComponent(c.pid)}/ex-${r.key}/stats">${esc(r.name)}</a>${g ? `<small class="goal">obj. ${esc(goalText(r.key, level.level))}</small>` : ''}</th><td>${r.count}</td><td>${fmtSv(r.last)}</td><td>${r.bestId ? `<a href="${esc(refHref({ kind: 'training', id: r.bestId }))}">${fmtSv(r.best)}<small class="goal">${dm(r.bestAt)}</small></a>` : fmtSv(r.best)}</td></tr>`; }).join('')}</tbody></table>
+  const body = `<table class="sectab trtab"><thead><tr><th>Exercice</th><th>Faits</th><th>Dernière</th><th>Meilleure</th></tr></thead><tbody>
+    ${rows.map(r => { const g = goalOf(r.key, level.level); return `<tr><th class="ell"><a href="${ficheHref(c.pid, `ex-${r.key}`, 'exercices')}">${esc(r.name)}</a>${g ? `<small class="goal">obj. ${esc(goalText(r.key, level.level))}</small>` : ''}</th><td>${r.count}</td><td>${fmtSv(r.last)}</td><td>${r.bestId ? `<a href="${esc(refHref({ kind: 'training', id: r.bestId }))}">${fmtSv(r.best)}<small class="goal">${dm(r.bestAt)}</small></a>` : fmtSv(r.best)}</td></tr>`; }).join('')}</tbody></table>
     <p class="note">Résultat clé de chaque exercice (le chiffre qui sert à son objectif) ; objectif de ton niveau sous le nom. La meilleure ouvre la séance où elle a été faite, avec sa date ; le nom de l'exercice ouvre sa fiche (les cinq meilleures, les cinq dernières).</p>`;
   return detailFold('se-best', 'Dernier et meilleur', 'par exercice, avec objectif', body);
 }
 function setsBlock(c) {
   const rows = bySetRows(c.sessions, c.setId);
-  if (!rows.length) return '';
-  const body = `<table class="sectab trtab"><thead><tr><th>Jeu</th><th>Séances</th><th>${esc(label('precision'))}</th><th>Cible</th><th>${esc(label('spread'))}</th></tr></thead><tbody>
+  if (rows.length < 2) return ''; // un seul jeu : ses chiffres sont déjà dans les tuiles
+  const body = `<table class="sectab trtab"><thead><tr><th>Jeu</th><th>Exercices</th><th>${esc(label('precision'))}</th><th>Cible</th><th>${esc(label('spread'))}</th></tr></thead><tbody>
     ${rows.map(x => `<tr><th class="ell">${esc(setName(x.k))}</th><td>${x.n}</td><td>${x.prec === null ? '—' : cm(x.prec)}</td><td>${x.rate === null ? '—' : `${Math.round(x.rate * 100)} %`}</td><td>${x.spread === null ? '—' : cm(x.spread)}</td></tr>`).join('')}</tbody></table>
-    <p class="note">Pour comparer tes jeux de fléchettes : séances, précision et groupement en cm, part dans la cible. Une séance où le jeu a changé compte pour chacun, avec ses seules fléchettes.</p>`;
+    <p class="note">Pour comparer tes jeux de fléchettes : exercices faits, précision et groupement en cm, part dans la cible. Une séance où le jeu a changé compte pour chacun, avec ses seules fléchettes.</p>`;
   return detailFold('se-sets', 'Par jeu de fléchettes', rows.map(x => setName(x.k)).join(' · '), body);
 }
 function levelBlock(c, level) {
   const held = goalsHeld(c.sessions, level.level);
-  const body = `${levelCard(c.pid)}<p class="note">Objectif tenu sur ${plural(held.held, 'séance', 'séances')} complète${held.of > 1 ? 's' : ''} sur ${held.of} (exercices avec un objectif, période affichée). Les objectifs sont ceux d'un joueur amateur de ton niveau.</p>`;
+  const body = `${levelCard(c.pid)}<p class="note">Objectif tenu sur ${plural(held.held, 'exercice', 'exercices')} sur ${held.of} (exercices avec un objectif, période affichée). Les objectifs sont ceux d'un joueur amateur de ton niveau.</p>`;
   return detailFold('se-niveau', 'Niveau et séances tenues', `${LEVELS[level.level].toLowerCase()} · objectif tenu ${held.held} fois`, body);
 }
 function badgesBlock(c) {
@@ -305,7 +310,9 @@ function impactsBlock(c) {
 }
 /** Courbe d'un chiffre séance par séance : précision, groupement, dans la cible, hors cible, et le résultat de l'exercice filtré. */
 function curveBlock(c) {
-  const keys = c.f.exercise === 'tous' ? ['prec', 'spread', 'rate', 'off'] : ['prec', 'spread', 'exercise', 'rate', 'off'];
+  // La courbe de la précision est déjà dessinée sous les chiffres clés (7 dernières séances) : ici seulement quand elle a plus de points à montrer.
+  const longPrec = dayCurve(c.sessions, 'prec', c.setId).length > 7;
+  const keys = [...(longPrec ? ['prec'] : []), 'spread', ...(c.f.exercise === 'tous' ? [] : ['exercise']), 'rate', 'off'];
   const mk = keys.includes(se.metric) ? se.metric : keys[0];
   const cur = sessionCurve(c.sessions, mk, c.setId);
   const names = { prec: `${label('precision')} (cm)`, spread: `${label('spread')} (cm)`, rate: label('hitRate'), off: label('offRate'), exercise: sessionCurve(c.sessions, 'exercise', c.setId).label || 'Résultat' };
@@ -318,8 +325,8 @@ function curveBlock(c) {
 function allSessionsBlock(c) {
   const n = c.all.filter(r => r.player === c.pid && r.darts && r.darts.length).length;
   if (!n) return '';
-  return detailFold('se-toutes', 'Toutes les séances', plural(n, 'séance', 'séances'), `<p class="note">Toutes les séances d'entraînement (exercices et parties solo), les mises de côté comprises : ouvrir une séance, la mettre de côté, la supprimer.</p>
-    <a class="btn ghost" href="#/seances">${ico('history')} OUVRIR LES SÉANCES</a>`);
+  return detailFold('se-toutes', 'Toutes les séances', `${plural(n, 'exercice ou partie', 'exercices et parties')} enregistré${n > 1 ? 's' : ''}`, `<p class="note">Tout ce qui est enregistré (exercices et parties solo), les mises de côté comprises : ouvrir une séance, la mettre de côté, la supprimer. La liste s'ouvre sur ${esc(c.p.name)}.</p>
+    <a class="btn ghost" href="#/seances/${encodeURIComponent(c.pid)}">${ico('history')} TOUTES LES SÉANCES</a>`);
 }
 
 // ------------------------------------------------------------------ l'écran Exercices
@@ -339,7 +346,7 @@ export function statsExercicesScreen() {
   const h = head(c, 'Exercices');
   const anyEver = exerciseSessions(c.all, c.pid, {}, { period: false }).length > 0;
   if (!c.sessions.length) {
-    return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="exercices">${h.top}<div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${h.bar}${h.note}${emptyState(c, anyEver)}<div class="spx-details">${allSessionsBlock(c)}</div></div>${h.sheets}</div>`;
+    return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="exercices">${h.top}<div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${h.bar}${h.note}${emptyState(c, anyEver)}<div class="spx-details">${allSessionsBlock(c)}${exportBlock(c, 'exercices')}</div></div>${h.sheets}</div>`;
   }
   const level = levelOf(c.all, c.pid);
   const groups = dayGroups(c.sessions);
@@ -347,7 +354,7 @@ export function statsExercicesScreen() {
   const keyInfo = infoToggle('se-i-cles', 'La grande valeur porte sur les séances des filtres de l\'écran. Dessous : la dernière séance comparée à ton habitude (▲ ▼ : le sens du chiffre ; « mieux » ou « moins bien » : ce que ça vaut), puis l\'habitude elle-même. Précision et groupement : plus bas = mieux. Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
   const habInfo = infoToggle('se-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
   const curveInfo = infoToggle('se-i-courbe', 'Chaque point est une séance (les exercices d\'une même journée) : la précision, écart moyen à la cible en cm. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Plus bas = mieux. Un appui ouvre la première séance du jour.', { title: 'Courbe' });
-  const details = [trendsBlock(c), bestBlock(c, level), setsBlock(c), levelBlock(c, level), badgesBlock(c), impactsBlock(c), curveBlock(c), allSessionsBlock(c), exportBlock(c)].join('');
+  const details = [trendsBlock(c), bestBlock(c, level), setsBlock(c), levelBlock(c, level), badgesBlock(c), impactsBlock(c), curveBlock(c), allSessionsBlock(c), exportBlock(c, 'exercices')].join('');
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="exercices">${h.top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${h.bar}${h.note}
       ${lastCard(groups[0], level)}${previous(groups.slice(1), level)}
@@ -365,22 +372,24 @@ export function statsExercicesScreen() {
 // ------------------------------------------------------------------ Parties solo (lot D2, maquette 05b)
 // Sélecteur X01 | CRICKET, dernière séance (une journée de parties), chiffres clés contre habitude (engine/statssolo.js : les mêmes
 // calculs que Stats › Parties, une séance solo étant lue comme une partie), courbe, blocs repliés. Pas de précision en cm.
-const so = { lastOpen: true, more: false, src: 'solo' };
-/** Sommaire de maquette et tests : état préparé (src : 'solo', 'parties' ou 'deux'). */
-export function presetStatsSolo({ lastOpen = true, more = false, src = 'solo' } = {}) { so.lastOpen = lastOpen; so.more = more; so.src = src; }
+const so = { lastOpen: true, more: false, src: 'solo', kind: 'x01', metric: null };
+/** Sommaire de maquette et tests : état préparé (src : 'solo', 'parties' ou 'deux' ; kind : 'x01' ou 'cricket'). */
+export function presetStatsSolo({ lastOpen = true, more = false, src = 'solo', kind = 'x01', metric = null } = {}) { so.lastOpen = lastOpen; so.more = more; so.src = src; so.kind = kind === 'cricket' ? 'cricket' : 'x01'; so.metric = metric; }
 
-const SOLO_FMT = { avg: dec1, int: v => (known(v) ? String(Math.round(v)) : '—'), pct: v => (known(v) ? `${Math.round(v * 100)} %` : '—'), mpr: dec2, pts: v => (known(v) ? `${Math.round(v)} pts` : '—') };
+const SOLO_FMT = { avg: dec1, int: v => (known(v) ? String(Math.round(v)) : '—'), pct: v => (known(v) ? `${Math.round(v * 100)} %` : '—'), mpr: dec2, pts: v => (known(v) ? `${Math.round(v)} pts` : '—'), pts1: v => (known(v) ? `${dec1(v)} pts` : '—') };
 function soloContext() {
   const p = pickedTrainPlayer();
   if (!p) return null;
-  const f = soloFilters(currentFilters());
+  // Le départ « cricket » de Stats › Parties ne dit rien ici : le choix X01 | CRICKET est `so.kind`.
+  const raw = soloFilters(currentFilters());
+  const f = knownSet({ ...raw, start: raw.start === 'cricket' ? 'tous' : raw.start }, p.id);
   const all = allTrainings();
-  const kind = soloKind(f);
-  return { p, pid: p.id, f, all, kind, setId: f.set === 'tous' ? null : f.set, sessions: soloPool(all, p.id, f), habitSessions: soloPool(all, p.id, f, { period: false }) };
+  const kind = so.kind;
+  return { p, pid: p.id, f, all, kind, setId: f.set === 'tous' ? null : f.set, sessions: soloPool(all, p.id, f, { kind }), habitSessions: soloPool(all, p.id, f, { period: false, kind }) };
 }
 function soloHead(c, title) {
   const sets = setsOfPlayer(c.pid).map(x => ({ id: x.id, name: x.name }));
-  const solo = { sets, set: c.f.set === 'tous' ? 'tous les jeux' : setName(c.f.set) };
+  const solo = { sets, kind: c.kind, set: c.f.set === 'tous' ? 'tous les jeux' : setName(c.f.set) };
   return {
     top: topBar(title, backFrom('#/stats/entrainement'), playerPicker({ train: true })),
     bar: statsFilterBar({ solo }),
@@ -388,7 +397,7 @@ function soloHead(c, title) {
     note: c.p.friend ? `<p class="note spx-ro">${ico('players')} Ami · lecture seule : ses parties solo, tes filtres.</p>` : '',
   };
 }
-/** Sélecteur X01 | CRICKET : le Cricket est le départ « cricket » des filtres (commun avec Stats › Parties). */
+/** Sélecteur X01 | CRICKET : propre à cet écran (`so.kind`), il ne change ni le départ ni aucun filtre de Stats › Parties. */
 function kindSwitch(c) {
   return `<div class="seg sxs-kind" role="group" aria-label="Jeu">${[['x01', 'X01'], ['cricket', 'CRICKET']].map(([k, l]) => `<button type="button" data-act="ss-kind" data-arg="${k}" aria-pressed="${c.kind === k}">${l}</button>`).join('')}</div>`;
 }
@@ -435,7 +444,7 @@ function soloTile(f, pid) {
   }
   const hab = `<span class="kd">${f.habit === null ? 'pas encore d\'habitude' : `habitude ${SOLO_FMT[f.dfmt](f.habit)}`}</span>`;
   const inner = `<small>${esc(label(f.term))}</small><b>${val}</b>${lastLine}${hab}`;
-  return f.ind ? `<a class="ktile" href="#/indicateur/e/${encodeURIComponent(pid)}/${f.ind}/stats" data-k="${f.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`
+  return f.ind ? `<a class="ktile" href="${ficheHref(pid, f.ind, 'solo')}" data-k="${f.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`
     : `<div class="ktile" data-k="${f.k}">${inner}</div>`;
 }
 
@@ -468,7 +477,7 @@ function srcSwitch(sd) {
 // ---- blocs repliés « DÉTAILS »
 function evolutionBlock(c) {
   if (c.kind !== 'x01') return '';
-  const evo = x01PeriodHtml(c.sessions, trd, ['avg', 'best', 'busts', 'bustCost', 'finRate']);
+  const evo = x01PeriodHtml(c.sessions, trd, ['avg', 'best', 'busts', 'finRate', 'offRate']); // déjà en tuile (moyenne, meilleure volée, busts, double de fin) ou dans Triples et doubles (hors cible) ; « Moyenne perdue à cause des busts » ≠ « Coût des busts » : les deux restent
   if (!evo.html) return '';
   return detailFold('ss-evo', 'Évolution séance à séance', evo.summary || 'chaque chiffre et sa tendance', evo.html);
 }
@@ -507,7 +516,7 @@ function funBlock(c) {
   const h = honoursOf(c.pid);
   if (!rows.length && !h.sessions) return '';
   const fmtSv = sv => (sv ? FMT_SV(sv) : '—');
-  const table = rows.length ? `<table class="sectab trtab"><thead><tr><th>Jeu</th><th>Séances</th><th>Dernier</th><th>Meilleur</th></tr></thead><tbody>
+  const table = rows.length ? `<table class="sectab trtab"><thead><tr><th>Jeu</th><th>Faits</th><th>Dernier</th><th>Meilleur</th></tr></thead><tbody>
     ${rows.map(r => `<tr><th class="ell">${esc(r.name)}</th><td>${r.count}</td><td>${fmtSv(r.last)}</td><td>${fmtSv(r.best)}</td></tr>`).join('')}</tbody></table>
     <p class="note">Score de chaque jeu de cible (dernière séance et meilleure), séances des filtres de période et de jeu de fléchettes.</p>` : '<p class="note">Aucun jeu de cible avec ces filtres.</p>';
   const got = h.badges.filter(b => b.tier).length;
@@ -517,7 +526,7 @@ function funBlock(c) {
 /** Comparaison des jeux de fléchettes sur les parties solo (lot D3 : ex-tableau « En jeu » des anciennes stats d'entraînement). */
 function soloSetsBlock(c) {
   const rows = bySetGameRows(c.sessions, c.setId);
-  if (!rows.length) return '';
+  if (rows.length < 2) return ''; // un seul jeu : ses chiffres sont déjà dans les tuiles
   const cricket = c.kind === 'cricket';
   const pc = v => (known(v) ? `${Math.round(v * 100)} %` : '—');
   const body = `<table class="sectab trtab"><thead><tr><th>Jeu</th><th>${esc(label('darts'))}</th><th>${esc(cricket ? label('mpr') : label('average'))}</th><th>Triples</th><th>Doubles</th></tr></thead><tbody>
@@ -527,7 +536,7 @@ function soloSetsBlock(c) {
 }
 /** Records des parties solo (lot D3 : ex-Records d'entraînement) : seulement ce que les chiffres clés ne montrent pas, chacun avec sa date. */
 function soloRecordsBlock(c) {
-  const pool = soloPool(c.all, c.pid, { ...c.f, set: 'tous' }, { period: false, start: false });
+  const pool = soloPool(c.all, c.pid, { ...c.f, set: 'tous' }, { period: false, start: false, kind: c.kind });
   const recs = soloRecords(pool, c.kind, c.pid);
   if (!recs.length) return '';
   const last = Math.max(...recs.map(x => x.at));
@@ -537,11 +546,23 @@ function soloRecordsBlock(c) {
   return detailFold('ss-records', 'Records', `${plural(recs.length, 'record', 'records')} · dernier ${dm(last)}`, `<ul class="spx-recs">${lines}</ul>
     <p class="note">${c.kind === 'cricket' ? 'Depuis toujours. Un appui ouvre la séance. Meilleure volée : dans les chiffres clés.' : 'Depuis toujours, tous départs. Meilleure moyenne, manche la plus courte et meilleur départ ne comptent que les départs de 301 et plus. Un appui ouvre la séance. Meilleure volée : dans les chiffres clés.'}</p>`);
 }
+/** Courbe d'un chiffre, partie par partie : chaque chiffre de l'Évolution du X01, les parts de triples, doubles et hors cible (rien de l'ancien écran n'est perdu). */
+function soloCurveBlock(c) {
+  const keys = soloMetricKeys(c.kind);
+  const mk = keys.includes(so.metric) ? so.metric : keys[0];
+  const cur = soloMetricCurve(c.sessions, c.kind, mk, c.pid, c.setId);
+  if (!cur.points.length && mk === keys[0] && !c.sessions.length) return '';
+  const names = Object.fromEntries(keys.map(k => [k, soloMetricCurve([], c.kind, k, c.pid).label]));
+  const fmtFn = { pct: v => `${Math.round(v * 100)} %`, int: v => String(Math.round(v)), pm: v => `±${Math.round(v)}`, mpr: dec2, dec1 }[cur.fmt] || dec1;
+  const body = `<div class="chips2">${keys.map(k => `<button type="button" class="chip2" data-act="ss-metric" data-arg="${k}" aria-pressed="${k === mk}">${esc(names[k])}</button>`).join('')}</div>
+    ${chart(cur.points, fmtFn, cur.fmt === 'pct', `ss:${c.pid}:${c.kind}:${mk}`)}<p class="note">${esc(cur.info)} Chaque point est une partie solo, dans l'ordre ; la valeur est écrite au-dessus.</p>`;
+  return detailFold('ss-courbe', 'Courbe d\'un chiffre', 'chaque chiffre, partie par partie', body);
+}
 function soloAllBlock(c) {
   const n = c.all.filter(r => r.player === c.pid && r.darts && r.darts.length && isGameSessionRec(r)).length;
   if (!n) return '';
-  return detailFold('ss-toutes', 'Toutes les séances', plural(n, 'partie solo', 'parties solo'), `<p class="note">Toutes les séances d'entraînement (exercices et parties solo), les mises de côté comprises : ouvrir une séance, la mettre de côté, la supprimer.</p>
-    <a class="btn ghost" href="#/seances">${ico('history')} OUVRIR LES SÉANCES</a>`);
+  return detailFold('ss-toutes', 'Toutes les séances', `${plural(n, 'partie solo enregistrée', 'parties solo enregistrées')}`, `<p class="note">Tout ce qui est enregistré (exercices et parties solo), les mises de côté comprises : ouvrir une séance, la mettre de côté, la supprimer. La liste s'ouvre sur ${esc(c.p.name)}.</p>
+    <a class="btn ghost" href="#/seances/${encodeURIComponent(c.pid)}">${ico('history')} TOUTES LES SÉANCES</a>`);
 }
 const isGameSessionRec = r => r.exercise === 'x01' || r.exercise === 'cricket';
 
@@ -560,10 +581,10 @@ export function statsSoloScreen() {
   const c = soloContext();
   if (!c) return noPlayer('Parties solo');
   const h = soloHead(c, 'Parties solo');
-  const anyEver = soloPool(c.all, c.pid, { ...c.f, period: 'tout', set: 'tous', start: c.kind === 'cricket' ? 'cricket' : 'tous' }).length > 0;
+  const anyEver = soloPool(c.all, c.pid, { ...c.f, period: 'tout', set: 'tous', start: 'tous' }, { kind: c.kind }).length > 0;
   const lead = `${sessionBannerHtml(Date.now(), { count: false })}${kindSwitch(c)}${h.bar}${h.note}`;
   if (!c.sessions.length) {
-    return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="parties-solo" data-kind="${c.kind}">${h.top}<div class="pad">${lead}${soloEmpty(c, anyEver)}<div class="spx-details">${startsBlock(c)}${funBlock(c)}${soloAllBlock(c)}</div></div>${h.sheets}</div>`;
+    return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="parties-solo" data-kind="${c.kind}">${h.top}<div class="pad">${lead}${soloEmpty(c, anyEver)}<div class="spx-details">${startsBlock(c)}${funBlock(c)}${soloAllBlock(c)}${exportBlock(c, 'solo')}</div></div>${h.sheets}</div>`;
   }
   const groups = dayGroups(c.sessions);
   const fg = soloKeyFigures({ sessions: c.sessions, habitSessions: c.habitSessions, kind: c.kind, pid: c.pid });
@@ -573,7 +594,7 @@ export function statsSoloScreen() {
   const curveInfo = infoToggle('ss-i-courbe', `Chaque point est une séance (les parties d'une même journée) : ${cricket ? 'les marques par volée (MPR)' : 'la moyenne sur 3 fléchettes'}. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la première partie du jour.`, { title: 'Courbe' });
   const t = fg.tally;
   const tally = `<p class="note sxs-tally" data-block="issues">${plural(t.finished, 'partie finie', 'parties finies')}${t.abandoned ? ` · ${plural(t.abandoned, 'abandon', 'abandons')} à part (hors des moyennes de victoire)` : ''}</p>`;
-  const details = [soloRecordsBlock(c), evolutionBlock(c), triplesBlock(c), soloSetsBlock(c), startsBlock(c), soloHeatBlock(c), funBlock(c), soloAllBlock(c)].join('');
+  const details = [soloRecordsBlock(c), evolutionBlock(c), triplesBlock(c), soloSetsBlock(c), startsBlock(c), soloHeatBlock(c), soloCurveBlock(c), funBlock(c), soloAllBlock(c), exportBlock(c, 'solo')].join('');
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="parties-solo" data-kind="${c.kind}">${h.top}
     <div class="pad">${lead}
       ${soloLastCard(groups[0], c)}${soloPrevious(groups.slice(1), c)}
@@ -612,11 +633,7 @@ export const actions = {
   'ss-last'() { so.lastOpen = !so.lastOpen; refresh(); },
   'ss-more'() { so.more = true; refresh(); },
   'ss-src'(k) { so.src = ['solo', 'parties', 'deux'].includes(k) ? k : 'solo'; refresh(); },
-  // Sélecteur X01 | CRICKET : le Cricket est le départ « cricket » des filtres ; X01 garde le départ choisi (sinon « tous »).
-  'ss-kind'(k) {
-    const f = normalizeFilters(currentFilters());
-    if (k === 'cricket') saveSetting('statsFilters', { ...f, start: 'cricket' });
-    else if (f.start === 'cricket') saveSetting('statsFilters', { ...f, start: 'tous' });
-    refresh();
-  },
+  // Sélecteur X01 | CRICKET : état propre à Parties solo, aucun filtre n'est touché (le départ de Stats › Parties reste comme il est).
+  'ss-kind'(k) { so.kind = k === 'cricket' ? 'cricket' : 'x01'; so.metric = null; refresh(); },
+  'ss-metric'(k) { so.metric = k; refresh(); },
 };

@@ -88,6 +88,10 @@ const CRICKET_TILES = [
   // Victoire : valeur 100 % / 0 % de CETTE partie, habitude = taux de victoire de ses parties terminées ; ni mieux ni moins bien.
   { k: 'ckWon', ind: 'ckWon', term: 'won', fmt: 'win', dir: 0, eps: 0, word: 'la victoire', wide: true, val: (g, pid) => (ckFinished(g, pid) ? (ckWonBy(g, pid) ? 1 : 0) : null) },
 ];
+// Cricket en solo (lot D, revue) : pas d'adversaire, donc pas de victoire : la tuile dit si la partie est allée au bout.
+const CRICKET_SOLO_TILES = CRICKET_TILES.map(t => (t.k === 'ckWon'
+  ? { k: 'ckDone', ind: null, term: 'gameDone', fmt: 'done', dir: 0, eps: 0, word: 'la fin de partie', wide: true, val: (g, pid) => { const c = ckOf(g, pid); return c && c.sum.darts ? (ckFinished(g, pid) ? 1 : 0) : null; } }
+  : t));
 
 // Lot D2 (maquette 05c) : le résumé d'une partie SOLO (séance X01 de l'entraînement) a 10 tuiles : les 6 d'une partie, la pire volée, les
 // busts (avec leur coût en points annulés), les volées à 100 et plus, et les 9 premières fléchettes. Mêmes calculs que pour une partie.
@@ -143,6 +147,8 @@ function build(defs, g, pid, history) {
     const pool = def.sameStart ? before.filter(x => x.config.startScore === start) : def.same ? before.filter(x => def.same(g, x)) : before;
     const hab = def.fmt === 'win'
       ? (() => { const done = before.filter(x => ckFinished(x, pid)); return done.length ? done.filter(x => ckWonBy(x, pid)).length / done.length : null; })()
+      : def.fmt === 'done' // solo : part des parties précédentes menées jusqu'au bout
+        ? (() => { const played = before.filter(x => def.val(x, pid) !== null); return played.length ? played.filter(x => def.val(x, pid) === 1).length / played.length : null; })()
       : habit(pool.map(x => { try { return def.val(x, pid); } catch (e) { return null; } }));
     const c = compare(value, hab, def.dir || 1, def.eps);
     return { k: def.k, ind: def.ind, term: def.term, fmt: def.fmt, dir: def.dir, wide: !!def.wide, word: def.word, extra: def.extra ? def.extra(g, pid) : null, value, habit: c.habit, delta: c.delta, sense: def.dir && !g.abandoned ? c.sense : null }; // partie abandonnée : valeurs et habitude, jamais de flèche
@@ -163,9 +169,9 @@ export function x01Summary(g, pid, history = [], { third = false, solo = false }
 }
 
 /** Résumé d'une partie de Cricket pour `pid` (même forme ; `history` : les parties de Cricket connues). */
-export function cricketSummaryOf(g, pid, history = [], { third = false } = {}) {
+export function cricketSummaryOf(g, pid, history = [], { third = false, solo = false } = {}) {
   const c = ckOf(g, pid);
-  const tiles = build(CRICKET_TILES, g, pid, history);
+  const tiles = build(solo ? CRICKET_SOLO_TILES : CRICKET_TILES, g, pid, history);
   const mine = c ? c.s.visits.filter(v => v.player === c.p).flatMap(v => v.darts) : [];
   return { cricket: true, pid, played: !!c && c.sum.darts > 0, won: ckWonBy(g, pid), abandoned: !!g.abandoned, visits: c ? c.s.visits.filter(v => v.player === c.p).length : 0, darts: c ? c.sum.darts : 0,
     tiles, phrase: g.abandoned ? '' : progressPhrase(tiles, { third }), segments: segmentsOf(mine) };

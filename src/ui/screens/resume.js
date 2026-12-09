@@ -47,8 +47,8 @@ const num = x => { const r = Math.round(x * 10) / 10; return Number.isInteger(r)
 const dec2 = v => (v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ','));
 // fin : entier sans décimale quand c'en est un (8 fléchettes), sinon une décimale (7,5).
 const fin = v => (v === null || v === undefined ? '—' : Number.isInteger(Math.round(v * 10) / 10) ? String(Math.round(v * 10) / 10) : avg(v));
-const VALUE = { avg, fin, int: v => (v === null || v === undefined ? '—' : String(Math.round(v))), pct, dec2, win: v => (v === null || v === undefined ? '—' : v ? 'Gagnée' : 'Perdue') };
-const HABIT = { avg, fin, int: avg, pct, dec2, win: pct };
+const VALUE = { avg, fin, int: v => (v === null || v === undefined ? '—' : String(Math.round(v))), pct, dec2, win: v => (v === null || v === undefined ? '—' : v ? 'Gagnée' : 'Perdue'), done: v => (v === null || v === undefined ? '—' : v ? 'Oui' : 'Non') };
+const HABIT = { avg, fin, int: avg, pct, dec2, win: pct, done: pct };
 function deltaText(t) {
   const d = Math.abs(t.delta);
   const n = t.fmt === 'pct' ? `${num(d * 100)} pt${d * 100 >= 2 ? 's' : ''}` : t.fmt === 'dec2' ? dec2(d) : t.fmt === 'fin' ? fin(d) : avg(d);
@@ -61,7 +61,7 @@ function trendLine(t) {
   return `<span class="ktr ${better ? 'up' : 'down'}">${t.delta > 0 ? '▲' : '▼'} ${deltaText(t)} · ${better ? 'mieux' : 'moins bien'}</span>`;
 }
 function tile(t, pid, linkable, space = 'p') {
-  const hab = t.habit === null ? 'pas encore d\'habitude' : t.fmt === 'win' ? `habitude ${pct(t.habit)} de victoires` : `habitude ${HABIT[t.fmt](t.habit)}`;
+  const hab = t.habit === null ? 'pas encore d\'habitude' : t.fmt === 'win' ? `habitude ${pct(t.habit)} de victoires` : t.fmt === 'done' ? `habitude ${pct(t.habit)} de parties finies` : `habitude ${HABIT[t.fmt](t.habit)}`;
   const inner = `<small>${esc(label(t.term))}</small><b>${VALUE[t.fmt](t.value)}${t.extra ? `<small> · ${esc(t.extra)}</small>` : ''}</b>${trendLine(t)}<span class="kd">${hab}</span>`;
   const cls = `ktile${t.wide ? ' rs-wide' : ''}`;
   return t.ind && linkable
@@ -96,7 +96,7 @@ export function resumeHtml(g, { cricket = false, winnerId = null, sub = '', solo
   const pid = resumePlayer(g, winnerId);
   const p = playerById(pid);
   const mine = pid === (profilePlayer() || {}).id;
-  const sum = cricket ? cricketSummaryOf(g, pid, history || allCkGames(), { third: !mine }) : x01Summary(g, pid, history || allGames(), { third: !mine, solo });
+  const sum = cricket ? cricketSummaryOf(g, pid, history || allCkGames(), { third: !mine, solo }) : x01Summary(g, pid, history || allGames(), { third: !mine, solo });
   const linkable = statsPlayers().some(q => q.id === pid); // joueur distant, supprimé ou inconnu : pas de fiche à ouvrir
   const others = g.config.players.filter(id => id !== pid).map(id => `<b>${esc(playerById(id).name)}</b>`);
   const names = others.length > 1 ? `${others.slice(0, -1).join(', ')} et ${others[others.length - 1]}` : others[0];

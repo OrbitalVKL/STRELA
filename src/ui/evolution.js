@@ -71,7 +71,7 @@ export function x01PeriodHtml(sessions, trendBadge, hide = []) {
   const best = Math.max(...ms.map(m => m.best ?? -1));
   const worsts = ms.map(m => m.worst).filter(v => v !== null);
   const html = `<div class="sec">Évolution · X01 en solo${infoBtn('ts-evo')}</div>
-    ${infoBox('ts-evo', 'Chaque chiffre en moyenne sur les parties de X01 en solo de la période, et sa tendance sur les dix dernières (il en faut quatre pour une flèche). Choisis-le sous « Progression » pour sa courbe.')}
+    ${infoBox('ts-evo', 'Chaque chiffre en moyenne sur les parties de X01 en solo de la période, et sa tendance sur les dix dernières (il en faut quatre pour une flèche). Sa courbe est dans « Courbe d\'un chiffre », plus bas.')}
     <ul class="evl">${tr.filter(x => x.t.mean !== null && !hide.includes(x.k)).map(x => `<li data-k="${x.k}"><span>${esc(x.label)}${infoBtn(`ts-evo-${x.k}`)}</span><b>${fmtOf(x.fmt)(x.t.mean)}</b>${trendBadge(x.t)}${infoBox(`ts-evo-${x.k}`, esc(x.info))}</li>`).join('')}</ul>
     ${best >= 0 && !hide.includes('best') ? `<p class="note">Meilleure volée de la période : ${best}${worsts.length ? ` · pire volée complète : ${Math.min(...worsts)}` : ''}.</p>` : ''}
     <div class="sec">Répartition des volées</div>${tiersHtml(tiers)}`;

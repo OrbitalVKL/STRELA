@@ -33,7 +33,7 @@ export const ENDGAME_FROM = 100;
 
 /**
  * Chiffres d'une partie de X01 en solo (séance `exercise: 'x01'`) :
- * { done, avg, avgNoBust, bustCost, visits, darts, finishVisits, finishDarts, tiers [4], off, offRate, spread, busts,
+ * { done, avg, avgNoBust, bustAvgLoss, visits, darts, finishVisits, finishDarts, tiers [4], off, offRate, spread, busts,
  *   high, low, finAtt, finHits, finRate, best, worst } — null quand un chiffre n'a pas de sens (rien de mesuré).
  */
 export function x01SoloMetrics(rec) {
@@ -59,7 +59,7 @@ export function x01SoloMetrics(rec) {
     done: st.done,
     avg,
     avgNoBust,
-    bustCost: busts && avg !== null && avgNoBust !== null ? avgNoBust - avg : busts ? 0 : 0,
+    bustAvgLoss: busts && avg !== null && avgNoBust !== null ? avgNoBust - avg : 0, // points de moyenne perdus (≠ « Coût des busts » : points des fléchettes annulées)
     visits: vs.length,
     darts: n,
     finishVisits: st.done ? vs.length : null,
@@ -97,8 +97,8 @@ export const X01_METRICS = Object.freeze([
     info: 'De combien tes volées s\'écartent de ta moyenne, en points (écart type des volées complètes, sans les bust) : plus c\'est petit, plus tu es régulier.' },
   { k: 'busts', label: label('busts'), short: 'les busts', dir: -1, fmt: 'int', eps: 0.5,
     info: defOf('busts') },
-  { k: 'bustCost', label: 'Ce que coûtent les busts', short: 'le coût des busts', dir: -1, fmt: 'dec1', eps: 0.5,
-    info: 'Points de moyenne perdus à cause des busts : ta moyenne sans les volées bust, moins ta vraie moyenne.' },
+  { k: 'bustAvgLoss', label: label('bustAvgLoss'), short: 'ta moyenne perdue à cause des busts', dir: -1, fmt: 'dec1', eps: 0.5,
+    info: defOf('bustAvgLoss') },
   { k: 'high', label: `Moyenne au-dessus de ${ENDGAME_FROM} restants`, short: `ta moyenne au-dessus de ${ENDGAME_FROM}`, dir: 1, fmt: 'dec1', eps: 0.5,
     info: `Points pour 3 fléchettes tant qu'il te reste plus de ${ENDGAME_FROM} : ton scoring.` },
   { k: 'low', label: `Moyenne à ${ENDGAME_FROM} restants ou moins`, short: 'ta fin de partie', dir: 1, fmt: 'dec1', eps: 0.5,

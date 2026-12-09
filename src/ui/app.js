@@ -76,7 +76,7 @@ const ROUTES = [
   // 0.26.0 : refonte des infos ; lots C4b et D3 : #/tableau, #/records/e, #/entrainement/stats et #/joueur/<id>/entrainement sont renvoyés par redirects.js
   [/^\/indicateur\/(.+)$/, indicatorScreen],
   [/^\/records(?:\/(.+))?$/, recordsScreen],
-  [/^\/seances$/, sessionsScreen],
+  [/^\/seances(?:\/(.+))?$/, sessionsScreen],
   [/^\/partie\/(.+)$/, historyDetail],
   [/^\/stats(?:\/(.+))?$/, statsRoute], // lot C1a : entrée des Stats ; #/stats/<joueur> mène toujours au profil
   [/^\/classement$/, rankingScreen],

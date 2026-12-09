@@ -98,16 +98,16 @@ test('Parties solo : X01 et Cricket, départ, exclusions, ami, source, fiche d\'
     assert.ok(!/précision|groupement|\bcm\b/i.test(await page.innerText('.sxe')), 'toujours aucune précision en cm');
     assert.ok(await page.locator('.spx-details .heatbox').count() >= 1, 'carte de chaleur des jeux ici');
     // Source : sans partie, rien ; avec une partie, le filtre solo / parties / les deux est là.
-    assert.equal(await page.locator('.sxs-src').count(), 2, 'le choix de la source est dans Triples et doubles et dans Carte de chaleur');
-    assert.equal(await page.locator('.sxs-src').first().locator('button').count(), 3);
+    assert.equal(await page.locator('.sxs-src[aria-label="Fléchettes comptées"]').count(), 2, 'le choix de la source est dans Triples et doubles et dans Carte de chaleur');
+    assert.equal(await page.locator('.sxs-src[aria-label="Fléchettes comptées"]').first().locator('button').count(), 3);
     const dartsKpi = () => page.$eval('.kpi[data-k="darts"] b', e => e.innerText).then(flat);
     const soloDarts = pool.reduce((k, r) => k + r.darts.length, 0);
     assert.equal(await dartsKpi(), String(soloDarts));
-    await page.locator('.sxs-src [data-arg="deux"]').first().click(); await openAll(page);
+    await page.locator('.sxs-src[aria-label="Fléchettes comptées"] [data-arg="deux"]').first().click(); await openAll(page);
     assert.equal(await dartsKpi(), String(soloDarts + 7), 'solo + les 7 fléchettes de Patrick en partie');
-    await page.locator('.sxs-src [data-arg="parties"]').first().click(); await openAll(page);
+    await page.locator('.sxs-src[aria-label="Fléchettes comptées"] [data-arg="parties"]').first().click(); await openAll(page);
     assert.equal(await dartsKpi(), '7');
-    await page.locator('.sxs-src [data-arg="solo"]').first().click();
+    await page.locator('.sxs-src[aria-label="Fléchettes comptées"] [data-arg="solo"]').first().click();
 
     // Départ 301 par le raccourci « parties par départ » : mêmes séances que indicators.js.
     await openAll(page);

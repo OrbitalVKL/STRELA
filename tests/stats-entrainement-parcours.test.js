@@ -100,14 +100,14 @@ test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fi
     // Fiche d'un chiffre : ouverte depuis la tuile, retour à l'écran.
     await page.click('.ktile[data-k="prec"]');
     await page.waitForSelector('.kfiche');
-    assert.equal(await hash(page), `#/indicateur/e/${pid}/prec/stats`);
+    assert.equal(await hash(page), `#/indicateur/e/${pid}/prec/exercices`);
     await page.click('header.top .back, header.top [data-back], header.top a');
     await page.waitForSelector('.sxe[data-space="exercices"]');
 
     // Période sans séance : état vide avec réinitialisation.
     await page.evaluate(() => { location.hash = '#/stats/entrainement/parties'; });
     await page.waitForSelector('.sxe[data-space="parties-solo"]');
-    assert.ok(await page.locator('a[href="#/seances"]').count() >= 1, 'Parties solo : renvoi vers les séances');
+    assert.ok(await page.locator('a[href^="#/seances/"]').count() >= 1, 'Parties solo : renvoi vers les séances');
     // La carte de chaleur est celle des jeux : elle n'est plus sur Exercices (règle 0.14.0).
     await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
     await page.waitForSelector('.sxe[data-space="exercices"]');

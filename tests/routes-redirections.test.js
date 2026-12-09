@@ -42,7 +42,7 @@ test('table des redirections : anciennes adresses → écran de remplacement', (
   assert.equal(to('/stats/entrainement/exercices'), null);
   // Adresses valides : aucune redirection.
   for (const ok of ['/', '/stats', '/stats/parties', '/stats/parties/p1', '/stats/essai', '/stats/entrainement', '/stats/entrainement/parties', '/joueur/p1', '/joueur/p1/badges',
-    '/joueur/p1/modifier', '/joueur/nouveau', '/historique', '/classement', '/face/p1/p2', '/seances', '/records/p', '/indicateur/p/p1/average/filtres', '/indicateur/e/p1/ex-groupement/stats',
+    '/joueur/p1/modifier', '/joueur/nouveau', '/historique', '/classement', '/face/p1/p2', '/seances', '/seances/p1', '/records/p', '/indicateur/p/p1/average/filtres', '/indicateur/e/p1/ex-groupement/stats', '/indicateur/e/p1/ex-groupement/exercices', '/indicateur/e/p1/average/solo',
     '/partie/g1', '/entrainement', '/entrainement/seance/t1', '/entrainement/tri', '/armurerie', '/conseils']) {
     assert.equal(to(ok, 'p'), null, ok);
   }

@@ -32,7 +32,7 @@ test('Stats › Entraînement › Exercices : bloc « Exporter » (feuille à pa
     assert.ok(text.includes(COACH_PROMPT.split('\n')[0]), 'la consigne pour l\'IA');
     assert.match(text, /- Période : toute la période/);
     assert.match(text, /## Entraînement : résumé/);
-    assert.match(text, /- Séances : \d+ ; fléchettes : \d+/);
+    assert.match(text, /- Séances \(journées d'entraînement\) : \d+ ; exercices et parties solo enregistrés : \d+ ; fléchettes : \d+/);
     // FEUILLE À PARTAGER : une feuille A4 en PDF.
     await page.click('[data-act="tx-export"][data-arg="sheet"]');
     const [pdf] = await Promise.all([page.waitForEvent('download'), page.click('[data-act="tx-sheet"][data-arg="pdf"]')]);

@@ -280,10 +280,10 @@ profil ; les tuiles Séances et Records de l'accueil Entraînement. Scènes du s
   `#/armurerie`, `#/conseils`, vitrine des badges (`#/joueur/<id>/badges`, `#/honneur`).
 
 **Informations déplacées dans Stats › Entraînement** (jamais perdues) :
-- **Exports FEUILLE À PARTAGER et EXPORT POUR UNE IA** → bloc replié « Exporter » de Exercices (`src/ui/trainexport.js`, actions `tx-…`). Contenu
+- **Exports FEUILLE À PARTAGER et EXPORT POUR UNE IA** → bloc replié « Exporter » (Exercices et Parties solo : voir « Lot D, corrections de la revue ») (`src/ui/trainexport.js`, actions `tx-…`). Contenu
   inchangé (feuille A4 image ou PDF, fichier texte avec prompt) ; ils suivent les filtres de l'écran (période, exercice, jeu de fléchettes) et portent sur
-  les séances d'exercice et les parties solo du joueur choisi. **Écart** : l'option « parties de soirée » de l'ancien écran (source PARTIES / LES DEUX) n'y est plus,
-  elle a son écran (Stats › Parties) ; le bloc « parties » du fichier IA est donc vide.
+  les séances d'exercice et les parties solo du joueur choisi. La source SOLO | PARTIES | LES DEUX de l'ancien écran est conservée (revue : la première
+  version l'avait retirée à tort en disant qu'elle avait « son écran » dans Stats › Parties, ce qui n'était pas un export).
 - **Records d'entraînement** : exercices → colonne « Meilleure » du bloc « Dernier et meilleur » (valeur, date, lien vers la séance ; le nom ouvre la fiche
   de l'exercice : cinq meilleures et cinq dernières) ; X01 / Cricket en solo → nouveau bloc replié « Records » de Parties solo (meilleure moyenne, meilleur
   départ, plus grosse finition, manche la plus courte, le plus de volées à 100+ en une séance ; meilleur MPR au Cricket ; la meilleure volée est une tuile),
@@ -295,3 +295,34 @@ profil ; les tuiles Séances et Records de l'accueil Entraînement. Scènes du s
 
 **Accueil Entraînement** : S'ENTRAÎNER (ou ENTRAÎNEMENT EN COURS), bandeau SÉANCE EN COURS, bandeau de tri ; quatre tuiles : Stats (ouvre directement
 Stats › Entraînement), Badges, Armurerie, Conseils. **Aucune migration, aucune donnée touchée.**
+
+## Lot D, corrections de la revue (0.29.0, 09/12/2026)
+Cas de la revue (dont le script de reproduction des busts) transformés en tests : `tests/revue-lot-d.test.js` (moteur) et `tests/revue-lot-d-parcours.test.js`
+(vraie appli) ; `tests/stats-ami-parcours.test.js` retrouve l'assertion du jeu de fléchettes laissé par un autre joueur.
+- **Exports** : le bloc replié « Exporter » est dans Exercices (clé `se-export`, aussi à l'écran vide quand la période ou le profil n'a que des parties solo)
+  et dans Parties solo (clé `ss-export`) ; il n'est absent que s'il n'y a vraiment rien à exporter avec les filtres. Source **SOLO | PARTIES | LES DEUX**
+  revenue (affichée quand le joueur a des parties X01 de soirée sur la période ; aucune avec un jeu de fléchettes ou un exercice choisi : une partie n'en
+  a pas) : PARTIES et LES DEUX ajoutent la section « Soirée : parties X01 » du fichier IA et les fléchettes de la carte de chaleur de la feuille
+  (`engine/statsentrainement.js › exportGames, partiesExport`). Le départ des filtres s'applique aux parties de soirée, pas aux séances solo.
+- **Un libellé = une définition.** « Coût des busts » (glossaire `bustCost`, tuile de Parties solo) = points des fléchettes des volées annulées. L'Évolution
+  du X01 parlait de « Ce que coûtent les busts » = points de moyenne perdus : renommé « Moyenne perdue à cause des busts » (`bustAvgLoss`, clé
+  `X01_METRICS`). Plus aucun masquage de l'un par l'autre : les deux se montrent, sous leur propre nom. « Séances » = les journées d'exercices (glossaire
+  `sessions`) à l'écran **et** dans l'export (tuile de la feuille, fichier IA) ; les enregistrements (exercices et parties solo) s'écrivent « exercices
+  et parties solo enregistrés » (fichier) ou « Faits » / « Exercices » (colonnes des tableaux d'Exercices) ; « Séances » n'apparaît qu'une fois sur Exercices.
+- **Fiches des tuiles de Stats › Entraînement** : `#/indicateur/e/<joueur>/<clé>/exercices` ou `/solo` (l'ancien `/stats` vaut `/exercices`) : la fiche porte sur
+  les séances des filtres de l'écran d'origine (période, jeu de fléchettes, exercice ; ou X01 / Cricket, départ, jeu), les rappelle en tête, et son retour
+  mène à Exercices ou à Parties solo (avant : toujours Exercices). `infos.js › trainingPool`. Le résumé d'une partie solo garde sa fiche sans filtre.
+- **Parties solo : X01 | CRICKET** est l'état de l'écran (`so.kind`), plus le départ « cricket » de Stats › Parties : le choisir ne change aucun filtre, ni pastille ni
+  RÉINITIALISER ; un départ « cricket » laissé par Stats › Parties ne fait plus afficher le Cricket ici. La feuille FILTRES n'a plus de puce CRICKET sur cet
+  écran ni de départ au Cricket.
+- **Jeu de fléchettes laissé par un autre joueur** : repli sur TOUS (comme en 0.23.4) quand le joueur affiché n'a pas ce jeu, sans toucher au réglage
+  mémorisé ; la feuille FILTRES met TOUS en avant.
+- **Blocs qui répétaient une tuile** retirés : « Par jeu de fléchettes » avec un seul jeu ; la courbe de précision du bloc « Courbe d'un chiffre » (gardée
+  seulement s'il y a plus de 7 séances à montrer) ; « Hors cible » une seule fois sur Parties solo (Triples et doubles ; la ligne de l'Évolution est masquée).
+- **Courbes de l'ancien écran, sans perte** : Parties solo a un bloc « Courbe d'un chiffre » (une partie = un point) avec chaque chiffre de l'Évolution du X01
+  (volées et fléchettes pour finir, régularité, moyenne au-dessus et en dessous de 100, busts, moyenne perdue, double de fin, meilleure et pire volée),
+  puis triples, doubles et hors cible (Cricket : MPR et les trois parts). `engine/statssolo.js › soloMetricKeys, soloMetricCurve`. Texte d'aide de l'Évolution corrigé.
+- **Divers** : « TOUTES LES SÉANCES » mène à `#/seances/<joueur>` (la liste s'ouvre sur le joueur affiché ; l'adresse suit ensuite le choix du joueur ; retour vers
+  Stats › Entraînement) ; l'habitude du coût des busts s'écrit en points ; Cricket en solo : tuile « Partie finie » (glossaire `gameDone`) au lieu de « victoire ».
+- **Note (mineur 9)** : « Séance » = une journée ; un exercice ou une partie solo en est un élément. Les adresses `#/seances/<joueur>` et `/exercices`, `/solo`
+  de la fiche sont de nouvelles formes d'adresses publiques (les anciennes restent lues). Aucune migration.
