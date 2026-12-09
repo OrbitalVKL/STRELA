@@ -28,3 +28,4 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
 - 09/12 : C2 + C3 fusionnés (PR 60, 0.27.4) après 3 revues ; les points 23-26 ci-dessus sont soldés. C4 (0.28.0) démarre.
 - 09/12 : C4 fusionné (PR 61, 0.28.0). Lot D (0.29.0) démarre : D1 (entrée, Exercices, filtres), D2 (Parties solo, fiche séance solo), D3 (ménage).
 - 09/12 : D3 codé (0.29.0) : ménage de l'entraînement (trainstats.js, #/tableau/e, onglet Entraînement du profil, Records d'entraînement supprimés et redirigés ; exports déplacés en bloc « Exporter », records et comparaison des jeux en blocs repliés). Liste : docs/decisions-refonte-stats.md « Lot D3 ». Lot D fait ; reste PR, CI, fusion.
+- 09/12 : D fusionné (PR 63, 0.29.0). Refonte terminée : A, B, F, C (C1–C4), D publiés. Hors lot : v0.28.1 (PR 62, demande de Guillaume : records sur toutes les parties, règle ≥ 301 du lot F annulée).

@@ -25,7 +25,7 @@ Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
   - **Regrouper** : plusieurs demandes dans une même branche et une seule publication.
   - **Publier** (08/12/2026, par écrit de Guillaume) : fusionner et publier dès que `ci / tests` et les 4 `ci / grille` sont
     verts, **sans redemander** ; si l'outil de fusion refuse, retenter, vérifier les droits, noter le blocage dans le journal
-    d'avancement et continuer sur une branche empilée. Refonte des stats en cours : docs/refonte-stats-2026-12.md.
+    d'avancement et continuer sur une branche empilée. Refonte des stats terminée (0.29.0) : docs/refonte-stats-2026-12.md.
   - **CI** : la grille de chevauchement complète tourne en 4 parts parallèles (job `grille`) ; le job `tests` ne la lance
     pas (`STRELA_GRILLE=aucune`) ; l'émulateur ne tourne sur une demande de fusion que si elle touche la partie native
     (android/, native.js, back.js, android-check, manifeste, sw.js, ci.yml) ; Pages et APK prennent la grille réduite
