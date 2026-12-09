@@ -16,6 +16,8 @@ import { x01Sources, cricketSources, x01Indicators, cricketIndicators, exerciseB
 import { label, defOf } from '../../engine/glossary.js';
 import { levelOf, LEVELS, sessionValue, isGameSession, countedTrainings, EXERCISES } from '../../engine/training.js';
 import { statsPlayers } from './v2/stats2.js';
+import { applyFilters, describeFilters } from '../../engine/statsfilter.js';
+import { currentFilters } from '../statsui.js';
 import { aimKpis, trainPlayers } from './trainstats.js';
 import { fmtValue, sessionTitle, sessionFlags } from './training.js';
 
@@ -73,9 +75,11 @@ function pickPlayer(sp, id) {
 }
 
 /** Tous les chiffres d'un joueur dans un espace, sur la période choisie (`period` : '7j', '30j', 'tout'). */
-function dataOf(sp, pid, period = ui.period) {
+function dataOf(sp, pid, period = ui.period, filters = null) {
   const trs = inPeriod(allTrainings(), period);
-  const src = { games: inPeriod(allGames(), period), ckGames: inPeriod(allCkGames(), period), trainings: trs };
+  // Lot C1b : depuis Stats › Parties, la fiche porte sur les filtres de l'écran (période, départ, source), pas sur sa propre période.
+  const f = filters && sp === 'p' ? applyFilters(allGames(), allCkGames(), filters, pid) : null;
+  const src = { games: f ? f.games : inPeriod(allGames(), period), ckGames: f ? f.ckGames : inPeriod(allCkGames(), period), trainings: trs };
   const x = x01Indicators(x01Sources(sp, src, pid), pid);
   const c = cricketIndicators(cricketSources(sp, src, pid), pid);
   const mine = countedTrainings(trs).filter(r => r.player === pid);
@@ -184,7 +188,7 @@ export function dashboardScreen(arg = '') {
   const empty = fam === 'cricket' && !d.c.played ? `Aucun Cricket ${sp === 'e' ? 'en solo' : ''} sur la période.`
     : fam === 'exercices' && !d.sessions ? 'Aucune séance sur la période.'
       : !['cricket', 'exercices', 'resultats'].includes(fam) && !d.x.played ? `Aucun X01 ${sp === 'e' ? 'en solo' : ''} sur la période.` : '';
-  const detail = sp === 'e' ? `#/joueur/${encodeURIComponent(pid)}/entrainement` : `#/joueur/${encodeURIComponent(pid)}/parties`;
+  const detail = sp === 'e' ? `#/joueur/${encodeURIComponent(pid)}/entrainement` : `#/stats/${encodeURIComponent(pid)}`; // lot C1b : Stats › Parties sur ce joueur
   return `<div class="screen dash">${topBar('Stats', backFrom('#/'), `<a class="act" href="#/records/${sp}/${encodeURIComponent(pid)}">${ico('trophy')}</a>`)}
     <div class="dhead">${spaceSwitch(sp, k => `#/tableau/${k}/${encodeURIComponent(pid)}/${fam}`, 'sm')}${playerChips(sp, pid, base)}${periodSeg()}</div>
     ${tabs}
@@ -222,12 +226,14 @@ function dartText(d) {
 
 /** Fiche d'un indicateur : « p|e/joueur/clé ». */
 export function indicatorScreen(arg = '') {
-  const [sp0, pid0, key] = String(arg || '').split('/').map(decodeURIComponent);
+  const [sp0, pid0, key, via] = String(arg || '').split('/').map(decodeURIComponent);
   const sp = sp0 === 'e' ? 'e' : 'p';
   const pid = pickPlayer(sp, pid0);
   if (!pid) return noPlayer('Stats');
-  const d = dataOf(sp, pid);
-  const back = backFrom(`#/tableau/${sp}/${encodeURIComponent(pid)}`);
+  const fromStats = via === 'filtres' && sp === 'p'; // adresse …/<clé>/filtres : ouverte depuis une tuile de Stats › Parties
+  const flt = fromStats ? currentFilters() : null;
+  const d = dataOf(sp, pid, ui.period, flt);
+  const back = backFrom(fromStats ? '#/stats/parties' : `#/tableau/${sp}/${encodeURIComponent(pid)}`);
   const who = `${esc(playerById(pid).name).toUpperCase()} · ${SPACE[sp].toUpperCase()}`;
   if (key && key.startsWith('ex-')) return exerciseScreen(d, key.slice(3), back, who);
   const def = IND[key];
@@ -255,8 +261,8 @@ export function indicatorScreen(arg = '') {
   } else if (r) {
     lists = '';
   }
-  return `<div class="screen kfiche">${topBar(def.label, back, `<span class="act dim">${PERIODS.find(p => p[0] === ui.period)[1]}</span>`)}
-    <div class="pad">${hero}${chartSvg(ser, def.fmt || n1, def.dir || 1)}
+  return `<div class="screen kfiche">${topBar(def.label, back, fromStats ? '' : `<span class="act dim">${PERIODS.find(p => p[0] === ui.period)[1]}</span>`)}
+    <div class="pad">${fromStats ? `<p class="note">${esc(describeFilters(flt).join(' · ') || 'Toutes les parties')}</p>` : ''}${hero}${chartSvg(ser, def.fmt || n1, def.dir || 1)}
       ${def.info ? `<p class="note">${def.info}</p>` : ''}${lists}</div></div>`;
 }
 function exerciseScreen(d, key, back, who) {

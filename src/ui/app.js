@@ -26,6 +26,7 @@ import { actions as sheetActions } from './screens/printsheet.js';
 import { soireeScreen, actions as soireeActions } from './screens/soiree.js';
 import { settings2Screen } from './screens/settings.js';
 import { statsRoute } from './screens/statsentry.js';
+import { actions as statsPartiesActions } from './screens/statsparties.js';
 import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets } from './statsui.js';
 import { stats2Screen, rankingScreen, actions as stats2Actions } from './screens/v2/stats2.js';
 import { history2List, leaveHistory2, actions as history2Actions } from './screens/v2/history2.js';
@@ -116,7 +117,7 @@ const ACTIONS = {
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
   ...trainingActions, ...trainSortActions, ...trainStatsActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
-  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions,
+  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions,
 };
 const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...trainStatsInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
 

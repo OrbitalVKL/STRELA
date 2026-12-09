@@ -89,7 +89,7 @@ test('parties partagées : soirée visible chez l\'amie, à part sans elle, hors
     assert.equal(gb2.games.length, 1);
     assert.equal(gb2.friendGames.length, 1);
     // Étape 5 : stats de Guillaume chez B — ses deux parties (avec et sans Mathilde) ; sélecteur : moi, puis l'ami.
-    await B.page.evaluate(id => { location.hash = `#/stats/${id}`; }, friendA);
+    await B.page.evaluate(id => { location.hash = `#/joueur/${id}/parties`; }, friendA);
     await B.page.waitForSelector('.profile .phead'); // 0.24.0 : son profil, onglet Parties
     assert.match(await B.page.textContent('.phead'), /Guillaume[\s\S]*2\sparties/);
     assert.match(await B.page.textContent('.phead .pst'), /Ami/i);

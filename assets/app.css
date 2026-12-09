@@ -2631,3 +2631,76 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .sx-fold .fs .fsm { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: 0.02em; text-transform: none; overflow-wrap: anywhere; }
 .sx-fold .fs[aria-expanded="true"] .fsm { color: var(--inv-fg); opacity: 0.8; }
 .fold-body[hidden] { display: none; }
+
+/* Stats › Parties › joueur (lot C1b, maquette 02) : classes spx-, jetons seulement */
+.spx .pad { padding-bottom: 8px; }
+.spx .sec { display: flex; align-items: center; gap: 8px; margin: 22px 0 8px; }
+.spx .sec > span { flex: 1; }
+.spx .sec .ibtn { margin: 0; min-width: 44px; min-height: 44px; }
+.spx-ro { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
+.spx-ro .ico { width: 16px; height: 16px; flex: 0 0 auto; }
+.spx .card2 h2 .sub { font-size: 11px; color: var(--dim); font-weight: 600; letter-spacing: 0.04em; text-transform: none; }
+.spx .card2 h2 .ibtn { margin: 0 -10px 0 0; min-width: 44px; min-height: 44px; }
+.spx-tg { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin-right: -12px; border: 0; background: none; color: var(--fg); }
+.spx-tg .ico { width: 20px; height: 20px; }
+.spx .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 2px 0 8px; font-size: 12px; color: var(--dim); line-height: 1.5; overflow-wrap: anywhere; }
+.spx .meta b { color: var(--fg); font-weight: 700; }
+.spx .meta b.red { color: var(--red-text); }
+.spx .meta b.red .ico { width: 13px; height: 13px; vertical-align: -2px; }
+.spx .spx-win { margin-top: -4px; }
+.spx-tbl { margin-top: 2px; font-variant-numeric: tabular-nums; }
+.spx-hd, .spx-r { display: grid; grid-template-columns: 22px minmax(0, 1fr) 54px 54px 36px; align-items: center; column-gap: 6px; text-align: right; }
+.spx-hd { padding: 6px 0; border-bottom: var(--rule); font-size: 10px; font-weight: 700; color: var(--dim); letter-spacing: 0.06em; }
+.spx-hd span:first-child, .spx-hd span:nth-child(2), .spx-r .n, .spx-r .w { text-align: left; }
+.spx-r { min-height: 44px; border-bottom: var(--rule); color: var(--fg); text-decoration: none; font-size: 12.5px; }
+.spx-r:last-of-type { border-bottom: 0; }
+.spx-r:active { background: var(--fg); color: var(--bg); }
+.spx-r .w { min-width: 0; display: flex; }
+.spx-r .w .ell { min-width: 0; }
+.spx-r .w b { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; min-width: 0; }
+.spx-r .w b .ico { width: 12px; height: 12px; flex: 0 0 auto; color: var(--red-text); }
+.spx-r small { font-size: 9px; color: var(--dim); margin-left: 1px; }
+.spx-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: var(--dim); text-transform: uppercase; }
+.spx-leg { margin-top: 6px; font-size: 11px; }
+.spx-more { margin-top: 10px; min-height: 48px; }
+.spx .sx-fold .fold-body { padding-bottom: 12px; }
+.spx .sx-fold .sx-fold .fold { margin-top: 6px; }
+.spx-grid.kgrid { margin: 4px 0 0; }
+.spx-grid .ktile { position: relative; min-height: 112px; padding-right: 26px; }
+.spx-grid .ktile > b { font-size: 28px; }
+.spx-grid .ktile .ksrc { position: absolute; right: 8px; top: 10px; margin: 0; }
+.spx-grid .ktile .kd { margin-top: auto; padding-top: 6px; }
+.spx-grid .ktile .ktr + .kd { margin-top: auto; }
+.ktr.eq { color: var(--dim); }
+.defrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 4px; border: 0; background: none; color: var(--dim); font-size: 11.5px; text-align: left; }
+.defrow .ico { width: 16px; height: 16px; flex: 0 0 auto; }
+.defrow span { flex: 1; min-width: 0; }
+.spx-ibody { border: 0; padding: 0; }
+.spx-chart { position: relative; }
+.spx-chart svg { display: block; width: 100%; height: auto; }
+.spx-ln { fill: none; stroke: var(--dim); stroke-width: 2; }
+.spx-ax { stroke: var(--fg); }
+.spx-p { fill: var(--bg); stroke: var(--fg); stroke-width: 2.5; }
+.spx-pl { fill: var(--red); stroke: var(--fg); stroke-width: 2.5; }
+.spx-v { font-size: 11.5px; font-weight: 800; fill: var(--fg); font-family: var(--font); }
+.spx-d { font-size: 10.5px; fill: var(--dim); font-family: var(--font); }
+.spx-hit { position: absolute; top: 0; bottom: 0; width: 44px; }
+.spx-curve .note { text-align: center; }
+.spx-details .sx-fold .fold-body .kpis { margin-top: 10px; }
+.spx-details .sx-fold .fold-body .badges { margin-bottom: 10px; }
+.spx-rank, .spx-recs { list-style: none; margin: 6px 0 0; padding: 0; }
+.spx-rank li a, .spx-recs li a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 0; border-bottom: var(--rule); color: var(--fg); text-decoration: none; }
+.spx-rank li.me { font-weight: 800; }
+.spx-rank li.me .nm { text-decoration: underline; text-underline-offset: 3px; }
+.spx-rank .rk { width: 22px; font-weight: 800; }
+.spx-rank .nmc { flex: 1; min-width: 0; display: grid; }
+.spx-rank .nmc small, .spx-rank .meta2 small { font-size: 10.5px; color: var(--dim); overflow-wrap: anywhere; }
+.spx-rank .meta2 { display: grid; text-align: right; }
+.spx-recs .rl { flex: 1; min-width: 0; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.spx-recs small { font-size: 10.5px; color: var(--dim); }
+.spx-recs .ico { width: 16px; height: 16px; color: var(--dim); flex: 0 0 auto; }
+.spx-foot { height: 34px; }
+.spx-details .kpi small, .spx-details .kpi b, .spx-details .kpi .nm { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.spx-details .kpi.king { grid-column: 1 / -1; }
+.spx-last.closed { padding-bottom: 0; }
+.spx-last.closed h2 { margin-bottom: 0; border-bottom: 0; }

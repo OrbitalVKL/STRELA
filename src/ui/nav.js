@@ -37,8 +37,8 @@ const SUB_FAMILY = new Set(['entrainement', 'conseils', 'armurerie']);
 const family = h => {
   const parts = String(h).replace(/^#\/?/, '').split(/[/?]/);
   // Lot C1a : #/stats est l'entrée des Stats (sa propre famille) ; #/stats/parties et /entrainement mènent aux tableaux ;
-  // #/stats/<joueur> mène au profil (même famille).
-  if (parts[0] === 'stats' && parts[1]) return parts[1] === 'parties' || parts[1] === 'entrainement' ? 'tableau' : parts[1] === 'essai' ? 'stats' : 'joueur';
+  // #/stats/<joueur> mène à Stats › Parties sur ce joueur (lot C1b : même famille que #/stats/parties).
+  if (parts[0] === 'stats' && parts[1]) return parts[1] === 'essai' ? 'stats' : 'tableau';
   const f = SUB_FAMILY.has(parts[0]) && parts[1] ? `${parts[0]}/${parts[1]}` : parts[0];
   return FAMILY_ALIAS[f] || f;
 };

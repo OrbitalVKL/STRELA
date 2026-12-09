@@ -47,10 +47,10 @@ test('Stats : entrée, cartes, retour, filtres mémorisés, bloc replié', { ski
     assert.match(await page.innerText('.sx-entry.train'), /Aucune séance/);
     for (const el of await page.$$('.sx-entry')) assert.ok((await el.boundingBox()).height >= 44);
 
-    // Carte PARTIES → l'écran existant (tableau), puis retour → l'entrée.
+    // Carte PARTIES → Stats › Parties (lot C1b), puis retour → l'entrée.
     await page.click('.sx-entry.soiree');
-    await page.waitForSelector('.dash .kgrid');
-    assert.match(await hash(page), /^#\/tableau\/p\//);
+    await page.waitForSelector('.spx .spx-grid');
+    assert.equal(await hash(page), '#/stats/parties');
     await page.click('header.top a.back');
     await page.waitForSelector('.sx-entries');
     assert.equal(await hash(page), '#/stats');
@@ -61,7 +61,7 @@ test('Stats : entrée, cartes, retour, filtres mémorisés, bloc replié', { ski
     // Les anciens liens vers un joueur marchent toujours.
     const pid = await idb(page, 'players', rows => rows.find(p => p.name === 'Patrick').id);
     await page.evaluate(i => { location.hash = `#/stats/${i}`; }, pid);
-    await page.waitForFunction(() => /^#\/joueur\//.test(location.hash));
+    await page.waitForFunction(() => location.hash === '#/stats/parties'); // lot C1b
 
     // Banc d'essai : ligne d'état par défaut, RÉINITIALISER grisé, pas de marque rouge.
     await page.evaluate(() => { location.hash = '#/stats/essai'; });

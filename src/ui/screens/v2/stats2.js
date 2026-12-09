@@ -19,6 +19,7 @@ import { onesOf } from '../../../engine/soiree.js';
 import { VERSUS_METRICS, versusOf, formOfEvening, eveningText, summaryLine } from '../../../engine/evolution.js';
 import { trend } from '../../../engine/trends.js';
 import { summaryHtml, arrow } from '../../evolution.js';
+import { setPickedPlayer } from '../../statsui.js';
 
 const dec1 = v => (v === null || v === undefined || Number.isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
 const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
@@ -251,7 +252,7 @@ export function drinksLevelsLine(lv) {
   }
   return parts.length ? `<p class="note">${parts.join(' ; ')}.</p>` : '';
 }
-function drinksBlock(games, pid) {
+export function drinksBlock(games, pid) {
   const mine = games.filter(g => g.config.players.includes(pid));
   if (!mine.some(g => (g.drinks && g.drinks[pid] && g.drinks[pid].length) || (g.drinksBefore && g.drinksBefore[pid]))) return '';
   const lv = averageByDrinks(mine.map(g => ({ state: gameState(g), game: g })), pid);
@@ -277,14 +278,14 @@ export function bestList(games, pid, n = 10) {
       <span class="dl">${when(x.g.startedAt)}</span><span class="g">${x.g.config.startScore}</span>${ico('chev')}</a></li>`).join('')}</ol>`;
 }
 
-function worstPerGame(rows) {
+export function worstPerGame(rows) {
   return `<ul class="worst">${rows.slice(0, 30).map(r => `<li><a href="#/partie/${esc(r.gameId)}"><span class="d">${when(r.at)}</span><span class="g">${r.startScore}</span>
       <span class="w"><small>PIRE</small><b>${r.worst}</b></span><span class="bv"><small>MEILL.</small><b>${r.best}</b></span>${ico('chev')}</a></li>`).join('')}</ul>
     ${rows.length > 30 ? '<p class="note">Les 30 parties les plus récentes de la période.</p>' : ''}`;
 }
 
 /** Secteurs les plus touchés : tableau S / D / T / total (les 8 premiers, puis le bull). */
-function sectorTable(seg) {
+export function sectorTable(seg) {
   const rows = [];
   for (let i = 1; i <= 20; i++) rows.push({ k: String(i), s: seg[i][0], d: seg[i][1], t: seg[i][2] });
   rows.sort((a, b) => (b.s + b.d + b.t) - (a.s + a.d + a.t));
@@ -297,8 +298,8 @@ function sectorTable(seg) {
 
 // ------------------------------------------------------------------ écran Stats (joueur)
 /** Lot 10 : chiffres du Cricket du joueur sur la période (à part des chiffres X01), ou '' s'il n'en a pas joué. */
-function cricketBlock(pid) {
-  const c = cricketPlayerStats(bySource(inPeriod(allCkGames(), currentPeriod())), pid);
+export function cricketBlock(pid, ckGames = bySource(inPeriod(allCkGames(), currentPeriod()))) {
+  const c = cricketPlayerStats(ckGames, pid);
   if (!c.played) return '';
   const mpr = c.mpr === null ? '—' : (Math.round(c.mpr * 100) / 100).toFixed(2).replace('.', ',');
   return `${sec('Cricket', 'cricket')}
@@ -329,7 +330,8 @@ export function stats2Screen(id) {
   if (!players.length) return `<div class="screen">${topBar('Stats', '#/')}<div class="empty"><div class="big">AUCUN JOUEUR</div></div></div>`;
   const me = profilePlayer();
   const pid = id && store.players.some(p => p.id === id) ? id : me && players.some(p => p.id === me.id) ? me.id : players[0].id;
-  go(`#/joueur/${pid}/parties`, { replace: true });
+  setPickedPlayer(pid); // lot C1b : #/stats/<joueur> ouvre Stats › Parties sur ce joueur
+  go('#/stats/parties', { replace: true });
   return '';
 }
 
@@ -381,21 +383,25 @@ function formHtml(games, pid) {
     <p class="note">${esc(eveningText(f))}</p>`;
 }
 
-/** Face aux autres : les chiffres qui se comparent, ce joueur et ses amis liés (ou moi, pour un ami). */
-function versusFold(games, pid) {
+/** Face aux autres : les chiffres qui se comparent, ce joueur et ses amis liés (ou moi, pour un ami). { summary, body } ou null. */
+export function versusBody(games, pid) {
   const p = playerById(pid);
   const me = profilePlayer();
   const others = p.friend ? (me && me.id !== pid ? [me] : []) : store.players.filter(q => q.friend && q.id !== pid && !q.archived);
   const cols = [p, ...others].map(q => ({ q, v: versusOf(playerStats(games, q.id)) })).filter((c, i) => i === 0 || c.v.played);
-  if (cols.length < 2) return '';
+  if (cols.length < 2) return null;
   const shown = cols.slice(0, 3);
   const best = m => { const vs = shown.map(c => c.v[m.k]).filter(v => v !== null && v !== undefined); return vs.length ? (m.dir > 0 ? Math.max(...vs) : Math.min(...vs)) : null; };
   const f = m => (m.fmt === 'pct' ? pct : m.fmt === 'int' ? v => (v === null || v === undefined ? '—' : String(v)) : avg);
-  return pfold('pp-versus', p.friend ? 'Face à moi' : 'Face à mes amis', shown.slice(1).map(c => c.q.name).join(', '), `
+  return { title: p.friend ? 'Face à moi' : 'Face à mes amis', summary: shown.slice(1).map(c => c.q.name).join(', '), body: `
     ${infoBox('versus', `Sur les parties de la période (celles jouées ensemble et celles de chacun chez lui) : ${VERSUS_METRICS.map(m => `<b>${esc(m.label)}</b> : ${esc(m.info)}`).join(' ')} En gras : le meilleur de la ligne.`)}
     <table class="sectab vstab"><thead><tr><th>${infoBtn('versus')}</th>${shown.map(c => `<th class="ell">${esc(c.q.name)}</th>`).join('')}</tr></thead><tbody>
     ${VERSUS_METRICS.map(m => { const b = best(m); return `<tr data-k="${m.k}"><th>${esc(m.label)}</th>${shown.map(c => `<td${c.v[m.k] !== null && c.v[m.k] === b && shown.length > 1 ? ' class="vbest"' : ''}>${f(m)(c.v[m.k])}</td>`).join('')}</tr>`; }).join('')}
-    <tr><th>Parties</th>${shown.map(c => `<td>${c.v.played}</td>`).join('')}</tr></tbody></table>`);
+    <tr><th>Parties</th>${shown.map(c => `<td>${c.v.played}</td>`).join('')}</tr></tbody></table>` };
+}
+function versusFold(games, pid) {
+  const v = versusBody(games, pid);
+  return v ? pfold('pp-versus', v.title, v.summary, v.body) : '';
 }
 
 export function playerGamesHtml(pid) {
@@ -481,7 +487,7 @@ export function defisOf(games, pid) {
 }
 
 /** Lot 7.8 : fléchettes du joueur dans le 1, et le détenteur du classement « le plus de 1 » (roi des uns). */
-function onesKpi(games, pid, st) {
+export function onesKpi(games, pid, st) {
   const mine = onesOf(st);
   const rows = rankingData(games).filter(r => r.vals.ones > 0).sort((a, b) => b.vals.ones - a.vals.ones || b.s.played - a.s.played);
   const king = rows[0] || null;

@@ -97,7 +97,7 @@ test('profil : statut, onglets, MODIFIER, anciennes adresses, badges en vitrine 
 
     // Anciennes adresses : Stats d'un joueur et stats d'entraînement mènent à son profil.
     await page.evaluate(i => { location.hash = `#/stats/${i}`; }, alpha.id);
-    await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, alpha.id);
+    await page.waitForFunction(() => location.hash === '#/stats/parties'); // lot C1b : l'ancien lien mène à Stats › Parties
     await page.evaluate(() => { location.hash = '#/entrainement/stats'; });
     await page.waitForFunction(() => /^#\/joueur\/[^/]+\/entrainement$/.test(location.hash));
     await page.waitForSelector('.profile .trstats');

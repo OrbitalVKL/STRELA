@@ -86,6 +86,10 @@ export function pickedPlayer() {
   const me = profilePlayer();
   return (me && list.find(x => x.id === me.id)) || list[0] || null;
 }
+/** Choisit le joueur affiché (lien d'un profil, d'un classement…) ; sans effet si l'identifiant est inconnu. */
+export function setPickedPlayer(id) { if (statsPlayers().some(p => p.id === id)) ui.player = id; }
+/** Le bloc replié `key` est-il ouvert ? (pour les blocs dessinés hors de `detailFold`). */
+export const isFoldOpen = key => ui.folds.has(key);
 /** Bouton compact de la barre de titre : avatar et chevron (le profil principal porte son étoile dans la liste). À donner à `topBar` comme action. */
 export function playerPicker() {
   const p = pickedPlayer();
@@ -148,11 +152,11 @@ export const actions = {
     if (open) ui.folds.add(key); else ui.folds.delete(key);
     const wrap = el && el.closest('.sx-fold');
     if (!wrap) { refresh(); return; }
-    el.setAttribute('aria-expanded', String(open));
+    el.setAttribute(el.classList.contains('ibtn') ? 'aria-pressed' : 'aria-expanded', String(open));
     const body = wrap.querySelector('.fold-body');
     if (body) body.hidden = !open;
     const old = el.querySelector('svg:last-child');
-    if (old) old.outerHTML = ico(open ? 'up' : 'down');
+    if (old && !el.classList.contains('ibtn')) old.outerHTML = ico(open ? 'up' : 'down');
   },
 };
 /** Champs date de la plage : un jour entier chacun (début 00:00, fin 23:59). */
