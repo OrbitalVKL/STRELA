@@ -1409,3 +1409,13 @@ Liste complète des routes redirigées, fichiers supprimés et informations dép
   Badges ; « Voir ses stats d'entraînement » aussi pour un ami.
 - Tests : `routes-redirections` (table, retour, pas de boucle), `indicateur-unique` (accueil Entraînement, profil, Exercices avec Exporter, Parties solo avec
   Records), `stats-entrainement-parties-parcours` et `stats-entrainement-parcours` (blocs, exports) ; anciens parcours de l'onglet réécrits sur Stats › Entraînement.
+
+## Version 0.30.1 (09/12 : retour dans les Stats)
+
+- Demande de Guillaume : depuis Stats › Parties ou Stats › Entraînement, le retour ne doit plus ramener à l'accueil.
+- nav.js : toutes les adresses `#/stats…` forment une seule famille, avec leur arbre (`statsKey`, `statsParent`) :
+  `#/stats` → `/parties`, `/entrainement` → `/exercices`, `/parties`. `statsBack()` donne le lien Retour : l'écran par lequel on
+  est entré dans les Stats revient d'où on l'a ouvert (classement, soirée, accueil de l'entraînement…), sauf depuis l'accueil ;
+  sinon on remonte d'un cran. Un seul mode allumé : l'entrée des Stats (une seule carte) est sautée.
+- app.js : chaque page des Stats compte comme un écran pour le défilement (avancer repart du haut, remonter reprend la position).
+- Test : tests/retour-stats-parcours.test.js. Aucune migration.

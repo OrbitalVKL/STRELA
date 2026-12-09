@@ -10,7 +10,7 @@
 // Un chiffre n'apparaît qu'une fois par écran : le résumé d'un bloc replié disparaît quand il est ouvert (detailFold).
 import { allTrainings, allGames, anySetById, setsOfPlayer, saveSetting, playerById } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
-import { backFrom, refresh, go } from '../nav.js';
+import { statsBack, refresh, go } from '../nav.js';
 import { EXERCISES, levelOf, LEVELS, goalOf } from '../../engine/training.js';
 import { FUN_KEYS } from '../../engine/fun.js';
 import { gameState } from '../../engine/stats.js';
@@ -94,13 +94,13 @@ function trainFilterInfo(c) {
 function head(c, title) {
   const info = trainFilterInfo(c);
   return {
-    top: topBar(title, backFrom('#/stats'), playerPicker({ train: true })),
+    top: topBar(title, statsBack(), playerPicker({ train: true })),
     bar: statsFilterBar({ train: info }),
     sheets: `${filtersSheet({ train: info })}${playerSheet({ train: true })}`,
     note: c.p.friend ? `<p class="note spx-ro">${ico('players')} Ami · lecture seule : ses séances, tes filtres.</p>` : '',
   };
 }
-const noPlayer = title => `<div class="screen">${topBar(title, backFrom('#/stats'))}<div class="empty"><div class="big">AUCUN JOUEUR</div><a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a></div></div>`;
+const noPlayer = title => `<div class="screen">${topBar(title, statsBack())}<div class="empty"><div class="big">AUCUN JOUEUR</div><a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a></div></div>`;
 
 // ------------------------------------------------------------------ entrée #/stats/entrainement
 const minutes = list => Math.round(list.reduce((a, r) => a + (r.endedAt > r.startedAt ? r.endedAt - r.startedAt : 0), 0) / 60000);
@@ -391,7 +391,7 @@ function soloHead(c, title) {
   const sets = setsOfPlayer(c.pid).map(x => ({ id: x.id, name: x.name }));
   const solo = { sets, kind: c.kind, set: c.f.set === 'tous' ? 'tous les jeux' : setName(c.f.set) };
   return {
-    top: topBar(title, backFrom('#/stats/entrainement'), playerPicker({ train: true })),
+    top: topBar(title, statsBack(), playerPicker({ train: true })),
     bar: statsFilterBar({ solo }),
     sheets: `${filtersSheet({ solo })}${playerSheet({ train: true })}`,
     note: c.p.friend ? `<p class="note spx-ro">${ico('players')} Ami · lecture seule : ses parties solo, tes filtres.</p>` : '',
