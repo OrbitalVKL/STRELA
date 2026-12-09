@@ -2,8 +2,10 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
-  { v: '0.29.0', date: '2026-12-09', title: 'Stats › Entraînement : Exercices', items: [
-    'Stats › Entraînement : Exercices (précision, groupement, dans la cible, la dernière séance comparée à ton habitude, courbe, niveau, badges, carte de chaleur) et Parties solo, avec tes filtres de période, d\'exercice et de jeu de fléchettes ; la page détaillée des parties solo arrive au prochain lot.',
+  { v: '0.29.0', date: '2026-12-09', title: 'Stats › Entraînement : Exercices et Parties solo', items: [
+    'Stats › Entraînement : Exercices (précision, groupement, dans la cible, la dernière séance comparée à ton habitude, courbe, niveau, badges) avec tes filtres de période, d\'exercice et de jeu de fléchettes.',
+    'Parties solo : X01 (départ 101 à 701) ou Cricket, ta dernière séance, tes chiffres comparés à ton habitude, la courbe, la carte de chaleur, les jeux de cible et leurs badges. La carte de chaleur et les triples ne sont plus sur les exercices (la cible y est imposée).',
+    'Une partie solo s\'ouvre comme une partie : résumé en tuiles contre ton habitude, carte de chaleur, tour par tour replié, parties de la séance d\'un geste ; note, mise de côté et suppression sous « Note et autres actions ».',
   ] },
   { v: '0.28.0', date: '2026-12-09', title: 'La soirée parle comme les Stats', items: [
     'Stats réorganisées : Parties, avec sa fiche joueur ; Historique et Séances sont dedans.',

@@ -272,6 +272,7 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 - **0.29.0** : `#/stats/entrainement` (+ `/exercices`, `/parties` minimal), src/engine/statsentrainement.js, src/ui/screens/statsentrainement.js ;
   décisions : docs/decisions-refonte-stats.md « Lot D1 ». `trainstats.js`, `#/tableau/e`, `#/seances` restent jusqu'à D3. Suite : D2 (Parties solo,
   fiche d'une séance solo), D3 (ménage, exports, Records fusionnés).
+- **D2** (09/12) : Parties solo (src/engine/statssolo.js) et fiche d'une partie solo (resume.js › 10 tuiles) faites ; décisions « Lot D2 ». Reste D3.
 
 ## État (version 0.27.4 : lots C2 et C3 — résumé de partie, clôture automatique)
 

@@ -43,6 +43,10 @@ import { label, defOf } from '../../engine/glossary.js';
 import { previousSessions } from '../../engine/habit.js';
 import { heatScale } from '../heat.js';
 import { featChips } from '../trainhonours.js';
+import { asGame } from '../../engine/indicators.js';
+import { sessionDayKey } from '../../engine/statsparties.js';
+import { resumeHtml } from './resume.js';
+import { detailFold, openFold } from '../statsui.js';
 
 const dec1 = v => (v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
 const pctOf = v => (v === null || v === undefined ? '—' : `${Math.round(v * 100)} %`);
@@ -860,6 +864,19 @@ function goalLine(r, a) {
   return g ? `<p class="goalline${ok ? ' ok' : ''}"><small>OBJECTIF · NIVEAU ${LEVELS[level]}</small><b>${esc(g)}</b><span>${ok === null ? 'séance incomplète' : ok ? '✓ TENU' : 'pas encore'}</span></p>` : '';
 }
 
+/** Tableau des manches d'un jeu en solo (et, au Cricket, marques par cible). */
+function gameLegsHtml(x) {
+  return x.game === 'x01'
+    ? `<table class="sectab trtab"><thead><tr><th>Manche</th><th>Fléchettes</th><th>Moyenne</th><th>Finition</th></tr></thead><tbody>${x.legs.map(l => `<tr><th>${l.number}</th><td>${l.darts}</td><td>${dec1(l.average)}</td><td>${l.done ? l.finish : '—'}</td></tr>`).join('')}</tbody></table>`
+    : `<table class="sectab trtab"><thead><tr><th>Manche</th><th>Volées</th><th>Fléchettes</th><th>MPR</th></tr></thead><tbody>${x.legs.map(l => `<tr><th>${l.number}${l.done ? '' : ' …'}</th><td>${l.rounds}</td><td>${l.darts}</td><td>${dec2(l.mpr)}</td></tr>`).join('')}</tbody></table>
+       <div class="sec">Marques par cible</div><div class="clockg">${CRICKET_TARGETS.map(t => `<span><small>${t === 25 ? 'B' : t}</small><b>${x.marksByTarget[t]}</b></span>`).join('')}</div>`;
+}
+/** Chiffres par jeu de fléchettes d'un jeu en solo (vide si le jeu n'a pas changé). */
+function gameBySetHtml(x) {
+  return x.bySet ? `<div class="sec">Par jeu de fléchettes</div><table class="sectab trtab"><thead><tr><th>Jeu</th><th>Fléchettes</th><th>${x.game === 'x01' ? 'Moyenne' : 'MPR'}</th><th>Triples</th><th>Dans un double</th></tr></thead><tbody>
+    ${x.bySet.map(y => `<tr><th class="ell">${esc(y.setId ? (anySetById(y.setId) || { name: 'Jeu inconnu' }).name : 'Sans jeu noté')}</th><td>${y.darts}</td><td>${x.game === 'x01' ? dec1(y.value) : dec2(y.value)}</td><td>${pctOf(y.triples / y.n)}</td><td>${pctOf(y.doubles / y.n)}</td></tr>`).join('')}</tbody></table>` : '';
+}
+
 /** Analyse d'un jeu en solo (0.14.0) : chiffres du jeu, conseils, carte de chaleur, manches, par jeu de fléchettes. */
 function gameAnalysisHtml(r, a, key) {
   const x = a.extra;
@@ -890,12 +907,8 @@ function gameAnalysisHtml(r, a, key) {
   kpis.push(k('off', label('misses'), String(a.off)));
   if (kpis.length % 2 === 0) kpis.push(k('pts', 'Points marqués', String(r.darts.reduce((n, d) => n + pointsOf(d), 0))));
   const hb = heatBoard(r.darts, 260);
-  const legs = x.game === 'x01'
-    ? `<table class="sectab trtab"><thead><tr><th>Manche</th><th>Fléchettes</th><th>Moyenne</th><th>Finition</th></tr></thead><tbody>${x.legs.map(l => `<tr><th>${l.number}</th><td>${l.darts}</td><td>${dec1(l.average)}</td><td>${l.done ? l.finish : '—'}</td></tr>`).join('')}</tbody></table>`
-    : `<table class="sectab trtab"><thead><tr><th>Manche</th><th>Volées</th><th>Fléchettes</th><th>MPR</th></tr></thead><tbody>${x.legs.map(l => `<tr><th>${l.number}${l.done ? '' : ' …'}</th><td>${l.rounds}</td><td>${l.darts}</td><td>${dec2(l.mpr)}</td></tr>`).join('')}</tbody></table>
-       <div class="sec">Marques par cible</div><div class="clockg">${CRICKET_TARGETS.map(t => `<span><small>${t === 25 ? 'B' : t}</small><b>${x.marksByTarget[t]}</b></span>`).join('')}</div>`;
-  const bySet = x.bySet ? `<div class="sec">Par jeu de fléchettes</div><table class="sectab trtab"><thead><tr><th>Jeu</th><th>Fléchettes</th><th>${x.game === 'x01' ? 'Moyenne' : 'MPR'}</th><th>Triples</th><th>Dans un double</th></tr></thead><tbody>
-    ${x.bySet.map(y => `<tr><th class="ell">${esc(y.setId ? (anySetById(y.setId) || { name: 'Jeu inconnu' }).name : 'Sans jeu noté')}</th><td>${y.darts}</td><td>${x.game === 'x01' ? dec1(y.value) : dec2(y.value)}</td><td>${pctOf(y.triples / y.n)}</td><td>${pctOf(y.doubles / y.n)}</td></tr>`).join('')}</tbody></table>` : '';
+  const legs = gameLegsHtml(x);
+  const bySet = gameBySetHtml(x);
   // Lot 9.5 (C2) : en tête, le nombre de volées et de fléchettes (celles du moteur : un bust à la 1re fléchette est une
   // volée d'une fléchette) ; sous la cible, la grille des volées (fléchettes, total, reste, bust).
   const vols = sessionVolleysSafe(r).volleys;
@@ -1111,6 +1124,54 @@ function managePanel(r) {
     </div></div>` : ''}`;
 }
 
+/**
+ * Lot D2 (maquette 05c) : la fiche d'une partie solo (X01 ou Cricket en mode « jeu ») se lit comme celle d'une partie : navigation
+ * entre les parties de la séance (le jour), réglages, résumé en tuiles contre l'habitude (resume.js, 10 tuiles en X01), carte de chaleur,
+ * tour par tour replié (chaque volée ouvre sa source `#/entrainement/seance/<id>/v<n>`), puis les détails qui existaient déjà (coach,
+ * évolution, manches, jeux de fléchettes, défis) repliés ; note, mise de côté, reprise et suppression sous « Autres actions ».
+ */
+function soloDetailHtml(r, a) {
+  const kind = r.exercise, cricket = kind === 'cricket', x = a.extra;
+  const g = asGame(r);
+  const counted = countedTrainings(allTrainings());
+  const hist = counted.filter(t => t.player === r.player && t.exercise === kind && t.darts.length).map(asGame).filter(Boolean);
+  if (g && !hist.some(h => h.id === g.id)) hist.push(g); // une séance mise de côté se compare quand même à ses devancières
+  const day = sessionDayKey(r.startedAt);
+  const sibs = counted.filter(t => t.player === r.player && isGameSession(t) && t.darts.length && sessionDayKey(t.startedAt) === day);
+  if (!sibs.some(t => t.id === r.id)) sibs.push(r);
+  sibs.sort((p, q) => p.startedAt - q.startedAt);
+  const at = sibs.findIndex(t => t.id === r.id);
+  const hm = ms => { const d = new Date(ms), z = n => String(n).padStart(2, '0'); return `${z(d.getHours())}:${z(d.getMinutes())}`; };
+  const end = Math.max(...sibs.map(t => (Number.isFinite(t.endedAt) ? t.endedAt : t.startedAt)));
+  const arrow = (t, name, icon) => (t ? `<a class="btn ghost sxs-arr" href="#/entrainement/seance/${esc(t.id)}" aria-label="${name}">${ico(icon)}</a>` : `<span class="btn ghost sxs-arr" aria-hidden="true" style="visibility:hidden"></span>`);
+  const nav = sibs.length > 1 ? `<div class="sxs-nav" data-block="seance-nav">${arrow(sibs[at - 1], 'Partie précédente de la séance', 'chev')}<div><b>PARTIE ${at + 1} SUR ${sibs.length}</b><small>séance de ${hm(sibs[0].startedAt)} à ${hm(end)}</small></div>${arrow(sibs[at + 1], 'Partie suivante de la séance', 'chev')}</div>` : '';
+  const cfg = cleanGame(kind, r.game) || {};
+  const min = Number.isFinite(r.endedAt) && r.endedAt > r.startedAt ? Math.max(1, Math.round((r.endedAt - r.startedAt) / 60000)) : null;
+  const rows = [['Durée', min ? `${min} min` : '—'], ['Jeu de fléchettes', setsText(r)], ...(cricket ? [] : [['Départ', String(cfg.startScore || '—')], ['Sortie', cfg.outMode === 'single' ? 'Simple' : 'Double']]),
+    ['Manches', plural(cfg.legs || 1, 'manche', 'manches')], ['Mode', `Solo · ${cricket ? 'Cricket' : 'X01'}`]];
+  const info = `<dl class="sxs-info">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+  const resume = g ? resumeHtml(g, { cricket, winnerId: null, solo: true, history: hist }) : '';
+  // Tour par tour : replié, ouvert d'office quand on arrive sur une volée précise (lien d'une stat).
+  const vols = sessionVolleysSafe(r).volleys;
+  if (volSel && volSel.id === r.id) openFold('sd-tour');
+  const tour = vols.length ? detailFold('sd-tour', 'Tour par tour', `${plural(vols.length, 'volée', 'volées')} · touchez une volée pour la voir sur la cible`, `<div class="trvols">${volleyGrid(r)}</div>`) : '';
+  const offs = vols.flatMap(v => v.darts.map((d, k) => (d.segment === 0 ? `<li><b>V${v.n}</b> · fléchette ${k + 1} <span class="dim">hors cible · 0 point</span></li>` : null)).filter(Boolean));
+  const offBlock = offs.length ? detailFold('sd-off', 'Impacts hors cible', plural(offs.length, 'fléchette', 'fléchettes'), `<ul class="sxs-off">${offs.join('')}</ul>`) : '';
+  const kp = (kk, lab, v) => `<div class="kpi" data-k="${kk}"><small>${lab}</small><b>${v}</b></div>`;
+  const kpis = cricket
+    ? [kp('rounds', 'Volées', String(x.legs.reduce((n, l) => n + l.rounds, 0))), kp('triples', label('tripleRate'), pctOf(x.tripleRate)), kp('doubles', label('doubleHitRate'), pctOf(x.doubleRate)), kp('bulls', `${label('bulls')} (25 · 50)`, String(x.bulls)), kp('off', label('misses'), String(a.off))]
+    : [kp('off', label('misses'), String(a.off)), kp('pts', 'Points marqués', String(r.darts.reduce((n, d) => n + pointsOf(d), 0)))];
+  const defis = x.defis && x.defis.length ? `<p class="note">Défis réussis : ${x.defis.filter(d => d.ok).length} sur ${x.defis.length}.</p>` : '';
+  const more = `<div class="kpis">${kpis.join('')}</div>${defis}${goalLine(r, a)}
+    ${!cricket ? x01EvolutionHtml(r, previousSame(r), 'detail', ['avg', 'best', 'worst', 'busts', 'finRate', 'finishDarts']) : ''}
+    <div class="sec">Analyse du coach${infoBtn('tr-an-detail')}</div>${infoBox('tr-an-detail', 'Les messages du coach sur cette partie : résultat, finition, triples, busts, défis.')}${messagesHtml(a)}
+    <div class="sec">Manches</div>${gameLegsHtml(x)}${gameBySetHtml(x)}`;
+  const moreFold = detailFold('sd-plus', 'Évolution, coach et manches', `${plural(x.legs.length, 'manche', 'manches')} · conseils du coach`, more);
+  if ((detPanel && detPanel.id === r.id) || (r.stopped && !trainingState(r, r.darts).done)) openFold('sd-actions'); // confirmation en cours, ou séance à reprendre : l'action reste visible // une confirmation en cours doit rester visible
+  const actions = detailFold('sd-actions', 'Note et autres actions', 'note · jeu · mettre de côté · reprendre · supprimer', managePanel(r));
+  return { top: `${nav}${info}${resume}`, body: `${tour}${offBlock}${moreFold}`, actions };
+}
+
 export function trainingDetail(arg) {
   // 0.26.0 : « /v<n> » ouvre la séance sur sa n-ième volée (depuis une stat, un record, un point de courbe).
   const m = /^(.+)\/v(\d+)$/.exec(arg);
@@ -1124,13 +1185,15 @@ export function trainingDetail(arg) {
   if (store.tr && store.tr.id === id) { go(trState().done ? '#/entrainement/fin' : '#/entrainement/jeu', { replace: true }); return ''; }
   if (detPanel && detPanel.id !== id) detPanel = null;
   const a = analyze(r);
+  const solo = a.game ? soloDetailHtml(r, a) : null; // lot D2 : un jeu en solo se lit comme une partie
   return `<div class="screen trend">${topBar('Séance', backFrom('#/entrainement'))}
     <div class="pad">
       <div class="trhead"><b>${esc(sessionTitle(r))}</b><span>${esc(playerById(r.player).name)} · ${esc(setsText(r))} · ${when(r.startedAt)}${r.stopped ? ' · arrêtée avant la fin' : ''}</span>
         ${r.excluded ? '<span class="excl-tag">MISE DE CÔTÉ · HORS STATS</span>' : ''}</div>
-      ${analysisHtml(r, a, 'detail')}
+      ${solo ? solo.top : analysisHtml(r, a, 'detail')}
+      ${solo ? solo.body : ''}
       ${featChips(r)}
-      ${managePanel(r)}
+      ${solo ? solo.actions : managePanel(r)}
     </div></div>`;
 }
 

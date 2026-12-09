@@ -20,6 +20,8 @@ test('stats contextuelles : X01 solo, exercice à cible, multijoueur', { skip, t
 
     // X01 en solo : fiche Évolution (flèches, résumé en clair, paliers), pas de précision ni de dérive.
     let t = await text('tr-seance-x01');
+    await page.click('[data-act="sx-fold"][data-arg="sd-plus"]'); // lot D2 : l'Évolution est dans un bloc replié
+    t = await page.innerText('#app');
     assert.match(t, /ÉVOLUTION/);
     assert.ok(await page.locator('.evl li .evd').count(), 'chiffres comparés (la moyenne est en tuile, plus dans l\'Évolution)');
     assert.match(t, /moins de 20[\s\S]*20 à 39[\s\S]*40 à 59[\s\S]*60 et plus/);

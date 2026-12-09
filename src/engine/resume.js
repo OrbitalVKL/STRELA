@@ -105,7 +105,7 @@ const X01_SOLO_TILES = [
     extra: (g, pid) => (statsOf(g, pid).busts ? `${bustPoints(g, pid)} pts` : null) },
   X01_TILES[2],
   X01_TILES[3],
-  X01_TILES[5],
+  { ...X01_TILES[5], extra: (g, pid) => { const s = statsOf(g, pid); return s.checkoutChances ? `${s.checkouts}/${s.checkoutChances}` : null; } },
   { k: 'tons', ind: 'tons', term: 'tons', fmt: 'int', dir: 1, eps: 0.05, word: 'les grosses volées', val: (g, pid) => { const s = statsOf(g, pid); return s.darts ? s.ton + s.ton40 + s.max : null; } },
 ];
 

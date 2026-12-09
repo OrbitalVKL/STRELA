@@ -78,7 +78,7 @@ test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fi
     const pairs = await pairsOf(page);
     assert.ok(pairs.length >= 8, `${pairs.length} paires`);
     assert.equal(new Set(pairs).size, pairs.length, `paire répétée : ${pairs.filter((x, i) => pairs.indexOf(x) !== i)}`);
-    for (const k of ['tendances par exercice', 'dernier et meilleur', 'par jeu de fléchettes', 'niveau et séances tenues', 'carte de chaleur', 'courbe d\'un chiffre']) {
+    for (const k of ['tendances par exercice', 'dernier et meilleur', 'par jeu de fléchettes', 'niveau et séances tenues', 'courbe d\'un chiffre']) {
       assert.ok((await page.innerText('.spx-details')).toLowerCase().includes(k), `bloc ${k}`);
     }
 
@@ -106,9 +106,13 @@ test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fi
 
     // Période sans séance : état vide avec réinitialisation.
     await page.evaluate(() => { location.hash = '#/stats/entrainement/parties'; });
-    await page.waitForSelector('[data-block="bientot"]');
+    await page.waitForSelector('.sxe[data-space="parties-solo"]');
     assert.ok(await page.locator('a[href="#/seances"]').count() >= 1, 'Parties solo : renvoi vers les séances');
-    assert.match(await page.innerText('[data-block="bientot"]'), /bientôt/);
+    // La carte de chaleur est celle des jeux : elle n'est plus sur Exercices (règle 0.14.0).
+    await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
+    await page.waitForSelector('.sxe[data-space="exercices"]');
+    await openAll(page);
+    assert.equal(await page.locator('.spx-details .heatbox').count(), 0, 'pas de carte de chaleur sur Exercices');
 
     // Ami : lecture seule, ses séances, pas de bouton S'ENTRAÎNER ; lien direct vers un joueur.
     await page.evaluate(id => { location.hash = `#/stats/entrainement/${id}`; }, ami.id);

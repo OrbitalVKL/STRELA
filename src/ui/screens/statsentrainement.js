@@ -476,7 +476,7 @@ function triplesBlock(c) {
   const part = m => sd.darts.filter(d => d.multiplier === m && d.segment > 0).length;
   const t = part(3), d2 = part(2), off = sd.darts.filter(d => d.segment === 0).length;
   const body = `${srcSwitch(sd)}<div class="kpis">${kpi('triples', label('tripleRate'), `${Math.round((t / n) * 100)} %<small> · ${t} fl.</small>`)}${kpi('doubles', label('doubleHitRate'), `${Math.round((d2 / n) * 100)} %<small> · ${d2} fl.</small>`)}
-      ${kpi('offRate', label('offRate'), `${Math.round((off / n) * 100)} %<small> · ${off} fl.</small>`)}${kpi('darts', label('darts'), String(n))}</div>
+      ${kpi('offRate', label('offRate'), `${Math.round((off / n) * 100)} %<small> · ${off} fl.</small>`)}${c.kind === 'cricket' && sd.src === 'solo' ? '' : kpi('darts', label('darts'), String(n))}</div>
     <p class="note">Sur un jeu on vise comme en partie : ces chiffres comptent ${esc(SRC_WORDS[sd.src])}. ${esc(defOf('doubleHitRate'))}</p>`;
   return detailFold('ss-triples', 'Triples et doubles', `${Math.round((t / n) * 100)} % triples · ${Math.round((d2 / n) * 100)} % doubles`, body);
 }

@@ -1390,3 +1390,10 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
 - **Rien n'est supprimé** : `trainstats.js`, `#/tableau/e`, l'onglet Entraînement du profil, `#/seances` restent jusqu'à D3. Liens redirigés vers
   le nouvel écran : tuile Stats et « toutes les séances » de l'accueil Entraînement, « Voir ses stats d'entraînement » du profil, bascule Soirée /
   Entraînement des anciens écrans.
+
+## Version 0.29.0 — lot D2 (Parties solo, fiche d'une partie solo)
+`#/stats/entrainement/parties` : sélecteur X01 | CRICKET, filtres période / départ / jeu de fléchettes, dernière séance (une journée de parties solo, une
+ligne par partie vers sa fiche), chiffres clés contre l'habitude, courbe, blocs repliés (évolution, triples et doubles, parties par départ, carte de
+chaleur, jeux de cible et badges, toutes les séances) ; sélecteur de source SOLO | PARTIES | LES DEUX. Fiche `#/entrainement/seance/<id>` d'un X01 /
+Cricket solo : résumé de partie (10 tuiles en X01), carte, tour par tour replié, « Note et autres actions ». Décisions : docs/decisions-refonte-stats.md « Lot D2 ».
+Sommaire : scènes `stats-parties-solo`, `-ouvert`, `-cricket`, `-filtre`, `-vide`. Tests : tests/stats-entrainement-parties-parcours.test.js.

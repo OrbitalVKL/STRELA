@@ -225,3 +225,25 @@ onglets Résumé, Entraînement (inchangé jusqu'au lot D), Badges.
 - **Glossaire** : `precision`, `hitRate`, `spread`, `sessions`, `rings` ajoutés (docs/glossaire-stats.md).
 - **Écarts de chiffres** : la précision, le groupement et « dans la cible » de la période sont ceux de l'ancien écran (`aimKpis`, mêmes séances, mêmes
   pondérations) ; nouveauté : valeurs par séance (journée) pour la dernière séance et l'habitude.
+
+## Lot D2 (0.29.0) — Parties solo et fiche d'une partie solo (09/12/2026)
+- **Correction D1** : la carte de chaleur est retirée de Stats › Entraînement › Exercices (règle 0.14.0 : cartes, triples et doubles pour les jeux et
+  les parties seulement). Rien d'autre n'est perdu : le simple int. / ext. et les bulls restent dans « Impacts ». La carte est dans Parties solo.
+- **Parties solo** (`#/stats/entrainement/parties`, src/engine/statssolo.js, screens/statsentrainement.js) : sélecteur X01 | CRICKET (le Cricket est le
+  départ « cricket » des filtres, commun avec Stats › Parties) ; filtres période, départ (101…701) et jeu de fléchettes (feuille propre, mode `solo` de
+  statsui.js ; la source locale / en ligne et l'exercice n'y existent pas) ; « séance » = une journée de parties solo ; dernière séance, séances
+  précédentes, 6 tuiles X01 (moyenne, 9 premières, meilleure volée, busts, coût des busts, réussite au double de fin) ou 4 au Cricket (MPR, marques,
+  meilleure volée, fléchettes), « dernière séance ▲▼ » contre l'habitude (moyenne des séances précédentes, mêmes filtres de jeu, de départ et de jeu
+  de fléchettes, jamais la période), courbe moyenne ou MPR par séance. **Aucune précision en cm.** Tuiles = `x01Indicators` / `cricketIndicators` sur
+  les mêmes séances (test). Parties finies et abandons à part (jamais dans une moyenne de victoire).
+- **Nouveau chiffre** : « Coût des busts » = points des fléchettes des volées annulées (`x01Indicators.bustPoints`, glossaire `bustCost`).
+- **Blocs repliés** : Évolution séance à séance (X01 ; chiffres déjà en tuile masqués), Triples et doubles, Parties par départ (raccourcis qui posent
+  le départ), Carte de chaleur, Jeux de cible et badges (table des jeux de cible + vitrine : la vitrine reste aussi dans Exercices), Toutes les séances.
+- **Source « parties / séances solo / les deux »** de l'ancienne page : conservée comme sélecteur SOLO | PARTIES | LES DEUX dans Triples et doubles et dans
+  Carte de chaleur (parties X01 du profil, période et départ des filtres ; sans jeu de fléchettes, une partie n'en note pas).
+- **Fiche d'une partie solo** (X01 / Cricket, maquette 05c) : navigation entre les parties de la séance, tableau Durée / Jeu / Départ / Sortie / Manches /
+  Mode, résumé de partie (`resume.js`, 10 tuiles en X01 : + 9 premières, pire volée, busts avec coût, volées à 100+ ; liens `#/indicateur/e/…`),
+  phrase de progression, carte de chaleur, tour par tour replié (ouvert sur la volée d'un lien `/v<n>`), impacts hors cible, détails repliés (évolution,
+  coach, manches, jeux de fléchettes, défis), note, jeu, mettre de côté, reprise et suppression sous « Note et autres actions » (ouvert d'office pendant
+  une confirmation). Le détail d'un exercice est inchangé. Aucune migration.
+- Reste (D3) : exports FEUILLE À PARTAGER et EXPORT POUR UNE IA, ménage de trainstats.js, `#/tableau/e`, Records fusionnés.

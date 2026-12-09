@@ -2797,3 +2797,22 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .sxe small.goal { display: block; font-size: 10px; font-weight: 400; color: var(--dim); letter-spacing: 0; text-transform: none; }
 .sxe-soon .btn { margin-top: 10px; min-height: 48px; }
 .sxe .ktile .ktr { overflow-wrap: anywhere; }
+
+/* Stats › Entraînement › Parties solo et fiche d'une partie solo (lot D2, 0.29.0) : jetons seulement */
+.sxs-kind { margin: 0 0 10px; }
+.sxs-src { margin: 0 0 10px; }
+.sxs-tally { margin: 6px 0 0; }
+.sxs-nav { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; align-items: center; gap: 8px; margin: 0 0 10px; border: 1px solid var(--fg); }
+.sxs-nav > div { text-align: center; padding: 6px 0; min-width: 0; }
+.sxs-nav b { display: block; font-size: 13px; letter-spacing: 0.06em; }
+.sxs-nav small { display: block; font-size: 11px; color: var(--dim); }
+.sxs-arr { min-height: 48px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; }
+.sxs-nav > :first-child .ico { transform: rotate(180deg); }
+.sxs-info { margin: 0 0 12px; border: 1px solid var(--fg); }
+.sxs-info > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; padding: 8px 10px; border-bottom: var(--rule); font-size: 12.5px; }
+.sxs-info > div:last-child { border-bottom: 0; }
+.sxs-info dt { color: var(--dim); font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+.sxs-info dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.sxs-off { list-style: none; margin: 0; padding: 0; }
+.sxs-off li { padding: 8px 0; border-bottom: var(--rule); font-size: 12.5px; }
+.sxs-off li:last-child { border-bottom: 0; }

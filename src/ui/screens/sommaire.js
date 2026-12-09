@@ -24,7 +24,7 @@ import { seasonMock } from '../maquette.js';
 import { presetStats2 } from './statsblocks.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
-import { presetStatsEntrainement } from './statsentrainement.js';
+import { presetStatsEntrainement, presetStatsSolo } from './statsentrainement.js';
 import { presetResumePlayer } from './resume.js';
 import { presetHonour, presetBadgeSheet } from '../honours.js';
 import { presetDashFolds, presetDashTourAsk } from './v2/soireedash.js';
@@ -410,11 +410,15 @@ export const SCENES = {
   // Lot D1 (0.29.0) : Stats › Entraînement (entrée, Exercices, Parties solo).
   'stats-entrainement': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement' }); return '#/stats/entrainement'; },
   'stats-exercices': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices' }); return '#/stats/entrainement/exercices'; },
-  'stats-exercices-ouvert': () => { seasonMock(); presetStatsEntrainement({ more: true }); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices', folds: ['se-prev', 'se-tend', 'se-best', 'se-sets', 'se-niveau', 'se-badges', 'se-impacts', 'se-carte', 'se-courbe', 'se-toutes', 'se-i-habitude', 'se-i-courbe'] }); return '#/stats/entrainement/exercices'; },
+  'stats-exercices-ouvert': () => { seasonMock(); presetStatsEntrainement({ more: true }); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices', folds: ['se-prev', 'se-tend', 'se-best', 'se-sets', 'se-niveau', 'se-badges', 'se-impacts', 'se-courbe', 'se-toutes', 'se-i-habitude', 'se-i-courbe'] }); return '#/stats/entrainement/exercices'; },
   'stats-exercices-filtre': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/exercices', filters: { period: '30j', exercise: 'groupement' }, open: true }); return '#/stats/entrainement/exercices'; },
   'stats-exercices-joueur': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices', picker: true }); return '#/stats/entrainement/exercices'; },
   'stats-exercices-vide': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/exercices', filters: { period: { from: 1000, to: 2000 } } }); return '#/stats/entrainement/exercices'; },
-  'stats-parties-solo': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/parties' }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/parties' }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-ouvert': () => { seasonMock(); presetStatsSolo({ more: true, src: 'deux' }); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/parties', folds: ['ss-prev', 'ss-evo', 'ss-triples', 'ss-departs', 'ss-carte', 'ss-jeux', 'ss-toutes', 'ss-i-habitude', 'ss-i-courbe'] }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-cricket': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', filters: { start: 'cricket' }, path: '/stats/entrainement/parties' }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-filtre': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/parties', filters: { period: '30j', start: 301 }, open: true }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-vide': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/parties', filters: { period: { from: 1000, to: 2000 } } }); return '#/stats/entrainement/parties'; },
   'v78-accueil': v78('#/'),
   'v78-accueil-soiree': v78('#/', () => { store.soiree = { id: 's1', startedAt: Date.now() - 2 * 3600e3, players: ['p1', 'p2', 'p3'], drinks: {} }; }),
   // 0.28.0 (lot C4b) : les scènes « Stats joueur » (ancien profil › Parties) sont Stats › Parties ; courbe d'un chiffre dans le bloc replié « Courbe partie par partie ».

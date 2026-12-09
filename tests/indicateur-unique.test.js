@@ -68,6 +68,17 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
     assert.ok(se.length >= 8, `${se.length} paires`);
     noDup(se, 'Stats › Entraînement › Exercices');
 
+    // Parties solo (lot D2), X01 puis Cricket : tous blocs ouverts, aucune paire en double ni précision en cm.
+    for (const scene of ['stats-parties-solo-ouvert', 'stats-parties-solo-cricket']) {
+      await show(page, { scene });
+      await page.waitForSelector('.sxe[data-space="parties-solo"]');
+      await page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.sxe [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+      const sol = await pairs(page, '.sxe .kpi, .sxe .ktile');
+      assert.ok(sol.length >= 4, `${scene} : ${sol.length} paires`);
+      noDup(sol, `Parties solo (${scene})`);
+      assert.ok(!/précision|groupement/i.test(await page.innerText('.sxe')), `${scene} : pas de précision`);
+    }
+
     // Profil : Résumé (niveau, badges), puis la vitrine des badges (médailles, familles) : aucune paire en double.
     await show(page, { scene: 'v24-profil' });
     await page.waitForSelector('.profile .presume');
