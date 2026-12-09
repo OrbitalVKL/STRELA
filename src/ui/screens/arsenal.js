@@ -50,8 +50,11 @@ function draftFor(id, model) {
   const key = `${id}|${model || ''}`;
   if (store.trDraft && store.trDraft.key === key) return store.trDraft;
   let x;
-  if (id === 'nouveau') x = { id: newId('ds'), createdAt: Date.now(), archived: false, ...(model && MODELS[model] ? { ...MODELS[model], model } : { name: '' }), fresh: true };
-  else { const s = dartSetById(id); if (!s) return null; x = { ...s }; }
+  // Interim AR1 : cet écran ne connaît que les anciens champs plats ; on retire `parts` / `v` pour que dartSetRecord
+  // retraduise le jeu depuis eux à l'enregistrement (l'écran v2 d'AR2 les remplacera).
+  const flat = ({ parts, v, ...r }) => r; // eslint-disable-line no-unused-vars
+  if (id === 'nouveau') x = { id: newId('ds'), createdAt: Date.now(), archived: false, ...(model && MODELS[model] ? { ...flat(MODELS[model]), model } : { name: '' }), fresh: true };
+  else { const s = dartSetById(id); if (!s) return null; x = flat(s); }
   store.trDraft = { key, x, error: '' };
   delAsk = false;
   return store.trDraft;
