@@ -2767,3 +2767,135 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 /* 0.28.0 : les boutons côte à côte d'un bloc replié de la soirée tiennent dans la largeur (corps de bloc plus étroit) */
 .dash2 .btns.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dash2 .btns.two .btn { min-width: 0; padding-left: 8px; padding-right: 8px; gap: 6px; }
+
+/* Armurerie v2 (AR2) : râtelier, cartes, fiche « plan technique », écrans de pièce. Jetons seulement. */
+.dartv { display: block; max-width: 100%; height: auto; }
+.svgt { fill: var(--dim); font: 9px var(--font); }
+.svgt.b { fill: var(--fg); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
+.dsform .sec .r { order: 2; font-weight: 400; letter-spacing: 0.04em; text-transform: none; font-size: 11px; }
+.dsform .sec::after { order: 1; }
+.dsmini { flex: 0 0 96px; width: 96px; color: var(--fg); }
+.dstabs { display: flex; border-bottom: var(--rule); }
+.dstabs a { flex: 1; text-align: center; padding: 14px 0 11px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: var(--dim); border-bottom: 3px solid transparent; }
+.dstabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--fg); }
+.dsform .rack { border: var(--rule); padding: 10px 10px 8px; }
+.dsform .rk { position: relative; }
+.dsform .rk .dartv, .dsform .rack > .ruler { width: 100%; max-width: none; }
+.dsform .rack > .ruler { display: block; height: auto; }
+.dsform .rkn { display: block; margin-bottom: 2px; font-size: 9.5px; letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; }
+.dsform .legend { margin: 6px 0 0; font-size: 10.5px; color: var(--dim); }
+.dsform .legend .tri { display: inline-block; width: 0; height: 0; border: 5px solid transparent; border-bottom: 9px solid var(--fg); border-top: 0; }
+.dsform .dscard { display: block; position: relative; margin: 0 16px 10px; border: var(--rule); padding: 12px; color: var(--fg); text-decoration: none; }
+.dsform .dscard.hand { border-color: var(--fg); }
+.dsform .dscard:active { background: var(--fg); color: var(--bg); }
+.dstag { display: inline-block; background: var(--inv-bg); color: var(--inv-fg); font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; padding: 4px 7px; }
+.dstag.abs { position: absolute; right: -1px; top: -1px; }
+.dsform .ctitle { display: block; padding-right: 70px; }
+.dsform .ctitle b { display: block; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; }
+.dsform .ctitle .dim { font-size: 11.5px; }
+.dsform .dskpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: var(--rule); border-bottom: var(--rule); margin: 10px 0 8px; }
+.dsform .dskpis.k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); border: var(--rule); margin: 0; }
+.dsform .dskpis > span { padding: 8px 4px 7px; border-right: var(--rule); text-align: center; min-width: 0; }
+.dsform .dskpis > span:last-child { border-right: 0; }
+.dsform .dskpis b { display: block; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.dsform .dskpis b small { font-size: 10px; font-weight: 400; color: var(--dim); }
+.dsform .dskpis i { display: block; font-style: normal; font-size: 8.5px; letter-spacing: 0.04em; overflow-wrap: anywhere; color: var(--dim); }
+.dsform .dskpis em { display: block; font-style: normal; font-size: 9.5px; color: var(--dim); margin-top: 3px; line-height: 1.4; }
+.dsform .line { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.5; }
+.dsform .hero { padding: 12px 16px 4px; border-bottom: var(--rule); }
+.dsform .htitle { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dsform .htitle b { font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; min-width: 0; }
+.dsform .plan { position: relative; }
+.dsform .cols { position: relative; height: 64px; }
+.dsform .pc { position: absolute; top: 0; overflow: hidden; white-space: nowrap; color: var(--fg); text-decoration: none; padding-left: 2px; }
+.dsform .pc .h { display: block; font-size: 8.5px; letter-spacing: 0.1em; color: var(--dim); }
+.dsform .pc b { display: block; font-size: 12.5px; }
+.dsform .pc .sub { display: block; font-size: 9.5px; color: var(--dim); }
+.dsform .hint { font-size: 10.5px; color: var(--dim); margin: 2px 0 8px; }
+.dsform .dsbadges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dsform .dsbadges span { border: 1px solid var(--fg); font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; padding: 4px 6px; }
+.dsform .todo { color: var(--fg); }
+.dsform .plist { border-top: var(--rule); }
+.dsform .prow { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: var(--rule); color: var(--fg); text-decoration: none; }
+.dsform .prow:active { background: var(--fg); color: var(--bg); }
+.dsform .pico { flex: 0 0 10px; width: 10px; align-self: stretch; }
+.dsform .pico.nocol { border: var(--rule); }
+.dsform .pm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
+.dsform .pm .pn { font-size: 9.5px; letter-spacing: 0.14em; color: var(--dim); }
+.dsform .pm b { font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.dsform .pm .dim { overflow-wrap: anywhere; }
+.dsform .prow .ico { flex: 0 0 18px; width: 18px; height: 18px; color: var(--dim); }
+.dsform .journal > div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; padding: 7px 0; border-bottom: var(--rule); font-size: 11.5px; }
+.dsform .cote { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; letter-spacing: 0.08em; padding: 6px 0 8px; color: var(--dim); }
+.dsform .cote span:first-child { color: var(--fg); font-weight: 700; }
+.dsform .hero .dartv { margin: 0 auto; }
+.dsform .tiles { display: grid; gap: 6px; }
+.dsform .tiles.t2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dsform .tiles.t3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dsform .tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dsform .tiles.t5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dsform .tile { border: var(--rule); background: var(--bg); color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 2px 7px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; gap: 2px; min-width: 0; min-height: 44px; text-align: center; }
+.dsform .tile small { font-size: 9px; font-weight: 400; color: var(--dim); letter-spacing: 0.04em; line-height: 1.3; }
+.dsform .tile[aria-pressed="true"] { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
+.dsform .tile[aria-pressed="true"] small { color: var(--inv-fg); opacity: 0.7; }
+.dsform .tilesvg { max-width: 100%; height: auto; }
+.dsform .tiles.t5 .tile { font-size: 8.5px; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.dsform .seg { margin: 6px 0 0; }
+.dsform .seg button { font-size: 12px; min-height: 44px; background: var(--bg); color: var(--fg); }
+.dsform .seg button[aria-pressed="true"] { background: var(--inv-bg); color: var(--inv-fg); }
+.dsform .seg.bal button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; letter-spacing: 0.1em; padding: 6px 0 8px; }
+.dsform .chips2.off .chip2 { color: var(--dim); border-style: dashed; }
+.dsform .lab { display: block; margin: 8px 0 5px; font-size: 9.5px; letter-spacing: 0.12em; color: var(--dim); }
+.dsform .dsws { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; }
+.dsform .dsw { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; outline: var(--rule); outline-offset: -1px; background: var(--bg); }
+.dsform .dsw[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offset: 2px; }
+.dsform .dsw.none { background: linear-gradient(to top right, transparent calc(50% - 0.6px), var(--dim) 50%, transparent calc(50% + 0.6px)); }
+.dsform .steps { border-top: var(--rule); }
+.dsform .step { display: grid; grid-template-columns: minmax(0, 1fr) 44px 112px 44px; align-items: center; border-bottom: var(--rule); padding: 6px 0; }
+.dsform .step .sl { font-size: 10.5px; letter-spacing: 0.1em; color: var(--dim); text-transform: uppercase; }
+.dsform .step .sl small { display: block; font-size: 9.5px; letter-spacing: 0; text-transform: none; margin-top: 3px; }
+.dsform .step .sb { height: 44px; border: var(--rule); background: var(--bg); color: var(--fg); display: grid; place-items: center; }
+.dsform .step .sb .ico { width: 18px; height: 18px; }
+.dsform .step .sb:active { background: var(--fg); color: var(--bg); }
+.dsform .step .sv { text-align: center; font-size: 11px; color: var(--dim); min-width: 0; }
+.dsform .step .svb { background: none; border: 0; color: var(--dim); font: inherit; font-size: 11px; min-height: 44px; width: 100%; }
+.dsform .step .svb b { font-size: 18px; color: var(--fg); font-weight: 700; }
+.dsform .step .svb.est b { color: var(--dim); }
+.dsform .step .stin { min-height: 44px; padding: 0 6px; text-align: center; font-size: 16px; }
+.dsform .dots { display: inline-flex; gap: 3px; align-items: center; }
+.dsform .dots i { width: 10px; height: 10px; border: 1px solid var(--fg); display: inline-block; }
+.dsform .dots i.f { background: var(--fg); }
+.dsform .dots i.h { background: linear-gradient(90deg, var(--fg) 50%, transparent 50%); }
+.dsform .dots b { font-size: 15px; margin-left: 6px; color: var(--fg); }
+.dsform .zones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.dsform .zc { border: var(--rule); background: var(--bg); color: var(--fg); display: flex; flex-direction: column; align-items: center; padding: 6px 2px; gap: 2px; font-size: 10px; letter-spacing: 0.08em; min-width: 0; }
+.dsform .zc small { font-size: 9px; color: var(--dim); }
+.dsform .zc[aria-pressed="true"] { border: 2px solid var(--fg); }
+.dsform .zc .tilesvg { width: 100%; }
+.dsform .thick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.dsform .thick button { border: var(--rule); background: var(--bg); color: var(--fg); padding: 8px 4px; text-align: center; font-size: 10px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; }
+.dsform .thick i { width: 46px; max-width: 90%; background: currentColor; display: block; }
+.dsform .thick b { font-size: 14px; }
+.dsform .thick small { font-size: 9px; color: var(--dim); }
+.dsform .thick button[aria-pressed="true"] { background: var(--inv-bg); color: var(--inv-fg); }
+.dsform .thick button[aria-pressed="true"] small { color: var(--inv-fg); opacity: 0.7; }
+.dsform .ladder { border-top: var(--rule); }
+.dsform .lad { display: grid; grid-template-columns: 138px minmax(0, 1fr) 52px; align-items: center; width: 100%; padding: 6px 4px; min-height: 44px; border: 0; border-bottom: var(--rule); background: var(--bg); color: var(--fg); font-size: 10.5px; text-align: left; }
+.dsform .lad .tilesvg { order: 0; grid-column: 2; }
+.dsform .lad b { grid-column: 1; grid-row: 1; font-weight: 400; font-size: 10px; letter-spacing: 0.02em; }
+.dsform .lad span { text-align: right; color: var(--dim); }
+.dsform .lad[aria-pressed="true"] { background: var(--inv-bg); color: var(--inv-fg); }
+.dsform .lad[aria-pressed="true"] b { font-weight: 700; }
+.dsform .lad[aria-pressed="true"] span { color: var(--inv-fg); }
+.dsform .lad[aria-pressed="true"] rect { fill: var(--inv-fg); }
+.dsform .dsstarts { display: grid; gap: 6px; }
+.dsform .dsstart { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; min-height: 56px; border: var(--rule); background: var(--bg); color: var(--fg); text-align: left; }
+.dsform .dsstart .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.dsform .dsstart b { font-size: 13px; }
+.dsform .dsstart small { font-size: 10.5px; color: var(--dim); overflow-wrap: anywhere; }
+.dsform .dsstart[aria-pressed="true"] { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
+.dsform .dsstart[aria-pressed="true"] small { color: var(--inv-fg); opacity: 0.75; }
+.dsform .dsstart[aria-pressed="true"] .dartv { filter: none; }
+.dsform .setd .dartv, .setc .setd .dartv { height: 30px; width: auto; max-width: 100%; }
+.setd .dartv, .dsico .dartv { width: 100%; height: auto; }
+.setc .setd .dartv { height: 30px; width: auto; }

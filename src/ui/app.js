@@ -44,7 +44,7 @@ import { trainSortScreen, actions as trainSortActions } from './screens/trainsor
 import { trainingHub, trainingScreen, trainingEnd, trainingDetail, mountTraining, actions as trainingActions, inputs as trainingInputs } from './screens/training.js';
 import { trainStatsScreen, actions as trainStatsActions, inputs as trainStatsInputs } from './screens/trainstats.js';
 import { trainSheetHtml, closeTrainSheet, actions as trainHonourActions } from './trainhonours.js';
-import { arsenalList, arsenalForm, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
+import { arsenalList, arsenalNew, arsenalPiece, arsenalSheet, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
 import { adviceList, adviceSheet } from './screens/advice.js';
 import { voiceOverlayHtml, voiceRoute, actions as voiceActions } from './voiceinput.js';
 import { onlineScreen, actions as onlineActions, inputs as onlineInputs } from './screens/online.js';
@@ -100,8 +100,10 @@ const ROUTES = [
   [/^\/entrainement\/stats$/, trainStatsScreen],
   [/^\/entrainement\/seance\/(.+)$/, trainingDetail],
   [/^\/armurerie$/, arsenalList],
-  [/^\/armurerie\/nouveau\/(.+)$/, model => arsenalForm('nouveau', model)],
-  [/^\/armurerie\/(.+)$/, arsenalForm],
+  [/^\/armurerie\/(?:pieces|comparer)(?:\/.*)?$/, () => { go('#/armurerie', { replace: true }); return ''; }], // AR4, AR5 : pas encore
+  [/^\/armurerie\/nouveau(?:\/(.+))?$/, arsenalNew],
+  [/^\/armurerie\/([^/]+)\/(pointe|fut|tige|empennage|identite)$/, arsenalPiece],
+  [/^\/armurerie\/([^/]+)$/, arsenalSheet],
   [/^\/conseils$/, adviceList],
   [/^\/conseils\/(.+)$/, adviceSheet],
   // Lot 8 du 23/11 : mise en place guidée, tutoriel, installer sur un autre téléphone

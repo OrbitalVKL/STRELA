@@ -4,6 +4,7 @@
 // Les messages du coach (engine/training.js › TIPS) renvoient à ces fiches par leur clé.
 import { esc, ico, topBar } from '../dom.js';
 import { backFrom, go } from '../nav.js';
+import { dartSvg } from '../dartdraw.js';
 
 const svg = (vb, body, label) => `<svg class="ill" viewBox="${vb}" role="img" aria-label="${esc(label)}">${body}</svg>`;
 
@@ -27,9 +28,11 @@ const fillOf = (colors, part) => (colors && colors[part] && /^[a-z]+$/.test(colo
 
 /**
  * Fléchette vue de côté : fût `shape`, empennage `flight`, couleurs des pièces `colors` ({ point, barrel, shaft, flight }) ;
- * `parts` : décomposée (pièces écartées et nommées).
+ * `parts` : décomposée (pièces écartées et nommées). `set` (armurerie v2) : un jeu complet (v2, ancien ou d'ami), dessiné à
+ * l'échelle par dartdraw.js (les autres options, sauf `mini`, sont alors ignorées).
  */
-export function dartDiagram({ shape = 'droit', flight = 'standard', mini = false, parts = false, colors = null } = {}) {
+export function dartDiagram({ shape = 'droit', flight = 'standard', mini = false, parts = false, colors = null, set = null } = {}) {
+  if (set) return dartSvg(set, { mini });
   const b = BARRELS[shape] || BARRELS.droit, fl = FLIGHTS[flight] || FLIGHTS.standard;
   const grip = shape === 'droit' || !shape ? '<path class="thin" d="M70 24V36M78 24V36M86 24V36M94 24V36"/>' : '';
   const P = `<path${fillOf(colors, 'point')} d="M8 30L40 28V32Z"/>`, B = `<path${fillOf(colors, 'barrel')} d="${b}"/>${grip}`;
