@@ -152,7 +152,7 @@ function pageA(x, m, who) {
     const p = who(r.id), cx = LW / 2 + (k - 1) * 164, top = base - hs[k], s = k === 1 ? 50 : 40;
     rect(x, cx - 75, top, 150, hs[k], k === 1 ? INK : F18);
     T(x, marks[k], cx, top + hs[k] / 2 + 11, { px: 30, w: 700, color: k === 1 ? PAPER : INK, align: 'center' });
-    T(x, `MOY. ${dec(r.average)}`, cx, top - 8, { px: 10, color: MUT, align: 'center' });
+    T(x, `${shortLabel('average').toUpperCase()} ${dec(r.average)}`, cx, top - 8, { px: 10, color: MUT, align: 'center' });
     T(x, plural(r.won, 'VICTOIRE', 'VICTOIRES'), cx, top - 21, { px: 10, color: MUT, align: 'center' });
     T(x, p.name.toUpperCase(), cx, top - 36, { px: k === 1 ? 14 : 12, w: 700, align: 'center', max: 150 });
     face(x, p, cx - s / 2, top - 52 - s, s);
@@ -208,7 +208,7 @@ function card(x, m, who, r, i, W, maxAvg) {
   const p = who(r.id);
   face(x, p, 10, 10, 30);
   T(x, `${i + 1}. ${p.name.toUpperCase()}`, 48, 23, { px: 12, w: 700, max: W - 48 - 130 });
-  T(x, `${r.won} GAGNÉE${r.won > 1 ? 'S' : ''} SUR ${r.played} · ${r.busts} BUST`, 48, 37, { px: 10, color: MUT, max: W - 48 - 130 });
+  T(x, `${r.won} GAGNÉE${r.won > 1 ? 'S' : ''} SUR ${r.played} · ${r.busts} ${label('busts').toUpperCase()}`, 48, 37, { px: 10, color: MUT, max: W - 48 - 130 });
   // Moyenne de chaque partie jouée (à son échelle).
   T(x, 'MOYENNE PAR PARTIE', 10, 58, { px: 9, color: MUT, ls: 0.9 });
   const vals = m.timeline.map(g => g.avg[r.id]).filter(v => v !== undefined && v !== null);
@@ -229,7 +229,7 @@ function card(x, m, who, r, i, W, maxAvg) {
   const bx = 10 + aw + 10, bwid = Math.min(110, W - 150 - aw - 10);
   if (bwid > 20) { frame(x, bx, 110, bwid, 8, INK, 1); rect(x, bx, 110, bwid * (r.average || 0) / maxAvg, 8, INK); }
   let tx = 10;
-  for (const [t, v] of [['MEILL.', r.best], ['PIRE', r.worst ?? '—'], ['100+', r.tons]]) {
+  for (const [t, v] of [[shortLabel('bestVisit').toUpperCase(), r.best], [shortLabel('worstVisit').toUpperCase(), r.worst ?? '—'], [shortLabel('tons').toUpperCase(), r.tons]]) {
     tx += T(x, t, tx, 138, { px: 9, color: MUT, ls: 0.5 }) + 5;
     tx += T(x, v, tx, 138, { px: 11, w: 700 }) + 14;
   }
@@ -487,7 +487,7 @@ function pageD(x, m, who, extra) {
     [label('busts').toUpperCase(), r => r.busts, r => r.busts, -1], [label('tripleRate').toUpperCase(), r => pct(r.tripleRate), r => r.tripleRate, 1],
     [label('doubleHitRate').toUpperCase(), r => pct(r.doubleHitRate), r => r.doubleHitRate, 1], [label('checkoutRate').toUpperCase(), r => pct(r.checkoutRate), r => r.checkoutRate, 1], [label('bestFinish').toUpperCase(), r => r.bestFinish || '—', r => r.bestFinish, 1],
     [label('shortestLeg').toUpperCase(), r => (r.shortestLeg ? `${r.shortestLeg} fl.` : '—'), r => (r.shortestLeg ? -r.shortestLeg : null), 1],
-    ['FLÉCHETTES', r => r.darts, r => r.darts, 0], [shortLabel('ones').toUpperCase(), r => r.ones, r => r.ones, 0], [label('bulls').toUpperCase(), r => r.bulls, r => r.bulls, 1],
+    [label('darts').toUpperCase(), r => r.darts, r => r.darts, 0], [shortLabel('ones').toUpperCase(), r => r.ones, r => r.ones, 0], [label('bulls').toUpperCase(), r => r.bulls, r => r.bulls, 1],
     ['TRIPLES 20', r => r.t20, r => r.t20, 1], [label('misses').toUpperCase(), r => r.misses, r => r.misses, -1],
     ['DÉFIS RÉUSSIS', r => (r.defisOk + r.defisKo ? `${r.defisOk} / ${r.defisOk + r.defisKo}` : '—'), r => r.defisOk, 1],
     ['BADGES', r => badgesOf(r.id), r => badgesOf(r.id), 1], ['VERRES 25 CL', r => r.tally.glasses, r => r.tally.glasses, 0], ['PINTES', r => r.tally.pints, r => r.tally.pints, 0],

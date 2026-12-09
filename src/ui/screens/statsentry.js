@@ -3,10 +3,11 @@
 // quelques mots. Les chiffres viennent des parties et séances du profil principal (séances mises de côté exclues).
 //   #/stats                 l'entrée
 //   #/stats/parties         Stats › Parties › joueur (lot C1b, statsparties.js)
+//   #/stats/parties/<id>    lien vers un joueur : le choisit, puis ouvre #/stats/parties
 //   #/stats/entrainement    → #/tableau/e (jusqu'aux nouveaux écrans de Stats › Entraînement)
 //   #/stats/essai           banc d'essai du socle : filtres, feuille, sélecteur de joueur, bloc replié (sommaire et tests)
-//   #/stats/<joueur>        ancien lien : mène à #/stats/parties, ce joueur choisi (stats2Screen)
-import { allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
+//   #/stats/<joueur>        ancien lien : renvoyé vers #/stats/parties, ce joueur choisi (redirects.js)
+import { store, allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
 import { go, backFrom } from '../nav.js';
 import { stateOf } from '../../engine/index.js';
@@ -14,9 +15,9 @@ import { countedTrainings } from '../../engine/training.js';
 import { sessionTitle } from './training.js';
 import { statsPartiesScreen } from './statsparties.js';
 import { groupSessions } from '../../engine/statsparties.js';
-import { stats2Screen } from './v2/stats2.js';
+import { cricketSoireeMap } from '../../engine/soiree.js';
 import { sessionBannerHtml } from '../session-banner.js';
-import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer } from '../statsui.js';
+import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer, setPickedPlayer } from '../statsui.js';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const DAYS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
@@ -33,7 +34,7 @@ export function dayWord(ms, now = Date.now()) {
 
 /** Texte de la dernière séance de parties (une soirée, ou les parties d'un même jour décalé de 6 h : le regroupement de Stats › Parties) : « Hier · 4 parties de 301 » et « 3 victoires pour toi ». */
 export function partiesSummary(pid, games, ckGames, now = Date.now()) {
-  const d = groupSessions([...games, ...ckGames], pid)[0];
+  const d = groupSessions([...games, ...ckGames], pid, cricketSoireeMap(store.games, store.ckGames))[0];
   if (!d) return null;
   const kinds = [...new Set(d.games.map(g => (g.config.game === 'cricket' ? 'Cricket' : String(g.config.startScore))))];
   const n = d.games.length;
@@ -96,7 +97,9 @@ function sandboxScreen() {
 export function statsRoute(arg) {
   if (!arg) return statsEntryScreen();
   if (arg === 'parties') return statsPartiesScreen(); // lot C1b
+  if (arg.startsWith('parties/')) { setPickedPlayer(decodeURIComponent(arg.slice(8))); go('#/stats/parties', { replace: true }); return ''; } // lien vers un joueur
   if (arg === 'entrainement') { go('#/tableau/e', { replace: true }); return ''; }
   if (arg === 'essai') return sandboxScreen();
-  return stats2Screen(arg);
+  go('#/stats', { replace: true }); // adresse inconnue (les anciens #/stats/<joueur> sont renvoyés avant, par redirects.js)
+  return '';
 }

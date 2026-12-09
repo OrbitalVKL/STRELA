@@ -81,7 +81,8 @@ export function home2() {
   const me = profilePlayer();
   const badges = me ? `#/joueur/${esc(me.id)}/badges` : '#/honneur';
   const items = sp === 'p'
-    ? [['#/historique', 'history', 'Historique'], ['#/stats', 'stats', 'Stats'], ['#/records/p', 'trophy', 'Records'],
+    // Lot C4b : plus d'Historique à l'accueil ; ses parties sont dans Stats › Parties (bloc « Toutes les parties »).
+    ? [['#/stats', 'stats', 'Stats'], ['#/records/p', 'trophy', 'Records'],
       [badges, 'star', 'Badges'], ['#/joueurs', 'players', 'Joueurs'], ['#/classement', 'glass', 'Classement']]
     : [['#/seances', 'history', 'Séances'], ['#/stats', 'stats', 'Stats'], ['#/records/e', 'trophy', 'Records'],
       [badges, 'star', 'Badges'], ['#/armurerie', 'wrench', 'Armurerie'], ['#/conseils', 'info', 'Conseils']];

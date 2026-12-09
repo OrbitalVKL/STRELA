@@ -120,3 +120,85 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   la cause est levée (`soireeEndBlocked`). La remise à « maintenant » d'une activité datée du futur n'est écrite qu'après
   relecture de la base (autre onglet).
 - **Limite connue** : la partie-coquille (cas sans hôte) garde une ligne à 0 fléchette dans l'historique.
+
+## Lot C4a (0.28.0) — la soirée alignée sur le glossaire (09/12/2026)
+- **Un seul calcul** : les rangées du tableau de bord viennent de `x01Indicators` / `cricketIndicators`. Écarts de valeurs :
+  1. « Manche la plus courte » ne compte plus les parties à départ 101 et 201 (règle du lot F, comme les Stats ; `playerStats.shortestLeg` les comptait).
+  2. « Meilleure moyenne » des faits marquants = la meilleure moyenne d'**une partie terminée** de la soirée (glossaire `bestAverage`) et non plus la
+     meilleure moyenne de soirée d'un joueur ; la moyenne de soirée reste dans la carte (« Moyenne / 3 fl. »).
+  3. Victoires et parties d'un joueur = X01 + Cricket (`rankPlayers`) ; ordre des cartes et du podium : victoires, taux de victoire (abandons hors
+     dénominateur), moyenne X01, MPR (avant : victoires puis moyenne). Un joueur seulement au Cricket a sa carte (chiffres X01 vides).
+  4. Libellés : « Moyenne » → « Moyenne / 3 fl. », « Meill. / Pire » → « Meilleure volée / Pire volée », « 100+ » → « Volées à 100+ »,
+     « Taux de triples » → « Fléchettes dans un triple », « Meilleure volée »/« Pire volée » des trophées et du résumé = glossaire.
+- **Cricket par le temps** : pas d'identifiant de soirée sur un Cricket (aucune migration) ; `soireeCricketGames` les rattache (6 h d'inactivité
+  au plus, avant une autre soirée). Limite : une soirée sans aucune partie X01 n'a pas de tableau de bord ; un Cricket joué plus de 6 h après la
+  dernière partie n'y est pas.
+- **Premier niveau** : 6 chiffres par joueur (au lieu de 19 cases) ; forme du soir et habitude en en-tête ; défis, badges, verres retirés de la
+  carte (leurs blocs les donnent) ; moyenne retirée du podium (une fois par écran).
+
+## Lot C4b (0.28.0) — le ménage de la refonte Parties (09/12/2026)
+Liste à reprendre dans la description de la PR. Règle : on ne supprime que ce que Stats › Parties remplace vraiment ; tout ce qui
+restait unique a été déplacé dans un bloc replié de Stats › Parties ou conservé.
+
+**Routes redirigées** (table pure `src/ui/redirects.js`, appliquée par `app.js › draw`, testée par `tests/routes-redirections.test.js`) :
+| Ancienne adresse | Nouvelle |
+|---|---|
+| `#/tableau` (espace Parties), `#/tableau/p`, `#/tableau/p/<joueur>[/<famille>]` | `#/stats/parties` (ce joueur) |
+| `#/stats/<joueur>` | `#/stats/parties` (ce joueur) |
+| `#/joueur/<joueur>/parties` (onglet Parties du profil) | `#/stats/parties` (ce joueur) |
+| `#/stats/entrainement` | `#/tableau/e` (inchangé, jusqu'au lot D) |
+Nouvelle adresse de lien direct : `#/stats/parties/<joueur>` (choisit le joueur puis ouvre `#/stats/parties`). Tous les liens internes
+(soirée, classement, badges, face-à-face, fiches, profil, entraînement) l'utilisent ; plus aucun ne pointe une route supprimée.
+
+**Écrans et fichiers supprimés** : `src/ui/screens/v2/stats2.js` (écran « Stats d'un joueur » = déjà une redirection, onglet Parties du
+profil `playerGamesHtml`) ; l'onglet Parties du profil ; l'écran en tuiles des Parties (`#/tableau/p`, le code de `infos.js` ne sert plus
+qu'à l'entraînement) ; l'entrée Historique de l'accueil des Parties. Ce qui restait utile de `stats2.js` (courbe d'un chiffre, face à mes amis,
+classement par chiffre, blocs de volées, cible, défis, verres, Cricket) vit dans `src/ui/screens/statsblocks.js`.
+
+**Conservés (non remplacés, donc pas supprimés)** :
+- `#/historique` (history2.js) : seul écran qui regroupe les parties en soirée, ajoute à une soirée, sort d'une soirée et supprime plusieurs
+  parties, avec les parties de **tous** les joueurs. Il n'est plus à l'accueil : accès par le bloc replié **Toutes les parties** de
+  Stats › Parties (aussi quand le joueur n'a aucune partie) et par « Tableau de bord de la soirée » dans la dernière séance d'une soirée.
+- `#/classement` (palmarès et classement complet par chiffre, ~20 chiffres) : Stats › Parties n'a que le classement des victoires ;
+  accès par le bloc Classement (« CLASSEMENT PAR CHIFFRE ») et par le profil. Tuile Classement de l'accueil gardée.
+- `#/face/<a>/<b>` (bilan, parties communes, abandonnées) : détail du bloc Face-à-face, qui ne donne que 3 chiffres par adversaire.
+- Entraînement (lot D) : `trainstats.js`, `#/tableau/e`, onglet Entraînement du profil, `#/seances` (tuile Séances de l'accueil Entraînement).
+
+**Informations déplacées dans Stats › Parties** (blocs repliés des détails) : « Courbe partie par partie » (courbe de n'importe quel
+chiffre, zoom, comparaison avec un autre joueur, phrase de tendance) ; « Face à mes amis » (tableau comparatif). **Abandonnée** :
+la ligne « Forme du soir » du profil (c'est la tuile « dernière séance ▲ / ▼ contre l'habitude », un chiffre une seule fois par écran).
+Records, meilleures volées et rivaux du Résumé du profil : déjà dans les blocs Records, Score et Face-à-face.
+
+**Profil = identité** : avatar, nom, statut, niveau d'entraînement, nombre de badges, derniers badges, jeux de fléchettes (les siens ; ceux de
+son téléphone pour un ami), raccourcis « Voir ses stats » (Stats › Parties sur ce joueur) et « Voir ses stats d'entraînement » (profil principal) ;
+onglets Résumé, Entraînement (inchangé jusqu'au lot D), Badges.
+
+**Accueil des Parties** : 5 tuiles (Stats, Records, Badges, Joueurs, Classement), la dernière sur toute la largeur.
+**Tests** : retirés ou réécrits sur Stats › Parties — voir la liste dans le compte rendu du lot ; nouveaux : `routes-redirections`, `indicateur-unique`.
+
+## Lot C4 — corrections de la revue (0.28.0, 09/12/2026)
+
+- **Cricket d'une soirée, une seule règle** (`engine/soiree.js` › `soireeCricketGames`, `cricketBySoiree`, `cricketSoireeMap`) : le tableau de
+  bord, Stats › Parties (`groupSessions(…, soireeOf)`, `keyFigures({ soireeOf })`, résumé de l'entrée Stats) et l'Historique
+  (`history2.js › groups`, nombre de parties du bloc « Ajouter à une soirée ») appellent la même fonction : même nombre de parties, même vainqueur.
+  Une partie de Cricket va à une soirée si **un joueur de la soirée au moins** y a joué et si elle a **au moins une fléchette** ; une même partie
+  ne va jamais à deux soirées (les soirées sont traitées dans l'ordre du temps).
+- **Fenêtre** : après le début de la première partie X01, jusqu'à 6 h d'inactivité (les coquilles sans fléchette ne prolongent pas la fenêtre) ;
+  **et, depuis cette correction, avant la première partie X01** : en remontant, tant que l'inactivité reste sous 6 h et après la fin de la soirée
+  précédente. Limite restante : deux soirées dont les heures se mêlent (ou séparées de moins de 6 h) se disputent le Cricket intermédiaire, la plus
+  ancienne le prend ; un Cricket joué plus de 6 h avant la première X01 reste hors soirée (séance du jour).
+- **Parties sans fléchette** : exclues du rattachement, de la numérotation et du compte (`m.games`) ; elles restent listées dans le tableau de bord
+  avec leur état (ABANDON) comme avant, et dans l'Historique.
+- **Numéros** : « Retirer les tournées notées » (`store.js › tourneeDrinks`) donne le numéro du tableau de bord (X01 et Cricket ensemble).
+- **Face à mes amis** : le tableau ne montre plus le joueur affiché (ses chiffres sont dans les tuiles) mais ses amis, avec l'écart au joueur
+  affiché (« +3,6 », « +7 pts ») ; taux de victoire = celui des tuiles (`statsparties.js › winRate`, X01 et Cricket quand le départ est « tous »).
+  La ligne « moyenne » de la courbe partie par partie (moyenne de moyennes, ≠ tuile) est retirée.
+- **Profil** : « Voir ses stats » seulement pour un joueur du sélecteur (`statsPlayers()`) ; un adversaire en ligne garde ses stats dans un bloc
+  replié « Ses stats » sous son profil (parties, victoires, taux, moyenne, meilleure volée, MPR : lecture seule) ; les jeux de fléchettes ne sont
+  montrés que pour le profil principal et pour un ami (les siens) ; `statsHref(id)` (statsblocks.js) : lien du tableau de bord vers Stats ›
+  Parties, vers le profil d'un adversaire en ligne, ou aucun lien pour un joueur supprimé (~rang).
+- **Divers** : plage horaire écrite une seule fois (dans une séance précédente, le titre du bloc donne le jour) ; `noteRoute` est appelé après la
+  redirection d'une ancienne adresse (elle ne s'empile plus dans « d'où l'on vient ») ; `legacyRoute` reçoit le chemin déjà décodé ; compteur
+  « Toutes les parties » sans coquilles. Libellés du tableau de bord : « Le plus de volées à 100+ » (`tons`), « Le plus de fléchettes hors cible » (`misses`).
+- Tests : `rattachement-soiree` (nouveau), `profil-liens` (nouveau), `indicateur-unique` (ami présent, tous blocs ouverts), `routes-redirections`,
+  `soiree-glossaire` (Cricket d'avant la première partie).

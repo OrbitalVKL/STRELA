@@ -64,6 +64,8 @@ export const GLOSSARY = Object.freeze({
     def: 'Badge à rangs : fléchettes dans le 1 cumulées depuis toujours (le classement « Le plus de 1 », lui, suit la période affichée).' },
   bulls: { label: 'Bulls', short: 'Bulls', unit: '', dir: 1, src: 'indicators.js › x01Indicators.bulls',
     def: 'Fléchettes tombées dans le bull (25 ou 50).' },
+  form: { label: 'Forme du soir', short: 'Forme', unit: 'pts', dir: 1, src: 'evolution.js › formOfEvening',
+    def: 'Moyenne de la soirée comparée à l\'habitude du joueur : ▲ au-dessus, ▼ en dessous (écart d\'un point ou moins : égal).' },
   habit: { label: 'Habitude', short: 'Habitude', unit: '', dir: 0, src: 'habit.js › habit / habitOf',
     def: 'Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période, mais avec les filtres de départ et de source de l\'écran. Les flèches comparent la dernière séance affichée à cette habitude (totaux et meilleures valeurs : moyenne par séance).' },
 });

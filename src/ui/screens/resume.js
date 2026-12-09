@@ -12,7 +12,7 @@ import { label, defOf } from '../../engine/glossary.js';
 import { x01Summary, cricketSummaryOf, hasPlayed } from '../../engine/resume.js';
 import { countOf } from './stats.js';
 import { isFoldOpen, pickedPlayer } from '../statsui.js';
-import { statsPlayers } from './v2/stats2.js';
+import { statsPlayers } from './statsblocks.js';
 
 // ------------------------------------------------------------------ joueur regardé
 const pick = { gid: null, pid: null };

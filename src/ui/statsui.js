@@ -10,7 +10,7 @@ import { store, saveSetting, profilePlayer } from './store.js';
 import { esc, ico } from './dom.js';
 import { avatarHtml } from './avatars.js';
 import { refresh } from './nav.js';
-import { statsPlayers } from './screens/v2/stats2.js';
+import { statsPlayers } from './screens/statsblocks.js';
 import {
   normalizeFilters, isDefault, describeFilters, activeCount, periodText, startText, STARTS, dayBounds, isoDay, DEFAULT_FILTERS,
 } from '../engine/statsfilter.js';
@@ -99,6 +99,8 @@ export function setPickedPlayer(id) { if (statsPlayers().some(p => p.id === id))
 export const isFoldOpen = key => ui.folds.has(key);
 /** Ouvre le bloc replié `key` (avant un nouveau rendu). */
 export function openFold(key) { ui.folds.add(key); }
+/** Referme tous les blocs dont la clé commence par `prefix` (sommaire, tests : état de départ d'un écran). */
+export function closeFolds(prefix) { for (const k of [...ui.folds]) if (k.startsWith(prefix)) ui.folds.delete(k); }
 /** Bouton compact de la barre de titre : avatar et chevron (le profil principal porte son étoile dans la liste). À donner à `topBar` comme action. */
 export function playerPicker() {
   const p = pickedPlayer();

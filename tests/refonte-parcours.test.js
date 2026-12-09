@@ -42,14 +42,13 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
 
     // Accueil : bascule, six tuiles rangées pareil, sans chiffre.
     await page.waitForSelector('.home2 .space');
-    assert.deepEqual(await page.$$eval('.tile3', a => a.map(x => x.getAttribute('href'))).then(h => h.length), 6);
-    assert.equal(await page.locator('.tile3[href="#/historique"]').count(), 1);
+    assert.deepEqual(await page.$$eval('.tile3', a => a.map(x => x.getAttribute('href'))).then(h => h.length), 5); // lot C4b : plus d'Historique à l'accueil des Parties
+    assert.equal(await page.locator('.tile3[href="#/historique"]').count(), 0);
 
     // Stats en tuiles (Parties) → Volées → Meilleure volée → fiche → la partie ouverte sur le tour de 140.
     await page.click('.tile3[href="#/stats"]'); // lot C1a : l'entrée des Stats, puis la carte PARTIES
-    await page.evaluate(() => { location.hash = '#/tableau/p'; }); // l'écran en tuiles (retiré au lot C4)
-    await page.waitForSelector('.dash .kgrid');
-    await page.click('.kfams a:text-is("VOLÉES")');
+    await page.click('.sx-entry.soiree'); // lot C4b : Stats › Parties remplace l'écran en tuiles (#/tableau/p)
+    await page.waitForSelector('.spx-grid');
     await page.waitForSelector('.ktile[data-k="bestVisit"]');
     assert.match(await page.innerText('.ktile[data-k="bestVisit"] b'), /^140$/);
     await page.click('.ktile[data-k="bestVisit"]');

@@ -10,11 +10,12 @@
 import { store, playerById, deleteGames, setGamesSoiree, newSoireeId } from '../../store.js';
 import { esc, ico, topBar, plural } from '../../dom.js';
 import { avatarHtml } from '../../avatars.js';
-import { gameState, gameWinner } from '../../../engine/stats.js';
+import { gameState, gameWinner, isShell } from '../../../engine/stats.js';
 import { drinkTally, drinksText } from '../../../engine/alcohol.js';
 import { refresh } from '../../nav.js';
 import { historyEmpty } from '../history.js';
 import { computeCricket, isCricket } from '../../../engine/cricket.js';
+import { cricketSoireeMap, cricketBySoiree } from '../../../engine/soiree.js';
 
 const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
 const MONTHS = ['JANVIER', 'FÉVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DÉCEMBRE'];
@@ -101,10 +102,13 @@ function groupWinners(games) {
 function groups(games) {
   const out = [];
   const byKey = new Map();
+  // 0.28.1 : une partie de Cricket va dans la soirée où la rattache le tableau de bord (une seule règle : engine/soiree.js).
+  const ckSoiree = cricketSoireeMap(store.games, store.ckGames);
   for (const g of games) {
-    const key = g.soiree ? `s:${g.soiree}` : `d:${eveningDay(g.startedAt)}`;
+    const sid = g.soiree || ckSoiree.get(g.id) || null;
+    const key = sid ? `s:${sid}` : `d:${eveningDay(g.startedAt)}`;
     let grp = byKey.get(key);
-    if (!grp) { grp = { key, soiree: !!g.soiree, games: [] }; byKey.set(key, grp); out.push(grp); }
+    if (!grp) { grp = { key, soiree: !!sid, games: [] }; byKey.set(key, grp); out.push(grp); }
     grp.games.push(g);
   }
   return out;
@@ -113,7 +117,8 @@ function groups(games) {
 const soireeLabel = (sid) => {
   const gs = store.games.filter(g => g.soiree === sid);
   const first = gs.reduce((a, g) => (g.startedAt < a.startedAt ? g : a), gs[0]);
-  return { at: first.startedAt, n: gs.length };
+  const ck = cricketBySoiree(store.games, store.ckGames).get(sid) || [];
+  return { at: first.startedAt, n: [...gs, ...ck].filter(g => !isShell(g)).length };
 };
 
 /** Bas de l'écran pendant la sélection : actions sur les parties cochées. */
@@ -178,7 +183,7 @@ export function history2List() {
     body += `<li class="hgroup card${isOpen ? ' open' : ''}">
       <button type="button" class="hhead" data-act="h2-open" data-arg="${esc(grp.key)}" aria-expanded="${isOpen}">
         <span class="d">${grp.soiree ? `${ico('glass')} ` : ''}${dayLabel(first.startedAt)}</span>
-        <span class="k">${grp.soiree ? 'SOIRÉE · ' : ''}${plural(grp.games.length, 'PARTIE', 'PARTIES')}${drinks ? ` · ${drinksText(drinkT).toUpperCase()}` : ''}</span>
+        <span class="k">${grp.soiree ? 'SOIRÉE · ' : ''}${plural(grp.games.filter(g => !isShell(g)).length, 'PARTIE', 'PARTIES')}${drinks ? ` · ${drinksText(drinkT).toUpperCase()}` : ''}</span>
         <span class="avs">${players.slice(0, 3).map(id => avatarHtml(playerById(id), 20)).join('')}${players.length > 3 ? `<small>+${players.length - 3}</small>` : ''}</span>
         <span class="sp">${span}</span>${ico(isOpen ? 'up' : 'down')}
         ${best ? `<span class="hw">${ico('trophy')}<span class="nm ell">${esc(best.names)}</span><small>${plural(best.wins, 'victoire', 'victoires')}${best.tie ? ' chacun' : ''}</small></span>` : ''}</button>

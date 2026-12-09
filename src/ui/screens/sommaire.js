@@ -21,7 +21,7 @@ import { isDark, applyTheme, presetBackup } from './settings.js';
 import { makeBackup, parseBackup } from '../../data/backup.js';
 import { saveSetting } from '../store.js';
 import { seasonMock } from '../maquette.js';
-import { presetStats2 } from './v2/stats2.js';
+import { presetStats2 } from './statsblocks.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
 import { presetResumePlayer } from './resume.js';
@@ -174,6 +174,7 @@ function mockTournee(sid) {
   g.drinks = { ...(g.drinks || {}) };
   for (const id of g.config.players) g.drinks[id] = [...(g.drinks[id] || []), { t, at: g.darts.length }];
 }
+const spScene = (player, folds, prep = () => {}) => () => { seasonMock(); presetStats2(); presetStatsParties(); presetStatsUi({ player, filters: {}, path: '/stats/parties', folds }); prep(); return '#/stats/parties'; };
 const v78 = (route, prep = () => {}) => () => { seasonMock(); presetStats2(); presetHistory2(); presetSettings2(); prep(); return route; };
 
 // Lot 8 : séance d'entraînement fabriquée (remplace celle en cours) ; `n` fléchettes tirées autour des cibles, ou la notation.
@@ -407,13 +408,14 @@ export const SCENES = {
   'stats-parties-vide': () => { seasonMock(); presetStatsParties(); presetStatsUi({ player: 'p1', path: '/stats/parties', filters: { period: { from: 1000, to: 2000 } } }); return '#/stats/parties'; },
   'v78-accueil': v78('#/'),
   'v78-accueil-soiree': v78('#/', () => { store.soiree = { id: 's1', startedAt: Date.now() - 2 * 3600e3, players: ['p1', 'p2', 'p3'], drinks: {} }; }),
-  'v78-stats': v78('#/joueur/p1/parties'),
-  'v78-stats-info': v78('#/joueur/p1/parties', () => presetStats2({ info: ['score', 'courbe'] })),
-  'v78-stats-zoom': v78('#/joueur/p1/parties', () => { presetStats2({ zoom: 4, metric: 'average' }); }),
-  'v78-stats-pire': v78('#/joueur/p2/parties', () => presetStats2({ metric: 'worstVisit', zoom: 2 })),
-  'v78-stats-point': v78('#/joueur/p1/parties', () => { presetStats2({ zoom: 2 }); const g = store.games.find(x => x.config.players.includes('p1')); presetStats2({ zoom: 2, point: g.id }); }),
-  'v78-stats-compare': v78('#/joueur/p1/parties', () => presetStats2({ compare: 'p2', zoom: 2 })), // lot 9
-  'v78-stats-volees': v78('#/joueur/p1/parties', () => presetStats2({ folds: ['best', 'worst'] })),
+  // 0.28.0 (lot C4b) : les scènes « Stats joueur » (ancien profil › Parties) sont Stats › Parties ; courbe d'un chiffre dans le bloc replié « Courbe partie par partie ».
+  'v78-stats': spScene('p1', []),
+  'v78-stats-info': spScene('p1', ['sp-courbe-partie'], () => presetStats2({ info: ['courbe'] })),
+  'v78-stats-zoom': spScene('p1', ['sp-courbe-partie'], () => presetStats2({ zoom: 4, metric: 'average' })),
+  'v78-stats-pire': spScene('p2', ['sp-courbe-partie'], () => presetStats2({ metric: 'worstVisit', zoom: 2 })),
+  'v78-stats-point': spScene('p1', ['sp-courbe-partie'], () => { const g = store.games.find(x => x.config.players.includes('p1')); presetStats2({ zoom: 2, point: g.id }); }),
+  'v78-stats-compare': spScene('p1', ['sp-courbe-partie'], () => presetStats2({ compare: 'p2', zoom: 2 })), // lot 9
+  'v78-stats-volees': spScene('p1', ['sp-score', 'sp-best', 'sp-worst']),
   'v78-classement': v78('#/classement'),
   'v78-classement-info': v78('#/classement', () => presetStats2({ info: ['palmares', 'classement'], rank: 'worstVisit' })),
   'v78-classement-verres': v78('#/classement', () => presetStats2({ rank: 'drinks' })),
@@ -432,7 +434,7 @@ export const SCENES = {
   'ck-accueil': () => { setCk(['p1', 'p2'], CK2); return '#/'; },
   'ck-detail': () => '#/cricket/partie/c2',
   'ck-historique': () => { presetHistory2({ open: [] }); presetHistory2(); return '#/historique'; },
-  'ck-stats': () => { presetStats2({ info: ['cricket'] }); return '#/joueur/p1/parties'; },
+  'ck-stats': () => { presetStats2(); presetStatsParties(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/parties', folds: ['sp-cricket'] }); return '#/stats/parties'; },
   'v78-honneur': v78('#/honneur', () => presetHonour({ kind: 'tout' })), // lot 9 : tableau d'honneur
   'v78-honneur-badges': v78('#/honneur', () => presetHonour({ kind: 'badge' })),
   'v78-stats-vitrine': v78('#/joueur/p1/badges', () => presetProfile({ info: ['vitrine'] })), // 0.24.0 : badges dans le profil
@@ -453,7 +455,7 @@ export const SCENES = {
   'v78-historique-selection': v78('#/historique', () => { const ids = store.games.filter(g => !g.soiree).slice(0, 2).map(g => g.id); presetHistory2({ sel: [...ids, store.games[0].id], open: ['s:s1'] }); }),
   'v78-historique-ajouter': v78('#/historique', () => { presetHistory2({ sel: [store.games.find(g => !g.soiree).id], ask: 'attach' }); }),
   'v78-historique-jour': v78('#/historique', () => { const d = new Date(); d.setDate(d.getDate() - 4); d.setHours(19, 0, 0, 0); const players = ['p1', 'p2']; for (let i = 0; i < 2; i++) store.games.push({ id: `jour${i}`, startedAt: d.getTime() + i * 2400e3, config: { startScore: 301, outMode: 'double', legsToWin: 1, players }, darts: simulateGame({ startScore: 301, outMode: 'double', legsToWin: 1, players }, [0.4, 0.4], 70 + i), abandoned: false }); const k = `d:${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; presetHistory2({ open: [k] }); }),
-  'v78-stats-cible': v78('#/joueur/p1/parties', () => presetStats2({ folds: ['board'] })),
+  'v78-stats-cible': spScene('p1', ['sp-cible']),
   jeu: () => { setGame(cfg(['p1', 'p2']), ''); return '#/jeu'; },
   reprendre: () => { setGame(cfg(['p1', 'p2']), 'T20 S20 S5 S20 T19 S1 T20'); return '#/'; },
   'arme-d': () => { setGame(cfg(['p1', 'p2']), 'T20 S20 S5 S20 T19 S1 T20', { mult: 2 }); return '#/jeu'; },
@@ -625,15 +627,13 @@ export const SCENES = {
   'v78-badge-180': v78('#/joueur/p1/badges', () => { presetProfile(); presetBadgeSheet({ pid: 'p1', key: 'max', tier: 0 }); }),
   // 0.24.0 : profil d'un joueur (onglets), statut, tableau des badges, fenêtre d'un badge d'une partie à 5 joueurs.
   'v24-profil': v78('#/joueur/p1', () => { mockCloud('ok'); presetProfile(); }),
-  'v24-profil-parties': v78('#/joueur/p1/parties', () => { mockCloud('ok'); presetProfile(); }),
-  'v24-profil-parties-ouvert': v78('#/joueur/p1/parties', () => { presetStats2({ folds: ['pp-score', 'pp-precision', 'pp-finition', 'pp-volees', 'pp-face', 'pp-cricket', 'pp-cible', 'pp-verres'] }); }),
   'v24-profil-entr': v78('#/joueur/p1/entrainement', () => { mockCloud('ok'); presetProfile(); }),
   'v24-profil-badges': v78('#/joueur/p1/badges', () => { mockCloud('ok'); presetProfile(); }),
   'v24-profil-chrono': v78('#/joueur/p1/badges', () => { mockCloud('ok'); presetProfile({ badges: 'chrono' }); }),
   'v24-profil-local': v78('#/joueur/p3', () => presetProfile()),
   'v24-profil-ami': () => { mockFriends(); presetFriends(); presetProfile(); return '#/joueur/u:b2c3d4e5-0000-4000-8000-00000000000a'; },
   // Lot 9.6 B : stats contextuelles (Évolution du X01 solo, séance d'exercice comparée, face à mes amis, forme du soir).
-  'v96-profil-face': v78('#/joueur/p1/parties', () => { store.players = store.players.map(q => (q.id === 'p2' ? { ...q, friend: 'b2c3d4e5-0000-4000-8000-0000000000f2' } : q)); presetStats2({ folds: ['pp-versus'] }); }),
+  'v96-profil-face': spScene('p1', ['sp-versus', 'sp-courbe-partie'], () => { store.players = store.players.map(q => (q.id === 'p2' ? { ...q, friend: 'b2c3d4e5-0000-4000-8000-0000000000f2' } : q)); }),
   // 0.26.0 : refonte des infos (deux espaces, stats en tuiles, fiche, records, séances, déroulé ouvert sur une volée)
   'v26-accueil': v78('#/', () => { store.settings.statsMode = 'soiree'; }),
   'v26-accueil-entr': v78('#/', () => { store.settings.statsMode = 'train'; }),
@@ -642,8 +642,6 @@ export const SCENES = {
   'v261-tri': v78('#/entrainement/tri', () => foreignSessions()),
   'v261-tri-confirm': v78('#/entrainement/tri', () => { foreignSessions(); presetTrainSort({ pick: 2, confirm: true }); }),
   'v261-detail-actions': v78('#/entrainement/seance/t-f1', () => { foreignSessions(); presetTraining({ actions: true }); }),
-  'v26-tableau': v78('#/tableau/p/p1/score'),
-  'v26-tableau-volees': v78('#/tableau/p/p1/volees'),
   'v26-tableau-entr': () => { store.tr = null; return '#/tableau/e/p1/volees'; },
   'v26-tableau-exos': () => { store.tr = null; return '#/tableau/e/p1/exercices'; },
   'v26-fiche': v78('#/indicateur/p/p1/bestVisit'),
@@ -809,7 +807,7 @@ export const SCENES = {
   'finition-preferee': () => { prefer('p2'); setGame(cfg(['p2', 'p1'], 301), 'T20 T20 T20 20 20 20 T20 S20 0 20 20 20'); return '#/jeu'; },
   // Lot 4 : écrans vides et erreurs
   secours: () => '#/secours',
-  'stats-vide': () => { const p = store.players.find(q => q.id === 'p5'); store.games = store.games.filter(g => !g.config.players.includes('p5')); return p ? '#/joueur/p5/parties' : '#/stats'; },
+  'stats-vide': () => { const p = store.players.find(q => q.id === 'p5'); store.games = store.games.filter(g => !g.config.players.includes('p5')); return p ? '#/stats/parties/p5' : '#/stats'; },
   'face-vide': () => { store.games = store.games.filter(g => !(g.config.players.includes('p1') && g.config.players.includes('p4'))); return '#/face/p1/p4'; },
   'nouvelle-archives': () => { store.current = null; store.setupDraft = null; store.players.forEach(p => { p.archived = true; }); return '#/nouvelle'; },
   'base-inaccessible': () => { mockIssue({ openCode: 'OPEN', error: 'base indisponible (UnknownError)' }); return '#/'; },
@@ -1037,7 +1035,7 @@ export function sommaire() {
       ${L('partie-supprimer', '8 · Supprimer une partie', 'confirmation')}
       ${L('histo-selection', '8 · Historique : sélection', 'appui long')}
       ${L('histo-selection-confirmer', '8 · Supprimer 3 parties', 'confirmation')}
-      ${H('#/joueur/p1/parties', '9 · Stats joueur')}
+      ${H('#/stats/parties/p1', '9 · Stats joueur')}
       ${H('#/face/p1/p2', '9 · Face-à-face', 'Guillaume contre Mathilde')}
       ${H('#/face/p3/p1', '9 · Face-à-face', 'à 3 et 4 joueurs')}
       ${H('#/reglages', '10 · Réglages')}
@@ -1071,8 +1069,6 @@ export function sommaire() {
       ${L('voix-cricket', '◇ Voix : Cricket', 'micro dans le bandeau')}
       ${L('voix-entrainement', '◇ Voix : entraînement')}
       ${L('v24-profil', '● 0.24.0 : profil, Résumé', 'mon profil synchronisé, records')}
-      ${L('v24-profil-parties', '● 0.24.0 : profil, Parties', 'blocs repliables')}
-      ${L('v24-profil-parties-ouvert', '● 0.24.0 : profil, Parties dépliées')}
       ${L('v24-profil-entr', '● 0.24.0 : profil, Entraînement')}
       ${L('v24-profil-badges', '● 0.24.0 : profil, Badges', 'vitrine par familles')}
       ${L('v24-profil-chrono', '● 0.24.0 : profil, Badges', 'chronologie')}
@@ -1089,8 +1085,6 @@ export function sommaire() {
       ${L('v261-tri', '● 0.26.1 : séances à trier')}
       ${L('v261-tri-confirm', '● 0.26.1 : séances à trier, suppression à confirmer')}
       ${L('v261-detail-actions', '● 0.26.1 : détail d\'une séance, « Autres actions »')}
-      ${L('v26-tableau', '● 0.26.0 : stats en tuiles, Score')}
-      ${L('v26-tableau-volees', '● 0.26.0 : stats en tuiles, Volées')}
       ${L('v26-tableau-entr', '● 0.26.0 : stats d\'entraînement, Volées', 'X01 en solo')}
       ${L('v26-tableau-exos', '● 0.26.0 : stats d\'entraînement, Exercices')}
       ${L('v26-fiche', '● 0.26.0 : fiche, meilleure volée')}

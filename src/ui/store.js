@@ -20,6 +20,8 @@ import { bac, drinkTimes, drinkTime, drinkAt, isPint, unitsOf, drinkTally, PINT_
 import { computeCricket, isCricket } from '../engine/cricket.js';
 import { rewireGame, rewireTraining } from '../engine/merge.js';
 import { shouldClose, closeAt } from '../engine/autoclose.js';
+import { cricketBySoiree } from '../engine/soiree.js';
+import { isShell } from '../engine/stats.js';
 
 export const store = {
   players: [],
@@ -802,6 +804,8 @@ export const cumulativeFixed = sid => store.games.some(g => g.soiree === sid && 
  */
 export function tourneeDrinks(sid) {
   const games = store.games.filter(g => g.soiree === sid).sort((a, b) => a.startedAt - b.startedAt);
+  // 0.28.1 : le numéro d'une partie est celui du tableau de bord : X01 et Cricket de la soirée ensemble, sans les coquilles.
+  const chrono = [...games, ...(cricketBySoiree(store.games, store.ckGames).get(sid) || [])].filter(g => !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
   const groups = [];
   const all = {}, removed = {};
   games.forEach((g, i) => {
@@ -813,7 +817,7 @@ export function tourneeDrinks(sid) {
     if (g.drinksTournee) return; // déjà corrigée
     for (const [t, m] of byT) {
       if (m.size < 2) continue;
-      groups.push({ game: g.id, n: i + 1, t, ids: [...m.keys()], pint: [...m.values()].some(isPint) });
+      groups.push({ game: g.id, n: chrono.indexOf(g) + 1 || i + 1, t, ids: [...m.keys()], pint: [...m.values()].some(isPint) });
       for (const [id, d] of m) (removed[id] = removed[id] || []).push(d);
     }
   });

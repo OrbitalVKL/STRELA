@@ -24,14 +24,17 @@ export function winnerOf(g) {
 /**
  * Séances du joueur, de la plus récente à la plus ancienne : { key, soiree (identifiant ou null), at (début), end (fin),
  * day (jour de soirée), games (de la plus ancienne à la plus récente) }.
+ * `soireeOf` (facultatif) : Map identifiant d'une partie de Cricket → identifiant de sa soirée (soiree.js › cricketSoireeMap), pour
+ * que la séance annonce les mêmes parties que le tableau de bord de la soirée et l'Historique.
  */
-export function groupSessions(games, pid) {
+export function groupSessions(games, pid, soireeOf = null) {
   const mine = games.filter(g => g.config && Array.isArray(g.config.players) && g.config.players.includes(pid) && !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
   const by = new Map();
   for (const g of mine) {
-    const key = g.soiree ? `s:${g.soiree}` : `d:${eveningDay(g.startedAt)}`;
+    const sid = g.soiree || (soireeOf && soireeOf.get(g.id)) || null;
+    const key = sid ? `s:${sid}` : `d:${eveningDay(g.startedAt)}`;
     let s = by.get(key);
-    if (!s) { s = { key, soiree: g.soiree || null, at: g.startedAt, end: g.startedAt, day: eveningDay(g.startedAt), games: [] }; by.set(key, s); }
+    if (!s) { s = { key, soiree: sid, at: g.startedAt, end: g.startedAt, day: eveningDay(g.startedAt), games: [] }; by.set(key, s); }
     s.games.push(g);
     s.end = Math.max(s.end, Number.isFinite(g.endedAt) ? g.endedAt : g.startedAt);
   }
@@ -88,7 +91,7 @@ const isX01 = g => !isCricket(g);
 const xs = (list, pid) => playerStats(list.filter(isX01), pid);
 const cs = (list, pid) => cricketPlayerStats(list.filter(isCricket), pid);
 /** Taux de victoire sur les parties terminées de la liste (X01 et Cricket ensemble si elle les mêle). */
-const winRate = (list, pid) => { const a = xs(list, pid), b = cs(list, pid); const n = a.finished + b.finished; return n ? (a.won + b.won) / n : null; };
+export const winRate = (list, pid) => { const a = xs(list, pid), b = cs(list, pid); const n = a.finished + b.finished; return n ? (a.won + b.won) / n : null; };
 const tally = (list, pid) => { const a = xs(list, pid), b = cs(list, pid); return { won: a.won + b.won, finished: a.finished + b.finished, abandoned: a.abandoned + b.abandoned }; };
 
 // k : clé de fiche (infos.js) ; term : clé du glossaire ; fmt / dfmt : format de la valeur et de l'habitude (avg, mpr, pct, int) ;
@@ -120,17 +123,17 @@ const CRICKET_FIGURES = [
  * La flèche compare la DERNIÈRE SÉANCE à l'habitude (séances ou parties précédentes, hors celle-ci), jamais la valeur de la
  * période : sur une longue période, une « meilleure volée » dépasserait toujours la moyenne des meilleures volées.
  */
-export function keyFigures({ games = [], ckGames = [], habitGames = [], habitCkGames = [], pid, start = 'tous' }) {
+export function keyFigures({ games = [], ckGames = [], habitGames = [], habitCkGames = [], pid, start = 'tous', soireeOf = null }) {
   const cricket = start === 'cricket';
   return (cricket ? CRICKET_FIGURES : X01_FIGURES).map(def => {
     const mix = !!def.mixed && !cricket && start === 'tous';
     const pick = (x, c) => (cricket ? c : mix ? [...x, ...c] : x);
     const now = pick(games, ckGames), past = pick(habitGames, habitCkGames);
-    const last = groupSessions(now, pid)[0] || null;
+    const last = groupSessions(now, pid, soireeOf)[0] || null;
     const value = def.val(now, pid);
     const lastValue = last ? def.val(last.games, pid) : null;
     const before = last ? previousGames(past, pid, { exclude: last.games.map(g => g.id), before: last.at }) : [];
-    const units = def.unit === 'session' ? groupSessions(before, pid).map(s => s.games) : before.map(g => [g]);
+    const units = def.unit === 'session' ? groupSessions(before, pid, soireeOf).map(s => s.games) : before.map(g => [g]);
     const c = compare(lastValue, habit(units.map(u => def.val(u, pid))), 1, def.eps);
     return { k: def.k, term: def.term, fmt: def.fmt, dfmt: def.dfmt, dir: def.dir, value, last: lastValue, habit: c.habit, delta: c.delta, sense: def.dir ? c.sense : null, tally: def.mixed ? tally(now, pid) : null };
   });

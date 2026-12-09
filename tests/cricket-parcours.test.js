@@ -78,8 +78,8 @@ test('Cricket de bout en bout : saisie, rechargement, VALIDER, fin, historique',
     await newGame(page, ['Alpha', 'Bravo']);
     assert.ok(await page.locator('.game.port').count());
     const pid0 = await page.evaluate(() => new Promise(res => { const r = indexedDB.open('strela'); r.onsuccess = () => { const q = r.result.transaction('players').objectStore('players').getAll(); q.onsuccess = () => { r.result.close(); res(q.result[0].id); }; }; }));
-    await page.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, pid0); // profil du joueur, onglet Parties (C4 retirera l'ancien écran)
-    await page.waitForSelector('[data-k="ckmpr"]');
+    await page.evaluate(i => { location.hash = `#/stats/parties/${i}`; }, pid0); // lot C4b : Stats › Parties, bloc Cricket (replié, dans la page)
+    await page.waitForSelector('.sx-fold[data-fold="sp-cricket"] [data-k="ckmpr"]', { state: 'attached' });
     assert.deepEqual(errors, [], 'aucune erreur JS');
     await ctx.close();
   } finally {

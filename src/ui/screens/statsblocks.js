@@ -1,25 +1,25 @@
-// Lot 7.8 (dans l'appli depuis la 0.8.0) : refonte des Stats et classement global des joueurs.
-// - Stats d'un joueur : chiffres regroupés (Score, Finition, Volées, Résultats), explications derrière une icône (i),
-//   courbe de n'importe quel chiffre partie par partie (une partie = un point, jours séparés, zoom ×1 à ×8 et
-//   défilement horizontal), meilleures volées et pire volée de chaque partie repliées.
-// - Classement (#/classement) : palmarès (le meilleur et le pire de chaque chiffre) et classement complet par chiffre.
-// Tout est recalculé depuis les fléchettes (engine/stats.js), comme les Stats actuelles.
-import { modeBand } from '../../modeband.js';
-import { store, playerById, allGames, allCkGames, profilePlayer } from '../../store.js';
-import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../../dom.js';
-import { avatarHtml } from '../../avatars.js';
-import { playerStats, inPeriod, gameState } from '../../../engine/stats.js';
-import { drinkTally, averageByDrinks } from '../../../engine/alcohol.js';
-import { refresh, backFrom, go } from '../../nav.js';
-import { label, shortLabel, defOf } from '../../../engine/glossary.js';
-import { board, countOf, tally, currentPeriod, pickedBoard } from '../stats.js';
-import { gameDefis } from '../../../engine/defis.js';
-import { cricketPlayerStats } from '../../../engine/cricket.js';
-import { onesOf } from '../../../engine/soiree.js';
-import { VERSUS_METRICS, versusOf, formOfEvening, eveningText, summaryLine } from '../../../engine/evolution.js';
-import { trend } from '../../../engine/trends.js';
-import { summaryHtml, arrow } from '../../evolution.js';
-import { setPickedPlayer } from '../../statsui.js';
+// Blocs communs des Stats (0.28.0, lot C4b : ce fichier est ce qui reste de l'ancien v2/stats2.js, dont les écrans
+// « Stats d'un joueur » et « profil › Parties » sont remplacés par Stats › Parties, statsparties.js).
+// - Blocs réutilisés par Stats › Parties : courbe d'un chiffre partie par partie (zoom, comparaison), « face à mes amis »,
+//   phrase de tendance, meilleures volées et pire volée de chaque partie, carte des secteurs, défis, verres, Cricket, roi des uns.
+// - Classement (#/classement) : palmarès (le meilleur et le pire de chaque chiffre) et classement complet par chiffre ;
+//   il s'ouvre depuis le bloc Classement de Stats › Parties.
+// Tout est recalculé depuis les fléchettes (engine/stats.js).
+import { modeBand } from '../modeband.js';
+import { store, playerById, allGames, allCkGames, profilePlayer } from '../store.js';
+import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../dom.js';
+import { avatarHtml } from '../avatars.js';
+import { playerStats, inPeriod, gameState } from '../../engine/stats.js';
+import { drinkTally, averageByDrinks } from '../../engine/alcohol.js';
+import { refresh, backFrom } from '../nav.js';
+import { label, shortLabel, defOf } from '../../engine/glossary.js';
+import { board, countOf, tally, currentPeriod, pickedBoard } from './stats.js';
+import { gameDefis } from '../../engine/defis.js';
+import { cricketPlayerStats } from '../../engine/cricket.js';
+import { onesOf } from '../../engine/soiree.js';
+import { winRate } from '../../engine/statsparties.js';
+import { VERSUS_METRICS, versusOf, summaryLine } from '../../engine/evolution.js';
+import { trend } from '../../engine/trends.js';
 
 const dec1 = v => (v === null || v === undefined || Number.isNaN(v) ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
 const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
@@ -61,7 +61,6 @@ const metric = k => METRICS.find(m => m.k === k) || METRICS[0];
 // ------------------------------------------------------------------ état de l'écran
 const ui = {
   info: new Set(),     // explications ouvertes (clés)
-  folds: new Set(['pp-courbe']), // sections dépliées (0.24.0 : la courbe du profil d'office)
   metric: 'average',   // chiffre de la courbe
   zoom: 1,             // ×1, ×2, ×4, ×8
   point: null,         // partie touchée sur la courbe (identifiant)
@@ -72,19 +71,11 @@ const ui = {
 export function presetStats2(state = {}) {
   Object.assign(ui, { info: new Set(), metric: 'average', zoom: 1, point: null, rank: 'average', compare: null }, state);
   if (state.info) ui.info = new Set(state.info);
-  ui.folds = new Set(['pp-courbe', ...(state.folds || [])]); // 0.24.0 : la courbe du profil ouverte d'office
 }
 
 const infoBtn = key => `<button type="button" class="ibtn" data-act="v2-info" data-arg="${key}" aria-pressed="${ui.info.has(key)}" aria-label="Explication">${ico('info')}</button>`;
 const infoBox = (key, html) => (ui.info.has(key) ? `<p class="infobox" role="note">${html}</p>` : '');
 const sec = (title, key, extra = '') => `<div class="sec">${title}${extra}${key ? infoBtn(key) : ''}</div>`;
-
-function fold(key, title, count, body) {
-  const open = ui.folds.has(key);
-  return `<button type="button" class="fold" data-act="v2-fold" data-arg="${key}" aria-expanded="${open}">
-      <span>${title}</span><span class="n">${count}</span>${ico(open ? 'up' : 'down')}</button>
-    ${open ? `<div class="fold-body">${body}</div>` : ''}`;
-}
 
 const tabs = active => `<div class="pad tabs2"><div class="seg">
     <a href="#/stats" role="button" aria-pressed="${active === 'joueur'}">Stats</a>
@@ -157,7 +148,6 @@ function chart(pts, m, pid) {
       ${j % 2 ? `<rect class="dayband" x="${x0.toFixed(1)}" y="${T - 18}" width="${(x1 - x0).toFixed(1)}" height="${H - B - T + 18}"/>` : ''}
       ${label ? `<text class="dl" x="${((x0 + x1) / 2).toFixed(1)}" y="${T - 7}" text-anchor="middle">${label}</text>` : ''}`;
   }).join('');
-  const meanV = ys.reduce((a, b) => a + b, 0) / ys.length;
   const line = pts.map((p, i) => (p.v === null || p.v === undefined ? null : `${xs(i).toFixed(1)},${y(scale(p.v)).toFixed(1)}`)).filter(Boolean).join(' ');
   const sel = ui.point;
   // Version 0.8.1 : la valeur écrite à côté des points (demande de Guillaume) ; quand les points sont serrés, un sur
@@ -192,14 +182,13 @@ function chart(pts, m, pid) {
   const plot = `<svg class="chart2" viewBox="0 0 ${W.toFixed(0)} ${H}" width="${W.toFixed(0)}" height="${H}" role="img" aria-label="${esc(m.label)} partie par partie">
     ${dayMarks}
     ${ticks.map(v => `<line class="ax" x1="0" x2="${W.toFixed(0)}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join('')}
-    <line class="mean" x1="0" x2="${W.toFixed(0)}" y1="${y(meanV).toFixed(1)}" y2="${y(meanV).toFixed(1)}"/>
     ${line2 ? `<polyline class="ln2" points="${line2}"/>` : ''}<polyline class="ln" points="${line}"/>${dots}
   </svg>`;
   return `<div class="chartbox">${axis}<div class="chscroll" data-hscroll="${esc(`courbe:${pid}`)}">${plot}</div></div>
-    <div class="chlegend"><span><i class="lg-ln"></i> ${ui.compare ? `<span class="nm">${esc(playerById(pid).name)}</span>` : 'partie par partie'}</span>${ui.compare ? `<span><i class="lg-ln2"></i> <span class="nm">${esc(playerById(ui.compare).name)}</span></span>` : ''}<span><i class="lg-mean"></i> moyenne ${m.pct ? `${Math.round(meanV)} %` : dec1(meanV)}</span><span>${plural(n, 'partie', 'parties')} · ${plural(days.length, 'jour', 'jours')}</span></div>`;
+    <div class="chlegend"><span><i class="lg-ln"></i> ${ui.compare ? `<span class="nm">${esc(playerById(pid).name)}</span>` : 'partie par partie'}</span>${ui.compare ? `<span><i class="lg-ln2"></i> <span class="nm">${esc(playerById(ui.compare).name)}</span></span>` : ''}<span>${plural(n, 'partie', 'parties')} · ${plural(days.length, 'jour', 'jours')}</span></div>`;
 }
 
-function chartBlock(games, pid, inFold = false) {
+export function chartBlock(games, pid, inFold = false) {
   const m = metric(ui.metric);
   // Lot 9 : comparer avec un autre joueur (deux courbes sur le même graphique).
   const others = [...new Set(games.flatMap(g => g.config.players))].filter(id => id !== pid && store.players.some(p => p.id === id && !p.archived && !p.remote));
@@ -323,30 +312,18 @@ export function statsPlayers() {
 }
 
 /**
- * 0.24.0 (profil des joueurs, choix de Guillaume : profil A) : #/stats et #/stats/<id> ouvrent l'onglet Parties du profil
- * (#/joueur/<id>/parties) ; sans joueur choisi, le mien (sinon le premier). Les anciens liens restent bons.
+ * Lien vers les stats d'un joueur, sous forme d'attribut `href="…"` (ou rien) : Stats › Parties s'il est dans le sélecteur ;
+ * son profil (bloc « Ses stats ») pour un adversaire en ligne ; rien pour un joueur supprimé (~rang) ou inconnu.
  */
-export function stats2Screen(id) {
-  const players = statsPlayers(); // lot 10 : moi, mes amis, puis les joueurs du téléphone (adversaires en ligne à part)
-  if (!players.length) return `<div class="screen">${topBar('Stats', '#/')}<div class="empty"><div class="big">AUCUN JOUEUR</div></div></div>`;
-  const me = profilePlayer();
-  const pid = id && store.players.some(p => p.id === id) ? id : me && players.some(p => p.id === me.id) ? me.id : players[0].id;
-  setPickedPlayer(pid); // lot C1b : #/stats/<joueur> ouvre Stats › Parties sur ce joueur
-  go('#/stats/parties', { replace: true });
-  return '';
+export function statsHref(id) {
+  if (statsPlayers().some(p => p.id === id)) return ` href="#/stats/parties/${encodeURIComponent(id)}"`;
+  const p = store.players.find(q => q.id === id);
+  return p && p.remote ? ` href="#/joueur/${encodeURIComponent(id)}"` : '';
 }
 
-/** Blocs repliables de l'onglet Parties (0.24.0) : la courbe est ouverte d'office, le reste comme on l'a laissé. */
-const pfold = (key, title, sub, body) => (body ? fold(key, `<span class="ft">${title}</span>${sub ? `<small class="fsub">${sub}</small>` : ''}`, '', body) : '');
-
-/**
- * 0.24.0 : onglet Parties du profil — les chiffres de l'ancien écran Stats d'un joueur, rangés : période, chiffres clés
- * toujours visibles, puis des blocs repliables (score et volées, précision, finition, défis, courbe, meilleures et pires
- * volées, face-à-face, verres, Cricket, carte). Records et badges : onglets Résumé et Badges.
- */
 // ------------------------------------------------------------------ lot 9.6 B4 : ce qui se compare entre joueurs
 /** Résumé en clair : moyenne, busts et meilleure volée, partie après partie sur la période. */
-function multiSummary(st) {
+export function multiSummary(st) {
   const tl = [...st.timeline].sort((a, b) => a.at - b.at).map(x => x.average);
   const pg = [...st.perGame].reverse();
   return summaryLine([
@@ -356,126 +333,45 @@ function multiSummary(st) {
   ]);
 }
 
-/** Parties de la dernière soirée du joueur (même soirée, sinon même jour que sa dernière partie). */
-export function lastEvening(games, pid) {
-  const mine = games.filter(g => g.config.players.includes(pid)).sort((a, b) => b.startedAt - a.startedAt);
-  if (!mine.length) return [];
-  const last = mine[0];
-  const day = t => new Date(t).toDateString();
-  return mine.filter(g => (last.soiree ? g.soiree === last.soiree : !g.soiree && day(g.startedAt) === day(last.startedAt)));
-}
-
 /**
- * Forme du soir : moyenne de sa dernière soirée contre son habitude (engine/habit.js : toutes ses parties d'avant, hors
- * soirée en cours, sans filtre de période : `all` = toutes ses parties, `games` = celles de la période affichée).
+ * Face aux autres : ce qui est propre à la comparaison, les amis liés (ou moi, pour un ami). Le joueur affiché n'a pas de colonne :
+ * ses chiffres sont déjà dans les tuiles de l'écran (une seule fois) ; chaque ami est lu avec son écart au joueur affiché.
+ * Le taux de victoire est celui des tuiles (statsparties.js › winRate : X01 et Cricket ensemble, `ckGames` = Cricket des filtres,
+ * vide quand le filtre de départ n'est pas « tous »). { title, summary, body } ou null.
  */
-export function formOf(games, pid, all = games) {
-  const ev = lastEvening(games, pid);
-  if (!ev.length) return null;
-  const f = formOfEvening(ev, all, pid);
-  return f ? { ...f, at: ev[0].startedAt } : null;
-}
-function formHtml(games, pid) {
-  const f = formOf(games, pid, bySource(allGames()));
-  if (!f) return '';
-  return `${sec('Forme du soir', 'forme')}
-    ${infoBox('forme', 'La moyenne de ta dernière soirée (ou de ton dernier jour de jeu) comparée à ton habitude : la moyenne de toutes tes parties d\'avant, sans tenir compte de la période.')}
-    <ul class="evl"><li data-k="forme"><span>${esc(when(f.at))} · ${plural(f.games, 'partie', 'parties')}</span><b>${avg(f.tonight)}</b>${arrow(f.state, f.usual, avg)}</li></ul>
-    <p class="note">${esc(eveningText(f))}</p>`;
-}
-
-/** Face aux autres : les chiffres qui se comparent, ce joueur et ses amis liés (ou moi, pour un ami). { summary, body } ou null. */
-export function versusBody(games, pid) {
+export function versusBody(games, pid, ckGames = []) {
   const p = playerById(pid);
   const me = profilePlayer();
   const others = p.friend ? (me && me.id !== pid ? [me] : []) : store.players.filter(q => q.friend && q.id !== pid && !q.archived);
-  const cols = [p, ...others].map(q => ({ q, v: versusOf(playerStats(games, q.id)) })).filter((c, i) => i === 0 || c.v.played);
-  if (cols.length < 2) return null;
-  const shown = cols.slice(0, 3);
-  const best = m => { const vs = shown.map(c => c.v[m.k]).filter(v => v !== null && v !== undefined); return vs.length ? (m.dir > 0 ? Math.max(...vs) : Math.min(...vs)) : null; };
-  const f = m => (m.fmt === 'pct' ? pct : m.fmt === 'int' ? v => (v === null || v === undefined ? '—' : String(v)) : avg);
-  return { title: p.friend ? 'Face à moi' : 'Face à mes amis', summary: shown.slice(1).map(c => c.q.name).join(', '), body: `
-    ${infoBox('versus', `Sur les parties de la période (celles jouées ensemble et celles de chacun chez lui) : ${VERSUS_METRICS.map(m => `<b>${esc(m.label)}</b> : ${esc(m.info)}`).join(' ')} En gras : le meilleur de la ligne.`)}
+  const read = q => {
+    const mine = list => list.filter(g => g.config.players.includes(q.id));
+    const v = versusOf(playerStats(games, q.id));
+    const wr = winRate([...mine(games), ...mine(ckGames)], q.id);
+    const n = v.played + cricketPlayerStats(mine(ckGames), q.id).played;
+    return { q, v: { ...v, winRate: wr, played: n }, x01: v.played };
+  };
+  const base = read(p);
+  const cols = others.map(read).filter(c => c.x01 > 0 || c.v.played > 0);
+  if (!cols.length) return null;
+  const shown = cols.slice(0, 2);
+  const everyone = [base, ...shown];
+  const best = m => { const vs = everyone.map(c => c.v[m.k]).filter(v => v !== null && v !== undefined); return vs.length ? (m.dir > 0 ? Math.max(...vs) : Math.min(...vs)) : null; };
+  const num = (m, v) => (m.fmt === 'pct' ? pct(v) : m.fmt === 'int' ? String(v) : avg(v));
+  const gap = (m, v) => {
+    const b = base.v[m.k];
+    if (v === null || v === undefined || b === null || b === undefined) return '';
+    const d = v - b;
+    if (m.fmt === 'pct') { const r = Math.round(d * 100); return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r)} pt${Math.abs(r) > 1 ? 's' : ''}`; }
+    const r = m.fmt === 'int' ? Math.round(d) : Math.round(d * 10) / 10;
+    return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${m.fmt === 'int' ? Math.abs(r) : avg(Math.abs(r))}`;
+  };
+  const cell = (m, c) => { const v = c.v[m.k]; return `<td${v !== null && v !== undefined && v === best(m) ? ' class="vbest"' : ''}>${v === null || v === undefined ? '—' : num(m, v)}${m.k === 'played' ? '' : `<small> ${gap(m, v)}</small>`}</td>`; };
+  const rows = [...VERSUS_METRICS.map(m => ({ ...m, label: m.k === 'winRate' ? label('won') : m.label })), { k: 'played', label: label('played'), fmt: 'int', dir: 0 }];
+  return { title: p.friend ? 'Face à moi' : 'Face à mes amis', summary: shown.map(c => c.q.name).join(', '), body: `
+    ${infoBox('versus', `Tes amis sur les parties de la période, avec l'écart à ${esc(p.name)} (tes chiffres sont dans les tuiles). ${VERSUS_METRICS.map(m => `<b>${esc(m.k === 'winRate' ? label('won') : m.label)}</b> : ${esc(m.k === 'winRate' ? defOf('winRate') : m.info)}`).join(' ')} En gras : le meilleur de la ligne, toi compris.`)}
     <table class="sectab vstab"><thead><tr><th>${infoBtn('versus')}</th>${shown.map(c => `<th class="ell">${esc(c.q.name)}</th>`).join('')}</tr></thead><tbody>
-    ${VERSUS_METRICS.map(m => { const b = best(m); return `<tr data-k="${m.k}"><th>${esc(m.label)}</th>${shown.map(c => `<td${c.v[m.k] !== null && c.v[m.k] === b && shown.length > 1 ? ' class="vbest"' : ''}>${f(m)(c.v[m.k])}</td>`).join('')}</tr>`; }).join('')}
-    <tr><th>Parties</th>${shown.map(c => `<td>${c.v.played}</td>`).join('')}</tr></tbody></table>` };
+    ${rows.map(m => `<tr data-k="${m.k}"><th>${esc(m.label)}</th>${shown.map(c => cell(m, c)).join('')}</tr>`).join('')}</tbody></table>` };
 }
-function versusFold(games, pid) {
-  const v = versusBody(games, pid);
-  return v ? pfold('pp-versus', v.title, v.summary, v.body) : '';
-}
-
-export function playerGamesHtml(pid) {
-  const p = playerById(pid);
-  const games = bySource(inPeriod(allGames(), currentPeriod()));
-  const st = playerStats(games, pid);
-  const head = `<div class="pad" style="margin-top:12px">${periodSeg()}</div>`;
-  if (!st.played) {
-    const ck = cricketBlock(pid);
-    if (ck) return `<div class="stats2">${head}<div class="pad"><p class="note">Aucune partie de 101 à 701 sur cette période.</p>${ck}</div></div>`;
-    return `<div class="stats2">${head}<div class="empty"><div class="big">AUCUNE PARTIE</div><p><span class="nm">${esc(p.name)}</span> n'a pas joué sur cette période.</p>
-      ${currentPeriod() !== 'tout' ? '<button type="button" class="btn primary" data-act="period" data-arg="tout">VOIR DEPUIS TOUJOURS</button>' : ''}</div></div>`;
-  }
-  const k = (key, label, value, cls = '') => `<div class="kpi ${cls}" data-k="${key}"><small>${label}</small><b>${value}</b></div>`;
-  const drinkT = drinkTally(...games.filter(g => g.config.players.includes(pid)).map(g => g.drinks && g.drinks[pid]));
-  const heads = Object.entries(st.headToHead).sort((a, b) => b[1].played - a[1].played);
-  const h2h = heads.map(([oid, h]) => {
-    const o = playerById(oid);
-    return `<li><a class="h2h-row" href="#/face/${esc(pid)}/${esc(oid)}">${avatarHtml(o, 32)}<span class="nm ell b">${esc(o.name)}</span><span class="sc">${tally(h.won, h.lost)}</span>${ico('chev')}</a></li>`;
-  }).join('');
-  const pb = pickedBoard();
-  const readBoard = pb ? `<b>${pb}</b> : ${plural(countOf(st.segments, pb), 'impact', 'impacts')}` : 'Touchez une case de la cible pour lire le nombre d\'impacts.';
-  const d = defisOf(games, pid);
-  const ck = cricketPlayerStats(bySource(inPeriod(allCkGames(), currentPeriod())), pid);
-  const drinks = drinksBlock(games, pid);
-  return `<div class="stats2">${head}
-    <div class="pad">
-      ${summaryHtml(multiSummary(st), 'Pas encore de tendance nette sur la période (il faut au moins quatre parties).')}
-      ${formHtml(games, pid)}
-      ${infoBox('score', `<b>${label('average')}</b> : ${defOf('average')} <b>${label('first9')}</b> : ${defOf('first9')}`)}
-      <div class="kpis" style="margin-top:12px">
-        ${k('average', label('average'), avg(st.average), 'hero wide')}
-        ${k('first9', label('first9'), avg(st.first9), 'w2')}${k('won', label('won'), `${st.won}<small> / ${st.finished}</small>`)}
-      </div>
-      ${st.abandoned ? `<p class="note">${plural(st.abandoned, 'partie abandonnée', 'parties abandonnées')} : hors des victoires et de leur total.</p>` : ''}
-      <div class="pfolds">
-      ${versusFold(games, pid)}
-      ${pfold('pp-score', 'Score et volées', `meilleure ${st.bestVisit} · 100+ ${st.ton + st.ton40 + st.max}`, `
-        ${infoBox('pire', `<b>${label('worstVisit')}</b> : ${defOf('worstVisit')}`)}
-        <div class="kpis">${k('bestVisit', label('bestVisit'), st.bestVisit)}${k('worstVisit', `${label('worstVisit')} ${infoBtn('pire')}`, st.worstVisit ?? '—')}
-          <div class="kpi wide tons"><div data-k="ton"><small>${label('ton')}</small><b>${st.ton}</b></div><div data-k="ton40"><small>${label('ton40')}</small><b>${st.ton40}</b></div><div data-k="max"><small>${label('max')}</small><b>${st.max}</b></div><div data-k="busts"><small>${label('busts')}</small><b>${st.busts}</b></div></div>
-          ${k('drinks', `Verres en ${plural(st.played, 'partie', 'parties')}`, `${drinkT.glasses}${drinkT.pints ? `<small> · ${plural(drinkT.pints, 'pinte', 'pintes')}</small>` : ''}`, 'wide')}</div>
-        ${sec('Le plus de 1', 'uns')}
-        ${infoBox('uns', 'Fléchettes tombées dans le 1 sur la période. Le roi des uns est le joueur qui en a le plus (classement « Le plus de 1 »). Le badge « Roi des uns (à vie) », lui, compte toutes les parties depuis toujours, quelle que soit la période.')}
-        ${onesKpi(games, pid, st)}`)}
-      ${pfold('pp-precision', 'Précision', `triples ${pct(st.tripleRate)} · ${shortLabel('doubleHitRate').toLowerCase()} ${pct(st.doubleHitRate)}`, `
-        ${infoBox('precision', `<b>${label('tripleRate')}</b> : ${defOf('tripleRate')} <b>${label('doubleHitRate')}</b> : ${defOf('doubleHitRate')} <b>${label('checkoutRate')}</b> : ${defOf('checkoutRate')}`)}
-        <div class="kpis">${k('triple', `${label('tripleRate')} ${infoBtn('precision')}`, pct(st.tripleRate))}${k('double', label('doubleHitRate'), pct(st.doubleHitRate))}${k('checkout', label('checkoutRate'), pct(st.checkoutRate))}
-          ${k('t20', 'Triples 20', st.segments[20][2])}${k('bulls', `${label('bulls')} (25 · 50)`, st.segments[25][0] + st.segments[25][1])}
-          ${k('misses', label('misses'),`${st.segments.miss}<small> / ${st.segments.total} fl.</small>`, 'wide')}</div>`)}
-      ${pfold('pp-finition', 'Finition', `meilleure ${int(st.bestFinish)}`, `
-        <div class="kpis">${k('bestFinish', label('bestFinish'), int(st.bestFinish))}${k('shortest', label('shortestLeg'), `${st.shortestLeg ?? '—'}${st.shortestLeg ? '<small> fl.</small>' : ''}`)}</div>`)}
-      ${pfold('pp-defis', 'Défis', d.n ? `${d.ok} réussis sur ${d.n}` : 'aucun', d.n ? `
-        ${infoBox('defis', 'Défis tirés au sort pendant ses volées (option « Défis » au lancement), sur la période.')}
-        <div class="kpis">${k('defisOk', `Défis réussis ${infoBtn('defis')}`, `${d.ok}<small> / ${d.n}</small>`)}${k('defisRate', 'Taux de réussite', pct(d.ok / d.n))}
-          ${k('defisKo', 'Défis ratés', d.gages, 'wide')}</div>` : '')}
-      ${pfold('pp-courbe', 'Courbe', esc(metric(ui.metric).label.toLowerCase()), chartBlock(games, pid, true))}
-      ${pfold('pp-volees', 'Meilleures et pires volées', `${plural(st.perGame.length, 'partie', 'parties')}`, `
-        ${infoBox('volees', 'Les 10 meilleures volées de la période, et la pire volée de chaque partie (sans les bust ni les volées de finition). Touchez une ligne pour ouvrir la partie.')}
-        ${fold('best', 'Meilleures volées', 10, bestList(games, pid))}
-        ${fold('worst', 'Pire volée de chaque partie', st.perGame.length, worstPerGame(st.perGame))}`)}
-      ${pfold('pp-face', 'Face-à-face', plural(heads.length, 'adversaire', 'adversaires'), h2h ? `<ul class="h2h">${h2h}</ul>` : '')}
-      ${pfold('pp-verres', 'Au fil des verres', 'moyenne selon les verres bus', drinks)}
-      ${pfold('pp-cricket', 'Cricket', ck.played ? `MPR ${ck.mpr === null ? '—' : (Math.round(ck.mpr * 100) / 100).toFixed(2).replace('.', ',')} · ${ck.won} / ${ck.finished}${ck.abandoned ? ` · ${plural(ck.abandoned, 'abandon', 'abandons')}` : ''}` : '', cricketBlock(pid))}
-      ${pfold('pp-cible', 'Carte de la cible', `${st.segments.total} fl. · ${st.segments.miss} à côté`, `
-        ${infoBox('cible', 'Chaque fléchette lancée sur la période, par zone : plus la case est foncée, plus elle a été touchée.')}
-        ${board(st.segments, { counts: true })}
-        <p class="note center">Chiffre sur chaque secteur : impacts dans ce secteur (simple, double et triple), au centre : le bull (25 et 50). ${readBoard}</p>
-        ${sectorTable(st.segments)}`)}
-      </div>
-    </div></div>`;
-}
-
 /** 0.11.1 : défis du joueur sur la période (réussis, tirés, ratés : `gages`) et ses badges (depuis toujours). */
 export function defisOf(games, pid) {
   let ok = 0, n = 0, gages = 0;
@@ -549,7 +445,7 @@ export function rankingScreen() {
     const v = r.vals[m.k];
     const tag = i === 0 && v !== null ? `<span class="tag inv">${m.top || (m.dir ? 'EN TÊTE' : 'LE PLUS')}</span>` : i === last && i > 0 ? `<span class="tag">${m.dir ? 'LANTERNE ROUGE' : 'LE MOINS'}</span>` : '';
     const p = playerById(r.id);
-    return `<li class="${i === 0 ? 'first' : ''}"><a href="#/stats/${esc(r.id)}"><span class="rk">${v === null || v === undefined ? '–' : i + 1}</span>${avatarHtml(p, 34)}
+    return `<li class="${i === 0 ? 'first' : ''}"><a href="#/stats/parties/${esc(r.id)}"><span class="rk">${v === null || v === undefined ? '–' : i + 1}</span>${avatarHtml(p, 34)}
       <span class="nmc"><span class="nm ell">${esc(p.name)}</span>${tag}</span>
       <span class="meta"><b>${(m.allFmt || m.fmt)(v)}</b><small>${plural(r.s.played, 'partie', 'parties')}</small></span>${ico('chev')}</a></li>`;
   }).join('');
@@ -568,7 +464,6 @@ export function rankingScreen() {
 export const actions = {
   'stats-source'(v) { source = ['local', 'ligne'].includes(v) ? v : 'tout'; refresh(); }, // lot 9.2
   'v2-info'(k) { if (ui.info.has(k)) ui.info.delete(k); else ui.info.add(k); refresh(); },
-  'v2-fold'(k) { if (ui.folds.has(k)) ui.folds.delete(k); else ui.folds.add(k); refresh(); },
   'v2-metric'(k) { ui.metric = k; ui.point = null; refresh(); },
   'v2-zoom'(d) { ui.zoom = Math.min(8, Math.max(1, d === 'in' ? ui.zoom * 2 : ui.zoom / 2)); refresh(); },
   'v2-point'(id) { ui.point = ui.point === id ? null : id; refresh(); },
