@@ -87,7 +87,7 @@ function fold(key, title, count, body) {
 }
 
 const tabs = active => `<div class="pad tabs2"><div class="seg">
-    <a href="#/stats" role="button" aria-pressed="${active === 'joueur'}">Profil</a>
+    <a href="#/stats" role="button" aria-pressed="${active === 'joueur'}">Stats</a>
     <a href="#/classement" role="button" aria-pressed="${active === 'classement'}">Classement</a>
     <a href="#/honneur" role="button" aria-pressed="false">Honneur</a></div></div>`;
 
@@ -272,14 +272,15 @@ function visitsOf(games, pid) {
   return out;
 }
 
-export function bestList(games, pid, n = 10) {
-  const top = visitsOf(games, pid).sort((a, b) => b.v.scored - a.v.scored || b.g.startedAt - a.g.startedAt).slice(0, n);
-  return `<ol class="vlist">${top.map((x, i) => `<li><a href="#/partie/${esc(x.g.id)}"><span class="rk">${i + 1}</span><b class="sc">${x.v.scored}</b>
-      <span class="dl">${when(x.g.startedAt)}</span><span class="g">${x.g.config.startScore}</span>${ico('chev')}</a></li>`).join('')}</ol>`;
+/** Meilleures volées : `skip` volées passées (celle déjà en tuile), `date` : format de la date (par défaut `when`). */
+export function bestList(games, pid, n = 10, { skip = 0, date = when } = {}) {
+  const top = visitsOf(games, pid).sort((a, b) => b.v.scored - a.v.scored || b.g.startedAt - a.g.startedAt).slice(skip, skip + n);
+  return `<ol class="vlist" start="${skip + 1}">${top.map((x, i) => `<li><a href="#/partie/${esc(x.g.id)}"><span class="rk">${skip + i + 1}</span><b class="sc">${x.v.scored}</b>
+      <span class="dl">${date(x.g.startedAt)}</span><span class="g">${x.g.config.startScore}</span>${ico('chev')}</a></li>`).join('')}</ol>`;
 }
 
-export function worstPerGame(rows) {
-  return `<ul class="worst">${rows.slice(0, 30).map(r => `<li><a href="#/partie/${esc(r.gameId)}"><span class="d">${when(r.at)}</span><span class="g">${r.startScore}</span>
+export function worstPerGame(rows, date = when) {
+  return `<ul class="worst">${rows.slice(0, 30).map(r => `<li><a href="#/partie/${esc(r.gameId)}"><span class="d">${date(r.at)}</span><span class="g">${r.startScore}</span>
       <span class="w"><small>PIRE</small><b>${r.worst}</b></span><span class="bv"><small>MEILL.</small><b>${r.best}</b></span>${ico('chev')}</a></li>`).join('')}</ul>
     ${rows.length > 30 ? '<p class="note">Les 30 parties les plus récentes de la période.</p>' : ''}`;
 }
@@ -303,7 +304,7 @@ export function cricketBlock(pid, ckGames = bySource(inPeriod(allCkGames(), curr
   if (!c.played) return '';
   const mpr = c.mpr === null ? '—' : (Math.round(c.mpr * 100) / 100).toFixed(2).replace('.', ',');
   return `${sec('Cricket', 'cricket')}
-    ${infoBox('cricket', '<b>MPR</b> : marques par volée de 3 fléchettes (celles qui ferment une cible et celles qui rapportent des points). <b>Meilleure volée</b> : le plus de marques en une volée (9 au plus). Le Cricket est compté à part : il n\'entre dans aucun autre chiffre de cette page.')}
+    ${infoBox('cricket', '<b>MPR</b> : marques par volée de 3 fléchettes (celles qui ferment une cible et celles qui rapportent des points). <b>Meilleure volée</b> : le plus de marques en une volée (9 au plus). Une volée pas finie ne compte pas. Le Cricket est compté à part : ses marques et son MPR n\'entrent dans aucun chiffre du X01 (moyenne, volées, finitions). Seuls le taux de victoire de Stats › Parties (sans filtre de départ) et le classement comptent les deux jeux.')}
     <div class="kpis"><div class="kpi" data-k="ckmpr"><small>MPR</small><b>${mpr}</b></div><div class="kpi" data-k="ckwon"><small>Victoires</small><b>${c.won}<small> / ${c.finished}</small></b></div>
       <div class="kpi" data-k="ckbest"><small>Meilleure volée</small><b>${c.best}<small> marques</small></b></div><div class="kpi" data-k="ckdarts"><small>Fléchettes</small><b>${c.darts}</b></div></div>
     ${c.abandoned ? `<p class="note">${plural(c.abandoned, 'partie abandonnée', 'parties abandonnées')} : hors des victoires et de leur total.</p>` : ''}`;

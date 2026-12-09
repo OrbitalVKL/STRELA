@@ -19,6 +19,13 @@ import {
 const ui = { open: false, draft: null, range: false, picker: false, player: null, folds: new Set(), path: null };
 const here = () => decodeURIComponent(location.hash.replace(/^#/, ''));
 
+/**
+ * Filtres que les écrans de parties montrent : période, départ, source. L'exercice et le jeu de fléchettes (lot D) n'y sont pas
+ * dans la feuille : ni la pastille, ni RÉINITIALISER, ni le décompte ne doivent s'allumer pour eux.
+ */
+const visible = f => ({ ...f, exercise: 'tous', set: 'tous' });
+/** Remet à zéro les filtres visibles ; l'exercice et le jeu (propres à l'entraînement) restent tels quels. */
+const cleared = f => ({ ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
 /** Filtres en vigueur (toujours complets). */
 export const currentFilters = () => normalizeFilters(store.settings.statsFilters);
 const saveFilters = f => saveSetting('statsFilters', normalizeFilters(f));
@@ -35,7 +42,7 @@ export function closeStatsSheets(path) { if (ui.path === path) return; ui.open =
 // ------------------------------------------------------------------ (a) ligne d'état
 /** Ligne d'état : filtres en clair, RÉINITIALISER (grisé quand rien n'est filtré) et FILTRES (marque rouge discrète si un filtre est actif). */
 export function statsFilterBar() {
-  const f = currentFilters();
+  const f = visible(currentFilters());
   const def = isDefault(f);
   const parts = [`Période : <b>${esc(periodText(f.period))}</b>`, `<b>${esc(startText(f.start))}</b>`];
   if (f.source !== 'toutes') parts.push(`<b>${f.source === 'enligne' ? 'en ligne' : 'locales'}</b>`);
@@ -52,7 +59,7 @@ const rangeOn = p => !!p && typeof p === 'object';
 export function filtersSheet() {
   if (!ui.open) return '';
   const d = ui.draft || currentFilters();
-  const changed = !isDefault(d);
+  const changed = !isDefault(visible(d));
   const periodSeg = `<div class="seg" role="group" aria-label="Période">${PERIOD_BTNS.map(([k, l]) => `<button type="button" data-act="sf-period" data-arg="${k}" aria-pressed="${d.period === k}">${l}</button>`).join('')}<button type="button" data-act="sf-range" aria-pressed="${rangeOn(d.period) || ui.range}">PLAGE…</button></div>`;
   const rg = rangeOn(d.period) ? d.period : null;
   const range = rangeOn(d.period) || ui.range
@@ -61,7 +68,7 @@ export function filtersSheet() {
   const chip = (act, k, label, on) => `<button type="button" class="chip2" data-act="${act}" data-arg="${k}" aria-pressed="${on}">${label}</button>`;
   const starts = `<div class="sx-chips" role="group" aria-label="Départ">${chip('sf-start', 'tous', 'TOUS', d.start === 'tous')}${STARTS.map(s => chip('sf-start', s, String(s), d.start === s)).join('')}${chip('sf-start', 'cricket', 'CRICKET', d.start === 'cricket')}</div>`;
   const sources = `<div class="seg" role="group" aria-label="Source">${[['toutes', 'TOUTES'], ['locales', 'LOCALES'], ['enligne', 'EN LIGNE']].map(([k, l]) => `<button type="button" data-act="sf-source" data-arg="${k}" aria-pressed="${d.source === k}">${l}</button>`).join('')}</div>`;
-  const n = activeCount(d);
+  const n = activeCount(visible(d));
   return `<div class="sx-scrim" data-act="sf-close" data-layer></div>
     <div class="sx-sheet" role="dialog" aria-label="Filtres" data-layer><div class="sx-grip"></div>
       <div class="sx-hd"><span>FILTRES</span><button type="button" class="sx-x" data-act="sf-close" aria-label="Fermer">${ico('close')}</button></div>
@@ -90,6 +97,8 @@ export function pickedPlayer() {
 export function setPickedPlayer(id) { if (statsPlayers().some(p => p.id === id)) ui.player = id; }
 /** Le bloc replié `key` est-il ouvert ? (pour les blocs dessinés hors de `detailFold`). */
 export const isFoldOpen = key => ui.folds.has(key);
+/** Ouvre le bloc replié `key` (avant un nouveau rendu). */
+export function openFold(key) { ui.folds.add(key); }
 /** Bouton compact de la barre de titre : avatar et chevron (le profil principal porte son étoile dans la liste). À donner à `topBar` comme action. */
 export function playerPicker() {
   const p = pickedPlayer();
@@ -114,11 +123,11 @@ export function playerSheet() {
 // ------------------------------------------------------------------ (d) bloc replié « détail »
 /**
  * Bloc replié : titre et résumé d'une ligne toujours visibles, chevron ; le corps est dans la page (masqué) et s'ouvre ou se
- * ferme sans redessiner l'écran. `key` : identifie le bloc (l'état ouvert / fermé est gardé d'un rendu à l'autre).
+ * ferme sans redessiner l'écran ; le résumé disparaît à l'ouverture (le corps donne les mêmes chiffres : un chiffre une seule fois). `key` : identifie le bloc (l'état ouvert / fermé est gardé d'un rendu à l'autre).
  */
 export function detailFold(key, title, summary, body) {
   const open = ui.folds.has(key);
-  return `<div class="sx-fold" data-fold="${esc(key)}"><button type="button" class="fold fs" data-act="sx-fold" data-arg="${esc(key)}" aria-expanded="${open}"><span><span class="ft">${esc(title)}</span>${summary ? `<span class="fsm">${esc(summary)}</span>` : ''}</span>${ico(open ? 'up' : 'down')}</button>
+  return `<div class="sx-fold" data-fold="${esc(key)}"><button type="button" class="fold fs" data-act="sx-fold" data-arg="${esc(key)}" aria-expanded="${open}"><span><span class="ft">${esc(title)}</span>${summary ? `<span class="fsm"${open ? ' hidden' : ''}>${esc(summary)}</span>` : ''}</span>${ico(open ? 'up' : 'down')}</button>
     <div class="fold-body"${open ? '' : ' hidden'}>${body}</div></div>`;
 }
 
@@ -127,8 +136,8 @@ const draft = () => (ui.draft = ui.draft || { ...currentFilters() });
 export const actions = {
   'sf-open'() { ui.path = here(); ui.open = true; ui.draft = { ...currentFilters() }; ui.range = rangeOn(ui.draft.period); refresh(); },
   'sf-close'() { ui.open = false; ui.draft = null; ui.range = false; refresh(); },
-  'sf-reset'() { saveFilters(DEFAULT_FILTERS); refresh(); },
-  'sf-draft-reset'() { ui.draft = { ...DEFAULT_FILTERS }; ui.range = false; refresh(); },
+  'sf-reset'() { saveFilters(cleared(currentFilters())); refresh(); },
+  'sf-draft-reset'() { ui.draft = cleared(draft()); ui.range = false; refresh(); },
   'sf-period'(k) { draft().period = k; ui.range = false; refresh(); },
   'sf-range'() {
     const d = draft();
@@ -155,6 +164,8 @@ export const actions = {
     el.setAttribute(el.classList.contains('ibtn') ? 'aria-pressed' : 'aria-expanded', String(open));
     const body = wrap.querySelector('.fold-body');
     if (body) body.hidden = !open;
+    const fsm = el.querySelector('.fsm');
+    if (fsm) fsm.hidden = open;
     const old = el.querySelector('svg:last-child');
     if (old && !el.classList.contains('ibtn')) old.outerHTML = ico(open ? 'up' : 'down');
   },

@@ -14,7 +14,16 @@ const put = (page, store, rec) => page.evaluate(([s, r]) => new Promise((res, re
   const o = indexedDB.open('strela');
   o.onsuccess = () => { const tx = o.result.transaction(s, 'readwrite'); tx.objectStore(s).put(r); tx.oncomplete = () => { o.result.close(); res(); }; tx.onerror = () => rej(tx.error); };
 }), [store, rec]);
+const putKey = (page, store, key, rec) => page.evaluate(([s, k, r]) => new Promise((res, rej) => {
+  const o = indexedDB.open('strela');
+  o.onsuccess = () => { const tx = o.result.transaction(s, 'readwrite'); tx.objectStore(s).put(r, k); tx.oncomplete = () => { o.result.close(); res(); }; tx.onerror = () => rej(tx.error); };
+}), [store, key, rec]);
 const DAY = 86400000;
+const TRAP = 'x"><img src=x onerror="window.__xss=1">'; // identifiant piégé : ne doit jamais devenir du HTML
+/** Ouvre tous les blocs repliés (et les (i)) de l'écran, jusqu'aux blocs imbriqués. */
+const openAll = page => page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+/** Paires (libellé, valeur) de tout ce qui est écrit en tuile, en chiffre de bloc ou en record. */
+const pairsOf = page => page.$$eval('.spx .kpi, .spx .ktile, .spx-recs li', els => els.map(e => { const l = e.querySelector('small, .rl'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
 
 test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami en lecture seule', { skip, timeout: 240e3 }, async () => {
   const srv = await serve();
@@ -44,7 +53,7 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     const clone = (id, over, cfg = {}) => ({ ...g1, id, ...over, config: { ...g1.config, ...cfg } });
     await put(page, 'games', { ...g1, soiree: 'soi-essai' });
     await put(page, 'games', clone('g-soiree-2', { startedAt: g1.startedAt + 1800e3, endedAt: g1.endedAt + 1800e3, soiree: 'soi-essai' }));
-    await put(page, 'games', clone('g-hier', { startedAt: g1.startedAt - DAY, endedAt: g1.endedAt - DAY }));
+    await put(page, 'games', clone('g-hier', { startedAt: g1.startedAt - DAY, endedAt: g1.endedAt - DAY, online: true }));
     await put(page, 'games', clone('g-501', { startedAt: g1.startedAt - 2 * DAY, endedAt: g1.endedAt - 2 * DAY, abandoned: true }, { startScore: 501 }));
     await put(page, 'games', {
       id: 'g-cricket', startedAt: g1.startedAt - 3 * DAY, endedAt: g1.startedAt - 3 * DAY + 600e3, validated: 3, abandoned: true,
@@ -53,7 +62,7 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     });
     const ami = { ...db.players.find(p => p.id === gid), id: 'u:ami-essai', name: 'Mathilde', friend: 'aaaaaaaa-0000-4000-8000-000000000001', seen: Date.now() };
     await put(page, 'players', ami);
-    await put(page, 'games', clone('g-ami', { startedAt: g1.startedAt - 4 * DAY, endedAt: g1.endedAt - 4 * DAY }, { players: [pid, ami.id] }));
+    await put(page, 'games', clone(TRAP, { startedAt: g1.startedAt - 4 * DAY, endedAt: g1.endedAt - 4 * DAY }, { players: [pid, ami.id] }));
     await reload(page);
 
     // Entrée → carte PARTIES → l'écran ; barre de titre, sélecteur, ligne d'état.
@@ -98,9 +107,9 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     const tiles = await page.$$eval('.spx-grid .ktile', a => a.map(t => ({ k: t.dataset.k, text: t.innerText, small: t.querySelector('small').innerText })));
     assert.equal(tiles.length, 6);
     tiles.forEach((t, i) => { assert.ok(t.small.toLowerCase().startsWith(labels[i].toLowerCase()), `${t.small} / ${labels[i]}`); assert.match(t.text, /habitude/); });
-    assert.match(tiles[0].text, /[▲▼] [+−]\d+,\d · (mieux|moins bien)/); // écart à l'habitude, avec son sens
+    assert.match(tiles[0].text, /dernière séance [▲▼] [+−]\d+,\d\nhabitude \d+,\d/); // la dernière séance contre l'habitude, avec son sens
     assert.match(tiles[1].small, /VICTOIRES · \d+\/\d+/i);
-    assert.match(tiles[1].text, /1\sabandon à part/);
+    assert.match(tiles[1].text, /2\sabandons à part/);
     for (const t of await page.$$('.spx-grid .ktile')) assert.ok((await t.boundingBox()).height >= 44);
     const hab = '.sx-fold[data-fold="sp-i-habitude"] .fold-body';
     assert.equal(await page.isVisible(hab), false);
@@ -177,6 +186,145 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     await page.waitForSelector('.spx-grid');
     assert.match(await page.innerText('.sx-sum'), /tous les départs/);
 
+    // Données de plus : un second Cricket (courbe), une partie à handicap, un ami qui n'a jamais joué ; réglage des filtres abîmé plus bas.
+    await put(page, 'games', {
+      id: 'g-cricket2', startedAt: g1.startedAt - 5 * DAY, endedAt: g1.startedAt - 5 * DAY + 600e3, validated: 3, abandoned: true,
+      config: { game: 'cricket', players: [pid, gid], mode: 'sans', legsToWin: 1 },
+      darts: [{ segment: 20, multiplier: 3 }, { segment: 20, multiplier: 1 }, { segment: 19, multiplier: 1 }],
+    });
+    // Handicap : le premier joueur part de 501, le second de 301 (config.startScore = 501).
+    await put(page, 'games', clone('g-handi', { startedAt: g1.startedAt - 6 * DAY, endedAt: g1.endedAt - 6 * DAY }, { startScore: 501, starts: [501, 301] }));
+    await put(page, 'players', { ...ami, id: 'u:ami-vide', name: 'Zoé', friend: 'aaaaaaaa-0000-4000-8000-000000000002' });
+    await reload(page);
+    await page.waitForSelector('.spx-grid');
+
+    // Filtre source : la seule partie en ligne (g-hier) ; la ligne d'état le dit, RÉINITIALISER rend tout.
+    await page.click('.sx-fbtn');
+    await page.click('.sx-sheet [data-act="sf-source"][data-arg="enligne"]');
+    await page.click('[data-act="sf-apply"]');
+    assert.match(await page.innerText('.sx-sum'), /en ligne/);
+    assert.match(await page.innerText('[data-block="derniere"]'), /1\spartie de 301/);
+    assert.equal(await page.locator('[data-block="derniere"] .spx-r').count(), 1);
+    assert.equal(await page.locator('.sx-fold[data-fold="sp-prev"]').count(), 0, 'aucune autre séance en ligne');
+    await page.click('.sx-rst');
+    assert.match(await page.innerText('[data-block="derniere"]'), /2\sparties de 301/);
+
+    // Filtre Cricket : six tuiles de Cricket (jamais six « — »), la courbe porte sur le MPR, pas de bloc Cricket en double.
+    await page.click('.sx-fbtn');
+    await page.click('.sx-sheet [data-act="sf-start"][data-arg="cricket"]');
+    await page.click('[data-act="sf-apply"]');
+    assert.match(await page.innerText('.sx-sum'), /Cricket/);
+    const ck = await page.$$eval('.spx-grid .ktile', a => a.map(t => ({ k: t.dataset.k, value: t.querySelector('b').innerText, small: t.querySelector('small').innerText })));
+    assert.deepEqual(ck.map(t => t.k), ['mpr', 'ckWon', 'ckMarks', 'ckDarts', 'ckPlayed', 'ckBest']);
+    assert.deepEqual(ck.map(t => t.small.toLowerCase().split(' ·')[0]), ['mpr', 'victoires', 'marques', 'fléchettes', 'parties', 'meilleure volée de marques']);
+    assert.ok(ck.filter(t => t.value === '—').length < 6, JSON.stringify(ck));
+    assert.match(ck[0].value, /^\d,\d\d$/);
+    assert.match(await page.innerText('.ktile[data-k="mpr"]'), /habitude/);
+    assert.match(await page.innerText('[data-block="courbe"] h2'), /MPR par séance/i);
+    assert.ok((await page.locator('.spx-chart .spx-v').count()) >= 2);
+    assert.equal(await page.locator('.sx-fold[data-fold="sp-cricket"]').count(), 0, 'le bloc Cricket ferait doublon avec les tuiles');
+    assert.equal(await page.locator('.sx-fold[data-fold="sp-score"]').count(), 0, 'aucun bloc X01');
+    await page.click('.ktile[data-k="mpr"]');
+    await page.waitForSelector('.kfiche');
+    assert.match(await page.innerText('.kfiche'), /Départ : Cricket/i);
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('.spx-grid');
+    await page.click('.sx-rst');
+
+    // Filtre « tous » : la tuile Victoires compte X01 + Cricket, et sa fiche le dit ; un départ numérique : le X01 seulement.
+    const wonTxt = await page.innerText('.ktile[data-k="won"]');
+    assert.match(wonTxt, /VICTOIRES · \d+\/(\d+)/i);
+    await page.click('.ktile[data-k="won"]');
+    await page.waitForSelector('.kfiche');
+    assert.match(await page.innerText('.kfiche'), /X01 \+ Cricket/);
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('.spx-grid');
+    await page.click('.sx-fbtn');
+    await page.click('.sx-sheet [data-act="sf-start"][data-arg="501"]');
+    await page.click('[data-act="sf-apply"]');
+    await page.click('.ktile[data-k="won"]');
+    await page.waitForSelector('.kfiche');
+    assert.doesNotMatch(await page.innerText('.kfiche'), /X01 \+ Cricket/);
+    assert.match(await page.innerText('.kfiche'), /parties? X01/);
+    await page.evaluate(() => history.back());
+    await page.waitForSelector('.spx-grid');
+    await page.click('.sx-rst');
+
+    // Handicap : Gilles part de 301 dans g-handi (config.startScore 501) ; le filtre 301 la garde pour lui, pas pour Patrick.
+    await page.click('.sx-fbtn');
+    await page.click('.sx-sheet [data-act="sf-start"][data-arg="301"]');
+    await page.click('[data-act="sf-apply"]');
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-prev"] > .fold'), /SÉANCES PRÉCÉDENTES · 2/i, 'Patrick : hier et l\'ami, pas g-handi (il part de 501)');
+    await page.click('.sx-psel');
+    await page.click('.sx-prow:has-text("Gilles")');
+    await page.waitForSelector('.spx-grid');
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-prev"] > .fold'), /SÉANCES PRÉCÉDENTES · 2/i, 'Gilles : hier et g-handi (il part de 301)');
+    await page.click('.sx-rst');
+    await page.click('.sx-psel');
+    await page.click('.sx-prow:has-text("Patrick")');
+    await page.waitForSelector('.spx-grid');
+
+    // Réglage statsFilters abîmé dans la base : l'écran s'ouvre avec les valeurs par défaut, sans erreur, et la feuille reste utilisable.
+    const display = (await readDb(page)).settings.display;
+    await putKey(page, 'settings', 'display', { ...display, statsFilters: { period: 'jamais', start: 'abc', source: 42, exercise: 7, set: null } });
+    await reload(page);
+    await page.waitForSelector('.spx-grid');
+    assert.match(await page.innerText('.sx-sum'), /Période : tout · tous les départs/);
+    assert.equal(await page.isDisabled('.sx-rst'), true);
+    await putKey(page, 'settings', 'display', { ...display, statsFilters: 'n\'importe quoi' });
+    await reload(page);
+    await page.waitForSelector('.spx-grid');
+    assert.match(await page.innerText('.sx-sum'), /tous les départs/);
+
+    // Le bouton retour d'Android ferme d'abord la liste des joueurs, puis la feuille des filtres, sans quitter l'écran.
+    await page.click('.sx-psel');
+    assert.equal(await page.locator('.sx-sheet').count(), 1);
+    assert.equal(await page.evaluate(() => window.strelaBack()), true);
+    assert.equal(await page.locator('.sx-sheet').count(), 0, 'liste des joueurs fermée');
+    assert.equal(await hash(page), '#/stats/parties');
+    await page.click('.sx-fbtn');
+    assert.equal(await page.evaluate(() => window.strelaBack()), true);
+    assert.equal(await page.locator('.sx-sheet').count(), 0, 'feuille des filtres fermée');
+    assert.equal(await hash(page), '#/stats/parties');
+
+    // L'exercice et le jeu de fléchettes ne sont pas des filtres des parties : ni pastille ni RÉINITIALISER pour eux.
+    await putKey(page, 'settings', 'display', { ...display, statsFilters: { period: 'tout', start: 'tous', source: 'toutes', exercise: 'triple20', set: 'ds-droit-22' } });
+    await reload(page);
+    await page.waitForSelector('.spx-grid');
+    assert.equal(await page.isDisabled('.sx-rst'), true);
+    assert.equal(await page.locator('.sx-fbtn .sx-dot').count(), 0);
+
+    // Un chiffre une seule fois : tous les blocs ouverts, aucune paire (libellé, valeur) en double, aucun résumé encore visible.
+    assert.equal(await page.$$eval('.spx .fs[aria-expanded="false"] .fsm', a => a.filter(e => e.offsetParent !== null).length > 3), true, 'résumés des blocs fermés visibles');
+    await openAll(page);
+    const pairs = await pairsOf(page);
+    assert.ok(pairs.length > 25, `${pairs.length} paires`);
+    assert.equal(new Set(pairs).size, pairs.length, `paire répétée : ${pairs.filter((x, i) => pairs.indexOf(x) !== i).join(' ; ')}`);
+    assert.equal(await page.$$eval('.spx .fs[aria-expanded="true"] .fsm', a => a.filter(e => e.offsetParent !== null).length), 0, 'résumé visible dans un bloc ouvert');
+    // Records : ni meilleure volée, ni plus grosse finition, ni manche la plus courte (déjà en tuile et dans Score / Finition) ; deux liens vers ces blocs.
+    const recs = await page.innerText('.sx-fold[data-fold="sp-records"] .spx-recs');
+    assert.match(recs, /Meilleure moyenne/);
+    assert.doesNotMatch(recs, /Meilleure volée|Plus grosse finition|Manche la plus courte/);
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-records"] .fold-body'), /départs de 301 et plus/);
+    // Face-à-face : seulement le bilan contre chaque adversaire.
+    const face = await page.innerText('.sx-fold[data-fold="sp-face"] .fold-body');
+    assert.doesNotMatch(face, /Moyenne|Meilleure volée|Taux de victoire/);
+    // La liste des meilleures volées commence à la 2e (la 1re est la tuile).
+    assert.equal(await page.locator('.sx-fold[data-fold="sp-best"] .vlist li .rk >> nth=0').innerText(), '2');
+    // Dates : jj/mm partout (records, séances, volées), jamais « déc. » ni « HIER ».
+    const body = await page.innerText('.spx');
+    assert.doesNotMatch(body, /\b(janv|févr|avr|juil|sept|oct|nov|déc)\.|HIER|AUJ\./i);
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-prev"] .sx-fold >> nth=0'), /(Lun|Mar|Mer|Jeu|Ven|Sam|Dim)\. \d\d\/\d\d/);
+    // « voir SCORE » ouvre le bloc Score.
+    await page.evaluate(() => document.querySelector('[data-act="sx-fold"][data-arg="sp-score"]').click());
+    assert.equal(await page.locator('[data-act="sp-goto"][data-arg="sp-score"]').count(), 1);
+    await page.click('[data-act="sp-goto"][data-arg="sp-score"]');
+    assert.equal(await page.getAttribute('[data-act="sx-fold"][data-arg="sp-score"]', 'aria-expanded'), 'true');
+    // Identifiant piégé : le HTML d'une partie reçue ne s'exécute jamais.
+    assert.equal(await page.evaluate(() => window.__xss), undefined);
+    assert.equal(await page.locator('.spx img[src="x"]').count(), 0);
+    assert.equal(await page.locator('img[src="x"]').count(), 0);
+
     // Ami : un clic dans le sélecteur ; lecture seule (aucune action d'écriture), ses parties.
     await page.click('.sx-psel');
     await page.click('.sx-prow:has-text("Mathilde")');
@@ -186,6 +334,21 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     assert.match(await page.innerText('[data-block="derniere"]'), /1\spartie de 301/);
     const writes = await page.$$eval('[data-act]', a => a.map(e => e.dataset.act).filter(x => /delete|remove|edit|attach|group|select/.test(x)));
     assert.deepEqual(writes, []);
+    // Ami sans aucune partie : message sans bouton de nouvelle partie (lecture seule) ; avec un filtre trop strict : RÉINITIALISER.
+    await page.click('.sx-psel');
+    await page.click('.sx-prow:has-text("Zoé")');
+    await page.waitForSelector('.empty');
+    assert.match(await page.innerText('.empty'), /Zoé.*n'a pas encore joué/is);
+    assert.equal(await page.locator('.empty a[href="#/nouvelle"]').count(), 0);
+    await page.click('.sx-psel');
+    await page.click('.sx-prow:has-text("Mathilde")');
+    await page.click('.sx-fbtn');
+    await page.click('.sx-sheet [data-act="sf-start"][data-arg="701"]');
+    await page.click('[data-act="sf-apply"]');
+    await page.waitForSelector('[data-empty="filtres"]');
+    assert.match(await page.innerText('[data-empty="filtres"]'), /Aucune partie de Mathilde avec ces filtres/i);
+    await page.click('[data-empty="filtres"] [data-act="sf-reset"]');
+    await page.waitForSelector('.spx-grid');
     // Un lien de joueur ancien (#/stats/<id>) mène ici avec ce joueur.
     await page.evaluate(i => { location.hash = `#/stats/${i}`; }, pid);
     await page.waitForFunction(() => location.hash === '#/stats/parties');

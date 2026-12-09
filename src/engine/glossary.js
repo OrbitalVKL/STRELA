@@ -52,6 +52,10 @@ export const GLOSSARY = Object.freeze({
     def: 'Marques par volée de 3 fléchettes au Cricket : marques posées ÷ fléchettes lancées × 3 (une volée pas finie ne compte pas).' },
   marks: { label: 'Marques', short: 'Marques', unit: '', dir: 1, src: 'indicators.js › cricketIndicators.marks',
     def: 'Marques posées au Cricket : simple 1, double 2, triple 3 ; bull 25 = 1, 50 = 2 ; celles qui rapportent des points comptent aussi.' },
+  darts: { label: 'Fléchettes', short: 'Fléchettes', unit: '', dir: 0, src: 'cricket.js › cricketPlayerStats.darts',
+    def: 'Fléchettes lancées par le joueur (au Cricket : celles des volées finies).' },
+  ckBestVisit: { label: 'Meilleure volée de marques', short: 'Meill. volée', unit: 'marques', dir: 1, src: 'indicators.js › cricketIndicators.bestVisit',
+    def: 'Le plus de marques posées en une volée de Cricket (9 au plus).' },
   ones: { label: 'Le plus de 1', short: 'Dans le 1', unit: '', dir: 0, src: 'soiree.js › onesOf',
     def: 'Fléchettes tombées dans le 1 (simple, double ou triple) sur la période. Ni mieux ni pire… en théorie.' },
   kingOfOnes: { label: 'Roi des uns (à vie)', short: 'Roi des uns', unit: '', dir: 0, src: 'badges.js › BADGES.uns',
@@ -59,7 +63,7 @@ export const GLOSSARY = Object.freeze({
   bulls: { label: 'Bulls', short: 'Bulls', unit: '', dir: 1, src: 'indicators.js › x01Indicators.bulls',
     def: 'Fléchettes tombées dans le bull (25 ou 50).' },
   habit: { label: 'Habitude', short: 'Habitude', unit: '', dir: 0, src: 'habit.js › habit / habitOf',
-    def: 'Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période.' },
+    def: 'Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période, mais avec les filtres de départ et de source de l\'écran. Les flèches comparent la dernière séance affichée à cette habitude (totaux et meilleures valeurs : moyenne par séance).' },
 });
 
 /** Entrée du glossaire (erreur si la clé n'existe pas : une faute de frappe se voit tout de suite). */

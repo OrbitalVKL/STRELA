@@ -2630,6 +2630,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .sx-fold .fs .ft { display: block; }
 .sx-fold .fs .fsm { display: block; margin-top: 3px; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: 0.02em; text-transform: none; overflow-wrap: anywhere; }
 .sx-fold .fs[aria-expanded="true"] .fsm { color: var(--inv-fg); opacity: 0.8; }
+.sx-fold .fs .fsm[hidden] { display: none; }
 .fold-body[hidden] { display: none; }
 
 /* Stats › Parties › joueur (lot C1b, maquette 02) : classes spx-, jetons seulement */
@@ -2670,7 +2671,10 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .spx-grid .ktile > b { font-size: 28px; }
 .spx-grid .ktile .ksrc { position: absolute; right: 8px; top: 10px; margin: 0; }
 .spx-grid .ktile .kd { margin-top: auto; padding-top: 6px; }
-.spx-grid .ktile .ktr + .kd { margin-top: auto; }
+.spx-grid .ktile .ktr + .kd, .spx-grid .ktile .kd + .kd { margin-top: 2px; padding-top: 0; }
+.spx-gos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.spx-go { flex: 1 1 140px; min-height: 48px; }
+.spx-go .ico { width: 14px; height: 14px; }
 .ktr.eq { color: var(--dim); }
 .defrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 4px; border: 0; background: none; color: var(--dim); font-size: 11.5px; text-align: left; }
 .defrow .ico { width: 16px; height: 16px; flex: 0 0 auto; }

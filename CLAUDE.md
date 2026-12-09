@@ -140,6 +140,9 @@ src/engine/indicators.js  indicateurs communs aux parties et à l'entraînement 
 src/engine/padinput.js    saisie au pavé debout (0.19.1) : secteur entier / secteur touché (pur, tests/saisie-pave.test.js)
 src/engine/habit.js       habitude et comparaison uniques (lot B, 0.27.0) ; src/engine/glossary.js : libellés et définitions uniques,
                           docs/glossaire-stats.md ; ranking.js › rankPlayers (parties X01 + Cricket)
+src/engine/statsfilter.js filtres des Stats (période, départ, source ; pur) ; src/engine/statsparties.js : séances, chiffres clés, courbe ;
+                          src/ui/statsui.js : barre FILTRES, sélecteur de joueur, blocs repliés ; screens/statsentry.js (#/stats),
+                          screens/statsparties.js (#/stats/parties) — refonte des stats, lot C (0.27.2)
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -242,6 +245,14 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.27.2 : lot C1, Stats › Parties)
+
+- **0.27.2** (09/12) : `#/stats` (entrée Parties / Entraînement), `#/stats/parties` (joueur choisi en haut, dernière séance,
+  6 chiffres clés avec « dernière séance ▲ » et habitude, courbe par séance, détails repliés), filtres mémorisés (réglage
+  `statsFilters`, sans migration). Décisions : docs/decisions-refonte-stats.md « Lot C1 ». Les anciens écrans (profil
+  Parties / Entraînement, #/tableau, history2, stats2) sont conservés jusqu'au lot C4 (ménage). `#/stats/entrainement` redirige
+  encore vers #/tableau/e (lot D). Suite : C2 résumé de partie + séances d'amis, C3 clôture auto, C4 soirée + ménage.
 
 ## État (version 0.27.0 : lot B, moteur de stats unique et glossaire)
 

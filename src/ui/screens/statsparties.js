@@ -3,23 +3,25 @@
 //   1. DERNIÈRE SÉANCE (une soirée, ou les parties d'un même jour) et SÉANCES PRÉCÉDENTES (par jour, dépliables) ;
 //   2. CHIFFRES CLÉS : 6 tuiles, chacune comparée à l'habitude (engine/habit.js) et ouvrant sa fiche (infos.js) ;
 //   3. COURBE : moyenne par séance, un point = une séance.
+// Au filtre de départ Cricket, les six tuiles et la courbe sont ceux du Cricket (MPR, victoires, marques…).
 // Puis DÉTAILS : blocs repliés (score, précision, finition, défis, verres, Cricket, carte, face-à-face, classement, records,
 // badges). Le joueur choisi (profil principal par défaut, ou un ami en lecture seule) et les filtres viennent de statsui.js.
 import { store, playerById, allGames, allCkGames } from '../store.js';
-import { esc, ico, topBar, avg, pct, int, plural, shortDate } from '../dom.js';
+import { esc, ico, topBar, avg, pct, int, plural } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { backFrom, refresh } from '../nav.js';
 import { playerStats } from '../../engine/stats.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
+import { x01Sources, x01Indicators } from '../../engine/indicators.js';
 import { applyFilters } from '../../engine/statsfilter.js';
 import { label, shortLabel, defOf } from '../../engine/glossary.js';
 import { rankPlayers } from '../../engine/ranking.js';
 import { recordsOfPlayer } from '../../engine/records.js';
 import { drinkTally, drinksText } from '../../engine/alcohol.js';
 import { groupSessions, gameRow, sessionWinner, sessionAverages, keyFigures } from '../../engine/statsparties.js';
-import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer, currentFilters, isFoldOpen } from '../statsui.js';
+import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer, currentFilters, isFoldOpen, openFold } from '../statsui.js';
 import { board, countOf, pickedBoard } from './stats.js';
-import { defisOf, worstPerGame, sectorTable, onesKpi, drinksBlock, cricketBlock, versusBody, bestList } from './v2/stats2.js';
+import { defisOf, worstPerGame, sectorTable, onesKpi, drinksBlock, cricketBlock, bestList } from './v2/stats2.js';
 import { badgeCounts, recentRewards, rewardTile, profileHref } from './profile.js';
 import { refHref } from './infos.js';
 
@@ -28,13 +30,16 @@ const sp = { lastOpen: true, more: false };
 /** Sommaire de maquette et tests : état préparé. */
 export function presetStatsParties({ lastOpen = true, more = false } = {}) { sp.lastOpen = lastOpen; sp.more = more; }
 
-// ------------------------------------------------------------------ dates (un seul format : jj/mm ; jour en toutes lettres)
-const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+// ------------------------------------------------------------------ dates (un seul format dans l'écran : jj/mm, avec HH:MM quand l'heure compte)
+const DAYS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+const p2 = n => String(n).padStart(2, '0');
+const dm = ms => { const d = new Date(ms); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
 const day0 = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const hhmm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-/** « Lundi 7 déc. ». */
-const fullDay = ms => { const d = new Date(ms); return `${DAYS[d.getDay()][0].toUpperCase()}${DAYS[d.getDay()].slice(1)} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const hhmm = ms => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+/** « Lun. 07/12 ». */
+const fullDay = ms => `${DAYS[new Date(ms).getDay()]} ${dm(ms)}`;
+/** « 07/12 21:18 » : date d'une volée ou d'une partie. */
+const dmTime = ms => `${dm(ms)} ${hhmm(ms)}`;
 /** « aujourd'hui », « hier », « il y a 6 j ». */
 function ago(ms, now = Date.now()) {
   const n = Math.round((day0(now) - day0(ms)) / 86400000);
@@ -54,7 +59,7 @@ function winnerCell(r, pid) {
 function sessionTable(session, pid) {
   const rows = session.games.map((g, i) => gameRow(g, pid, i + 1));
   const cell = (v, f) => (v === null || v === undefined ? '—' : f(v));
-  const lines = rows.map(r => `<a class="spx-r" href="${r.href}" aria-label="Ouvrir la partie ${r.n}${r.cricket ? ' (Cricket)' : ''}">
+  const lines = rows.map(r => `<a class="spx-r" href="${esc(r.href)}" aria-label="Ouvrir la partie ${r.n}${r.cricket ? ' (Cricket)' : ''}">
       <span class="n">${r.n}</span><span class="w">${winnerCell(r, pid)}</span>
       <span>${cell(r.avg, r.cricket ? v => `${avg(v)}<small>mpr</small>` : avg)}</span><span>${cell(r.best, r.cricket ? v => `${v}<small>m.</small>` : int)}</span><span>${cell(r.darts, int)}</span></a>`).join('');
   const cricket = rows.some(r => r.cricket);
@@ -108,25 +113,30 @@ function previous(sessions, pid) {
 }
 
 // ------------------------------------------------------------------ étage 2 : chiffres clés
-const FORMAT = { average: v => avg(v), won: v => pct(v), bestVisit: v => (v === null ? '—' : String(Math.round(v))), checkout: v => pct(v), doubles: v => pct(v), triples: v => pct(v) };
-function deltaText(f) {
-  const d = f.delta;
-  if (d === null) return '';
+const decFr = v => (v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ','));
+const FORMAT = { avg: v => avg(v), mpr: decFr, pct: v => pct(v), int: v => (v === null || v === undefined ? '—' : String(Math.round(v))) };
+/** Écart de la dernière séance à l'habitude, dans l'unité du chiffre (« 1,8 », « 2 pts », « 0,12 »). */
+function deltaNum(f) {
+  const d = Math.abs(f.delta);
   const num = x => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : String(r).replace('.', ','); };
-  const txt = f.kind === 'pts' ? `${num(Math.abs(d) * 100)} pt${Math.abs(d) * 100 >= 2 ? 's' : ''}` : f.kind === 'int' ? String(Math.round(Math.abs(d))) : avg(Math.abs(d));
-  if (f.sense === 'egal') return '= comme d\'habitude';
-  const arrow = d > 0 ? '▲' : '▼';
-  return `${arrow} ${sign(d, txt)} · ${f.sense === 'mieux' ? 'mieux' : 'moins bien'}`;
+  return f.dfmt === 'pct' ? `${num(d * 100)} pt${d * 100 >= 2 ? 's' : ''}` : f.dfmt === 'mpr' ? decFr(d) : f.dfmt === 'int' ? String(Math.round(d)) : avg(d);
+}
+/** Première ligne sous la valeur : « dernière séance ▲ +1,8 » (mieux / moins bien), ou la valeur seule quand ni l'un ni l'autre. */
+function lastLine(f) {
+  if (f.last === null || f.last === undefined) return '';
+  if (f.sense === null) return `<span class="ktr">dernière séance ${FORMAT[f.fmt](f.last)}</span>`;
+  if (f.sense === 'egal') return '<span class="ktr eq">dernière séance égale</span>';
+  const cls = f.sense === 'mieux' ? 'up' : 'down';
+  return `<span class="ktr ${cls}">dernière séance ${f.delta > 0 ? '▲' : '▼'} ${sign(f.delta, deltaNum(f))}</span>`;
 }
 function tile(f, pid) {
   const lab = label(f.term);
-  const st = f.stats;
-  const extra = f.k === 'won' ? ` · ${st.won}/${st.finished}` : '';
-  const hab = f.habit === null ? 'pas encore d\'habitude' : `habitude ${FORMAT[f.k](f.habit)}`;
-  const ab = f.k === 'won' && st.abandoned ? `<span class="kd">${plural(st.abandoned, 'abandon', 'abandons')} à part</span>` : '';
-  const cls = f.sense === 'mieux' ? 'up' : f.sense === 'moins' ? 'down' : 'eq';
-  return `<a class="ktile" href="#/indicateur/p/${encodeURIComponent(pid)}/${f.k}/filtres" data-k="${f.k}"><small>${esc(lab)}${extra}</small><b>${FORMAT[f.k](f.value)}</b>
-    ${f.sense ? `<span class="ktr ${cls}">${deltaText(f)}</span>` : ''}<span class="kd">${hab}</span>${ab}<span class="ksrc">${ico('chev')}</span></a>`;
+  const t = f.tally;
+  const extra = t ? ` · ${t.won}/${t.finished}` : '';
+  const hab = f.habit === null ? 'pas encore d\'habitude' : `habitude ${FORMAT[f.dfmt](f.habit)}`;
+  const ab = t && t.abandoned ? `<span class="kd">${plural(t.abandoned, 'abandon', 'abandons')} à part</span>` : '';
+  return `<a class="ktile" href="#/indicateur/p/${encodeURIComponent(pid)}/${f.k}/filtres" data-k="${f.k}"><small>${esc(lab)}${extra}</small><b>${FORMAT[f.fmt](f.value)}</b>
+    ${lastLine(f)}<span class="kd">${hab}</span>${ab}<span class="ksrc">${ico('chev')}</span></a>`;
 }
 /** Bloc (i) replié : un bouton, son texte masqué qui s'ouvre sans redessiner l'écran. */
 function infoToggle(key, text, { row = false, title = '' } = {}) {
@@ -139,9 +149,10 @@ function infoToggle(key, text, { row = false, title = '' } = {}) {
 }
 
 // ------------------------------------------------------------------ étage 3 : courbe
-function curve(points) {
+function curve(points, { cricket = false } = {}) {
   const pts = points.slice(-7);
-  if (pts.length < 2) return '<p class="note spx-leg">Il faut au moins deux séances avec du X01 pour tracer la courbe.</p>';
+  const fmt = cricket ? decFr : avg;
+  if (pts.length < 2) return `<p class="note spx-leg">Il faut au moins deux séances avec du ${cricket ? 'Cricket' : 'X01'} pour tracer la courbe.</p>`;
   const W = 326, H = 200, L = 20, R = 20, top = 40, bot = 160;
   const vals = pts.map(p => p.avg);
   let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -149,34 +160,31 @@ function curve(points) {
   const pad = (hi - lo) * 0.15; lo -= pad; hi += pad;
   const x = i => L + (i * (W - L - R)) / (pts.length - 1);
   const y = v => bot - ((v - lo) / (hi - lo)) * (bot - top);
-  const dm = ms => { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`; };
   const line = pts.map((p, i) => `${x(i).toFixed(1)},${y(p.avg).toFixed(1)}`).join(' ');
   const dots = pts.map((p, i) => {
     const last = i === pts.length - 1;
     return `<rect x="${(x(i) - (last ? 6.5 : 5.5)).toFixed(1)}" y="${(y(p.avg) - (last ? 6.5 : 5.5)).toFixed(1)}" width="${last ? 13 : 11}" height="${last ? 13 : 11}" class="${last ? 'spx-pl' : 'spx-p'}"/>
-      <text x="${x(i).toFixed(1)}" y="${(y(p.avg) - 12).toFixed(1)}" text-anchor="middle" class="spx-v">${avg(p.avg)}</text>
+      <text x="${x(i).toFixed(1)}" y="${(y(p.avg) - 12).toFixed(1)}" text-anchor="middle" class="spx-v">${fmt(p.avg)}</text>
       <text x="${x(i).toFixed(1)}" y="190" text-anchor="middle" class="spx-d">${dm(p.at)}</text>`;
   }).join('');
-  const hits = pts.map((p, i) => `<a class="spx-hit" style="left:calc(${((x(i) / W) * 100).toFixed(2)}% - 22px)" href="${p.soiree ? `#/soiree/${esc(p.soiree)}` : `#/partie/${esc(p.firstId)}`}" aria-label="Ouvrir la séance du ${dm(p.at)} : moyenne ${avg(p.avg)}"></a>`).join('');
-  return `<div class="spx-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Moyenne par séance"><line class="spx-ax" x1="8" x2="318" y1="${bot + 8}" y2="${bot + 8}"/>
+  const hits = pts.map((p, i) => `<a class="spx-hit" style="left:calc(${((x(i) / W) * 100).toFixed(2)}% - 22px)" href="${esc(p.href)}" aria-label="Ouvrir la séance du ${dm(p.at)} : ${cricket ? 'MPR' : 'moyenne'} ${fmt(p.avg)}"></a>`).join('');
+  return `<div class="spx-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${cricket ? 'MPR' : 'Moyenne'} par séance"><line class="spx-ax" x1="8" x2="318" y1="${bot + 8}" y2="${bot + 8}"/>
       <polyline class="spx-ln" points="${line}"/>${dots}</svg>${hits}</div>
-    <p class="note spx-leg">Une séance = un point · rouge = la dernière</p>`;
+    <p class="note spx-leg">Une séance = un point · rouge = la dernière · un appui ouvre la soirée, ou la première partie de la séance</p>`;
 }
 
 // ------------------------------------------------------------------ blocs repliés « DÉTAILS »
 const kp = (key, lab, value, cls = '') => `<div class="kpi ${cls}" data-k="${key}"><small>${lab}</small><b>${value}</b></div>`;
-const decFr = v => (v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ','));
 
-function scoreBlock(games, pid, st) {
+function scoreBlock(games, pid, st, ind) {
   if (!st.played) return '';
-  const tons = st.ton + st.ton40 + st.max;
-  const sum = `${shortLabel('first9').toLowerCase()} ${avg(st.first9)} · ${label('ton')} ×${tons} · ${label('worstVisit').toLowerCase()} ${st.worstVisit ?? '—'}`;
-  const body = `<div class="kpis">${kp('first9', label('first9'), avg(st.first9), 'wide')}${kp('ton', label('ton'), st.ton)}${kp('ton40', label('ton40'), st.ton40)}${kp('max', label('max'), st.max)}
-      ${kp('worstVisit', label('worstVisit'), st.worstVisit ?? '—')}${kp('busts', label('busts'), st.busts)}</div>
+  const sum = `${shortLabel('first9').toLowerCase()} ${avg(st.first9)} · ${label('tons').toLowerCase()} ×${ind.tons} · ${label('worstVisit').toLowerCase()} ${ind.worstVisit ? ind.worstVisit.value : '—'}`;
+  const body = `<div class="kpis">${kp('first9', label('first9'), avg(st.first9), 'wide')}${kp('tons', label('tons'), ind.tons, 'wide')}${kp('ton', label('ton'), st.ton)}${kp('ton40', label('ton40'), st.ton40)}
+      ${kp('max', label('max'), st.max)}${kp('worstVisit', label('worstVisit'), ind.worstVisit ? ind.worstVisit.value : '—')}${kp('busts', label('busts'), st.busts)}</div>
     <p class="note">${esc(defOf('worstVisit'))}</p>
     <div class="sec"><span>Le plus de 1</span></div>${onesKpi(games, pid, st)}
-    ${detailFold('sp-best', 'Meilleures volées', '10 plus hautes', bestList(games, pid))}
-    ${detailFold('sp-worst', 'Pire volée de chaque partie', plural(st.perGame.length, 'partie', 'parties'), worstPerGame(st.perGame))}`;
+    ${detailFold('sp-best', 'Meilleures volées suivantes', '2e à 11e', `${bestList(games, pid, 10, { skip: 1, date: dmTime })}<p class="note">La meilleure volée est dans les chiffres clés.</p>`)}
+    ${detailFold('sp-worst', 'Pire volée de chaque partie', plural(st.perGame.length, 'partie', 'parties'), worstPerGame(st.perGame, dmTime))}`;
   return detailFold('sp-score', 'Score', sum, body);
 }
 function precisionBlock(st) {
@@ -187,11 +195,14 @@ function precisionBlock(st) {
       ${kp('misses', label('misses'), `${seg.miss}<small> / ${seg.total} fl.</small>`, 'wide')}</div><p class="note">${esc(defOf('misses'))}</p>`;
   return detailFold('sp-precision', 'Précision', sum, body);
 }
-function finishBlock(st) {
+/** Finition : plus grosse finition et manche la plus courte lues dans x01Indicators, comme les Records et la fiche (jamais playerStats.shortestLeg). */
+function finishBlock(st, ind) {
   if (!st.played) return '';
-  const sum = `${shortLabel('bestFinish').toLowerCase()} ${st.bestFinish ? int(st.bestFinish) : '—'} · ${shortLabel('shortestLeg').toLowerCase()} ${st.shortestLeg ? `${st.shortestLeg} fl.` : '—'}`;
-  const body = `<div class="kpis">${kp('bestFinish', label('bestFinish'), st.bestFinish ? int(st.bestFinish) : '—')}${kp('shortest', label('shortestLeg'), st.shortestLeg ? `${st.shortestLeg}<small> fl.</small>` : '—')}</div>
-    <p class="note">${esc(defOf('bestFinish'))} ${esc(defOf('shortestLeg'))}</p>`;
+  const fin = ind.bestFinish ? int(ind.bestFinish.value) : '—';
+  const leg = ind.shortestLeg ? `${ind.shortestLeg.value}<small> fl.</small>` : '—';
+  const sum = `${shortLabel('bestFinish').toLowerCase()} ${fin} · ${shortLabel('shortestLeg').toLowerCase()} ${ind.shortestLeg ? `${ind.shortestLeg.value} fl.` : '—'}`;
+  const body = `<div class="kpis">${kp('bestFinish', label('bestFinish'), fin)}${kp('shortest', label('shortestLeg'), leg)}</div>
+    <p class="note">${esc(defOf('bestFinish'))} ${esc(defOf('shortestLeg'))} La manche la plus courte ne compte que les départs de 301 et plus.</p>`;
   return detailFold('sp-finition', 'Finition', sum, body);
 }
 function defisBlock(games, pid) {
@@ -219,15 +230,14 @@ function boardBlock(st) {
   const body = `${board(st.segments, { counts: true })}<p class="note spx-leg">Chiffre sur chaque secteur : impacts (simple, double, triple) ; au centre : le bull. Plus la case est foncée, plus elle a été touchée. ${read}</p>${sectorTable(st.segments)}`;
   return detailFold('sp-cible', 'Carte de chaleur', `${plural(st.segments.total, 'fléchette', 'fléchettes')} · ${st.segments.miss} à côté`, body);
 }
-function faceBlock(games, pid, st) {
+function faceBlock(pid, st) {
   const heads = Object.entries(st.headToHead).sort((a, b) => b[1].played - a[1].played);
+  if (!heads.length) return '';
   const list = heads.map(([oid, h]) => {
     const o = playerById(oid);
     return `<li><a class="h2h-row" href="#/face/${esc(pid)}/${esc(oid)}">${avatarHtml(o, 32)}<span class="nm ell b">${esc(o.name)}</span><span class="sc">${h.won} – ${h.lost}</span>${ico('chev')}</a></li>`;
   }).join('');
-  const v = versusBody(games, pid);
-  if (!list && !v) return '';
-  return detailFold('sp-face', 'Face-à-face', plural(heads.length, 'adversaire', 'adversaires'), `${list ? `<ul class="h2h">${list}</ul>` : '<p class="note">Aucun adversaire sur ces parties.</p>'}${v ? `<div class="sec"><span>${esc(v.title)}</span></div>${v.body}` : ''}`);
+  return detailFold('sp-face', 'Face-à-face', plural(heads.length, 'adversaire', 'adversaires'), `<ul class="h2h">${list}</ul><p class="note">Victoires – défaites contre chacun. Un appui ouvre le détail du duel.</p>`);
 }
 function rankBlock(pid, f) {
   const all = applyFilters(allGames(), allCkGames(), f);
@@ -242,14 +252,17 @@ function rankBlock(pid, f) {
   }).join('');
   return detailFold('sp-classement', 'Classement', `${me + 1}${me ? 'e' : 'er'} sur ${rows.length}`, `<ol class="spx-rank">${lines}</ol><p class="note">Victoires sur les parties terminées (X01 et Cricket), avec les filtres de l'écran. Un appui ouvre les stats du joueur.</p>`);
 }
+/** Records : seulement ce que les chiffres clés et les blocs Score / Finition ne montrent pas (meilleure moyenne, meilleur départ). */
 function recordsBlock(pid) {
   const r = recordsOfPlayer(allGames(), pid);
-  const items = [[label('bestVisit'), r.visit, String], [label('bestAverage'), r.avg, avg], [label('bestFinish'), r.fin, String],
-    [label('shortestLeg'), r.leg, v => `${v} fl.`], [`Meilleur départ (${label('first9').toLowerCase()})`, r.first9, avg]].filter(x => x[1] && x[1].value);
+  const items = [[label('bestAverage'), r.avg, avg], [`Meilleur départ (${label('first9').toLowerCase()})`, r.first9, avg]].filter(x => x[1] && x[1].value);
   if (!items.length) return '';
   const last = Math.max(...items.map(x => x[1].at));
-  const lines = items.map(([lab, x, fmt]) => `<li><a href="${refHref(x.ref)}"><span class="rl">${esc(lab)}</span><b>${fmt(x.value)}</b><small>${shortDate(x.at)}</small>${ico('chev')}</a></li>`).join('');
-  return detailFold('sp-records', 'Records', `${plural(items.length, 'record', 'records')} · dernier ${shortDate(last)}`, `<ul class="spx-recs">${lines}</ul><p class="note">Depuis toujours, sur toutes ses parties de 101 à 701. Un appui ouvre la partie (sur la volée quand il y en a une).</p>`);
+  const lines = items.map(([lab, x, fmt]) => `<li><a href="${esc(refHref(x.ref))}"><span class="rl">${esc(lab)}</span><b>${fmt(x.value)}</b><small>${dm(x.at)}</small>${ico('chev')}</a></li>`).join('');
+  const go = (k, l) => `<button type="button" class="btn ghost spx-go" data-act="sp-goto" data-arg="${k}">voir ${l} ${ico('chev')}</button>`;
+  return detailFold('sp-records', 'Records', `${plural(items.length, 'record', 'records')} · dernier ${dm(last)}`, `<ul class="spx-recs">${lines}</ul>
+    <p class="note">Depuis toujours. Meilleure moyenne, manche la plus courte et meilleur départ ne comptent que les départs de 301 et plus. Un appui ouvre la partie. Meilleure volée et plus grosse finition : dans les chiffres clés et les blocs ci-dessous.</p>
+    <div class="spx-gos">${go('sp-score', 'SCORE')}${go('sp-finition', 'FINITION')}</div>`);
 }
 function badgesBlock(p) {
   const c = badgeCounts(p.id);
@@ -287,15 +300,20 @@ export function statsPartiesScreen() {
   }
   const sessions = groupSessions([...games, ...ckGames], pid);
   const last = sessions[0];
-  // Habitude : toutes les parties X01 d'avant (pas de filtre de période), hors la séance affichée (« hors soirée en cours »).
-  const habitGames = applyFilters(allGames(), [], { ...f, period: 'tout' }, pid).games.filter(g => g.config.players.includes(pid));
-  const figs = keyFigures(games, habitGames, pid, last.games.map(g => g.id));
-  const keyInfo = infoToggle('sp-i-cles', 'Chaque tuile porte sur les parties X01 des filtres de l\'écran. La flèche compare à ton habitude : ▲ mieux, ▼ moins bien. Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
+  const cricketMode = f.start === 'cricket';
+  // Habitude : mêmes filtres de départ et de source, mais pas de filtre de période ; la séance affichée en est exclue (engine/statsparties.js).
+  const past = applyFilters(allGames(), allCkGames(), { ...f, period: 'tout' }, pid);
+  const mine = list => list.filter(g => g.config.players.includes(pid));
+  const figs = keyFigures({ games, ckGames, habitGames: mine(past.games), habitCkGames: mine(past.ckGames), pid, start: f.start });
+  const keyInfo = infoToggle('sp-i-cles', `La grande valeur porte sur les parties des filtres de l'écran. Dessous : la dernière séance comparée à ton habitude (▲ mieux, ▼ moins bien), puis l'habitude elle-même. Un appui ouvre la fiche du chiffre.${cricketMode ? ' Au filtre Cricket, ce sont les chiffres du Cricket.' : f.start === 'tous' ? ' Victoires : X01 et Cricket ensemble ; les autres chiffres : le X01.' : ' Départ choisi : le X01 de ce départ seulement.'}`, { title: 'Chiffres clés' });
   const habInfo = infoToggle('sp-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
-  const curveInfo = infoToggle('sp-i-courbe', 'Chaque point est une séance (une soirée, ou les parties d\'un même jour) : la moyenne / 3 fl. de ses parties de X01. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la séance.', { title: 'Courbe' });
+  const curveInfo = infoToggle('sp-i-courbe', `Chaque point est une séance (une soirée, ou les parties d'un même jour) : ${cricketMode ? 'le MPR de ses parties de Cricket' : 'la moyenne / 3 fl. de ses parties de X01'}. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la soirée, ou la première partie de la séance (pour un ami : toujours la première partie).`, { title: 'Courbe' });
   const st = playerStats(games, pid);
-  const details = [scoreBlock(games, pid, st), precisionBlock(st), finishBlock(st), defisBlock(games, pid), drinksBlockUi(games, pid), cricketUi(ckGames, pid),
-    boardBlock(st), faceBlock(games, pid, st), rankBlock(pid, f), recordsBlock(pid), badgesBlock(p)].join('');
+  const ind = x01Indicators(x01Sources('p', { games }, pid), pid);
+  const x01Details = cricketMode ? [] : [scoreBlock(games, pid, st, ind), precisionBlock(st), finishBlock(st, ind), defisBlock(games, pid), drinksBlockUi(games, pid)];
+  // Au filtre Cricket, les tuiles portent déjà tous les chiffres du bloc Cricket : il ne revient pas.
+  const details = [...x01Details, cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p)].join('');
+  const curveTitle = cricketMode ? 'MPR par séance' : 'Moyenne par séance';
   return `<div class="screen spx" data-player="${esc(pid)}">${top}
     <div class="pad">${statsFilterBar()}${note}
       ${lastCard(last, pid)}${previous(sessions.slice(1), pid)}
@@ -303,7 +321,7 @@ export function statsPartiesScreen() {
       <div class="kgrid spx-grid">${figs.map(x => tile(x, pid)).join('')}</div>
       ${habInfo.wrap(habInfo.btn)}
       <div class="sec"><span>Courbe</span></div>
-      <section class="card2 spx-curve" data-block="courbe"><div class="sx-fold" data-fold="sp-i-courbe"><h2><span>Moyenne par séance</span>${curveInfo.btn}</h2>${curveInfo.body}${curve(sessionAverages(sessions, pid))}</div></section>
+      <section class="card2 spx-curve" data-block="courbe"><div class="sx-fold" data-fold="sp-i-courbe"><h2><span>${curveTitle}</span>${curveInfo.btn}</h2>${curveInfo.body}${curve(sessionAverages(sessions, pid, { cricket: cricketMode, friend: !!p.friend }), { cricket: cricketMode })}</div></section>
       <div class="sec"><span>Détails</span></div>
       <div class="spx-details">${details}</div>
       <div class="spx-foot"></div>
@@ -313,4 +331,10 @@ export function statsPartiesScreen() {
 export const actions = {
   'sp-last'() { sp.lastOpen = !sp.lastOpen; refresh(); },
   'sp-more'() { sp.more = true; refresh(); },
+  // « voir SCORE / FINITION » : ouvre le bloc et s'y rend.
+  'sp-goto'(key) {
+    openFold(key);
+    refresh();
+    requestAnimationFrame(() => { const el = document.querySelector(`.sx-fold[data-fold="${key}"]`); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); });
+  },
 };

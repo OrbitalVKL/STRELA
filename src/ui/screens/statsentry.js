@@ -13,6 +13,7 @@ import { stateOf } from '../../engine/index.js';
 import { countedTrainings } from '../../engine/training.js';
 import { sessionTitle } from './training.js';
 import { statsPartiesScreen } from './statsparties.js';
+import { groupSessions } from '../../engine/statsparties.js';
 import { stats2Screen } from './v2/stats2.js';
 import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer } from '../statsui.js';
 
@@ -29,16 +30,9 @@ export function dayWord(ms, now = Date.now()) {
   return `${w[0].toUpperCase()}${w.slice(1)} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
-/** Les parties les plus récentes du joueur, d'une même journée : { at, games } ou null. */
-function lastPartiesDay(pid, all) {
-  const mine = all.filter(g => g.config && Array.isArray(g.config.players) && g.config.players.includes(pid));
-  if (!mine.length) return null;
-  const at = Math.max(...mine.map(g => g.startedAt));
-  return { at, games: mine.filter(g => day0(g.startedAt) === day0(at)) };
-}
-/** Texte d'une journée de parties : « Hier · 4 parties de 301 » et « 3 victoires pour toi ». */
+/** Texte de la dernière séance de parties (une soirée, ou les parties d'un même jour décalé de 6 h : le regroupement de Stats › Parties) : « Hier · 4 parties de 301 » et « 3 victoires pour toi ». */
 export function partiesSummary(pid, games, ckGames, now = Date.now()) {
-  const d = lastPartiesDay(pid, [...games, ...ckGames]);
+  const d = groupSessions([...games, ...ckGames], pid)[0];
   if (!d) return null;
   const kinds = [...new Set(d.games.map(g => (g.config.game === 'cricket' ? 'Cricket' : String(g.config.startScore))))];
   const n = d.games.length;

@@ -29,10 +29,12 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `max` | 180 | ↑ | Volées à 180 : le maximum. | `stats.js › playerStats.max` |
 | `mpr` | MPR | ↑ | Marques par volée de 3 fléchettes au Cricket : marques posées ÷ fléchettes lancées × 3 (une volée pas finie ne compte pas). | `indicators.js › cricketIndicators.mpr` |
 | `marks` | Marques | ↑ | Marques posées au Cricket : simple 1, double 2, triple 3 ; bull 25 = 1, 50 = 2 ; celles qui rapportent des points comptent aussi. | `indicators.js › cricketIndicators.marks` |
+| `darts` | Fléchettes | · | Fléchettes lancées par le joueur (au Cricket : celles des volées finies). | `cricket.js › cricketPlayerStats.darts` |
+| `ckBestVisit` | Meilleure volée de marques | ↑ | Le plus de marques posées en une volée de Cricket (9 au plus). | `indicators.js › cricketIndicators.bestVisit` |
 | `ones` | Le plus de 1 | · | Fléchettes tombées dans le 1 (simple, double ou triple) sur la période. Ni mieux ni pire… en théorie. | `soiree.js › onesOf` |
 | `kingOfOnes` | Roi des uns (à vie) | · | Badge à rangs : fléchettes dans le 1 cumulées depuis toujours (le classement « Le plus de 1 », lui, suit la période affichée). | `badges.js › BADGES.uns` |
 | `bulls` | Bulls | ↑ | Fléchettes tombées dans le bull (25 ou 50). | `indicators.js › x01Indicators.bulls` |
-| `habit` | Habitude | · | Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période. | `habit.js › habit / habitOf` |
+| `habit` | Habitude | · | Moyenne de toutes les parties précédentes du joueur, hors soirée en cours (entraînement : toutes les séances précédentes du même type, hors celle affichée et hors séances mises de côté). Sans filtre de période, mais avec les filtres de départ et de source de l'écran. Les flèches comparent la dernière séance affichée à cette habitude (totaux et meilleures valeurs : moyenne par séance). | `habit.js › habit / habitOf` |
 
 ## Règles communes
 
@@ -40,6 +42,7 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 - **Volée ouverte** (Cricket) : une volée pas finie ne compte pas, ni dans les marques ni dans le MPR.
 - **Séances mises de côté** (`excluded`) : exclues de tout chiffre, compte, niveau et record (`countedTrainings`, engine/training.js).
 - **Habitude** (`habit`) : `habit(values)` = moyenne des valeurs connues ; `habitOf(kind, liste, joueur, options)` = moyenne de toutes les parties précédentes du joueur hors soirée en cours (séances : toutes les séances précédentes du même exercice, hors celle affichée) ; `compare(valeur, habitude, sens)` → { value, habit, delta, sense: 'mieux' | 'moins' | 'egal' | null }. Source : `src/engine/habit.js`.
+- **Flèche de comparaison** (Stats › Parties, lot C1) : valeur de la dernière séance affichée contre l'habitude, jamais la valeur de la période ; l'habitude garde le départ et la source de l'écran. Totaux et meilleures valeurs : moyenne par séance.
 - **Forme du soir** : moyenne de la soirée comparée à l'habitude (`formOfEvening`, engine/evolution.js), même base aux Stats et au tableau de bord de soirée.
 - **Record** : valeur + date + source viennent d'une seule fonction (`recordsOfPlayer`, engine/records.js) ; à valeur égale, la première partie qui l'a atteint.
 - **Période par défaut** : « tout » partout (Stats, infos, entraînement, profil).
