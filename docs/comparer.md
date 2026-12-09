@@ -74,3 +74,26 @@ de statsparties.js), un appui ouvre la séance (comme la courbe de Stats › Par
 - Busts et volées à 100+ par partie : lus dans `x01Indicators` (`bustsPerGame`, `tons` ÷ `played`).
 - Courbe d'un ami : le point ouvre la partie (`friendA` / `friendB` de `comparePlayers`), jamais une soirée.
 - Scènes du sommaire : `comparer-feuille` (feuille de choix ouverte), `comparer-ouvert` (toutes les familles ouvertes), dans la grille de chevauchement.
+
+## Entraînement comparé (0.32.0, demande du 09/12 : « publie-moi l'entraînement comparé aussi »)
+
+Mêmes principes que les parties : barres en miroir, familles repliables avec résumé « a – b », écart chiffré sous chaque
+ligne, verdict en haut, un chiffre une fois par écran, valeurs venues des fonctions existantes (statsentrainement.js,
+statssolo.js, indicators.js), jamais de totaux bruts.
+
+- **Bascule PARTIES | ENTRAÎNEMENT** sous les deux cases joueur (réglage `compare.space` = 'p' | 'e', défaut 'p' ;
+  `#/stats/comparer` garde la dernière). Les deux joueurs restent les mêmes. En Entraînement, la bascule « ensemble
+  seulement » et le DUEL DIRECT n'existent pas (l'entraînement est solo) ; la courbe montre la précision par séance
+  (exercices) si les deux en ont, sinon la moyenne des parties solo X01.
+- **Filtres** : la barre FILTRES de Stats › Entraînement (période ; le reste neutre) — même réglage `statsFilters`.
+- **Joueurs** : l'entraînement appartient au profil principal et aux amis (`allTrainings()`, séances mises de côté
+  exclues : `countedTrainings`). Dans la feuille de choix, en Entraînement, « n séances » ; un joueur sans séance est grisé.
+- **Familles** :
+  | Famille | Critères | Sens |
+  |---|---|---|
+  | EXERCICES (tous) | Précision (`precision`, cm) ↓, Dans la cible (`hitRate`) ↑, Groupement (`spread`, cm) ↓ | sur les exercices faits par **les deux** seulement (sinon on compare des exercices différents) |
+  | Une famille par exercice commun (nom de l'exercice) | Précision ↓, Dans la cible ↑, Groupement ↓ | repliée d'office ; au plus 6, les plus pratiqués |
+  | X01 SOLO | Moyenne / 3 fl. ↑, Moyenne des 9 premières ↑, Réussite au double de fin ↑, Fléchettes pour finir ↓ (départ précis seulement), Meilleure volée ↑, Busts par partie ↓ | |
+  | CRICKET SOLO | MPR ↑, Meilleure volée de marques ↑ | |
+  | RÉGULARITÉ | Séances par semaine sur la période (`sessionsPerWeek`, nouveau) ↑ | (un rythme, pas un total) |
+- Cases joueur : « n séances » à la place de « n parties ».
