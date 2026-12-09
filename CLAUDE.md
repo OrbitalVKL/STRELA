@@ -102,12 +102,13 @@ src/engine/ranking.js     classement, joueur en tête, derniers (tournée), cél
 src/engine/training.js    entraînement solo (lot 8, docs/entrainement.md) : exercices, analyse, coach, niveau ;
                           engine/dartsets.js : jeux de fléchettes (modèles, jeux de Guillaume)
 src/ui/screens/training.js entraînement : choix, saisie (pavé S INT./S EXT., cible au doigt), fin, détail ;
-                          trainstats.js (stats), arsenal.js (armurerie), advice.js (conseils illustrés) ;
+                          arsenal.js (armurerie), advice.js (conseils illustrés) ; screens/statsentrainement.js : Stats › Entraînement
+                          (#/stats/entrainement, /exercices, /parties ; engine/statsentrainement.js, engine/statssolo.js), trainexport.js : exports ;
                           src/ui/boardinput.js : saisie au doigt sur la cible (loupe), commune au jeu et à l'entraînement
 src/engine/trends.js      tendances (10 dernières séances), période des stats, axe du temps des courbes (lot 8 du 23/11) ;
                           src/ui/heat.js : échelle des cartes de chaleur ; src/ui/modeband.js : bandeau des pages de stats
 installer.html            page d'installation (lot 8 du 23/11), publiée sur Pages ; guide : src/ui/installguide.js
-src/ui/screens/welcome.js bienvenue et mise en place guidée, tutoriel, installer ; src/ui/trainreport.js : feuille KPI ;
+src/ui/screens/welcome.js bienvenue et mise en place guidée, tutoriel, installer ; src/ui/trainreport.js : feuille KPI (exportée depuis Stats › Entraînement › Exercices, trainexport.js) ;
                           src/engine/aiexport.js : export pour une IA
 src/engine/fun.js         jeux de cible solo (lot 8 du 23/11) ; src/engine/trainbadges.js : badges d'entraînement et petits
                           défis en séance ; src/ui/trainhonours.js : leur vitrine et leur fenêtre
@@ -137,8 +138,8 @@ src/ui/journal.js         journal de débogage (lot 9.5) : log(cat, msg), 7 jour
                           src/ui/keyboard.js : champ actif gardé visible au-dessus du clavier
 src/engine/indicators.js  indicateurs communs aux parties et à l'entraînement (0.26.0) : séance X01 / Cricket lue comme une
                           partie, meilleures et pires valeurs avec leur source (tests/indicateurs.test.js) ;
-                          src/ui/screens/infos.js : espaces, stats en tuiles (#/tableau), fiche (#/indicateur), records,
-                          historique des séances (#/seances)
+                          src/ui/screens/infos.js : espaces, fiche (#/indicateur), records des parties (#/records/p),
+                          historique des séances (#/seances) ; plus de tableau en tuiles (lots C4b et D3)
 src/engine/padinput.js    saisie au pavé debout (0.19.1) : secteur entier / secteur touché (pur, tests/saisie-pave.test.js)
 src/engine/habit.js       habitude et comparaison uniques (lot B, 0.27.0) ; src/engine/glossary.js : libellés et définitions uniques,
                           docs/glossaire-stats.md ; ranking.js › rankPlayers (parties X01 + Cricket)
@@ -268,10 +269,22 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 - **C4b** (09/12) : anciens écrans remplacés par Stats › Parties supprimés et redirigés (liste : docs/decisions-refonte-stats.md « Lot C4b ») :
   onglet Parties du profil, `#/tableau/p`, `#/stats/<joueur>`, stats2.js (blocs gardés dans screens/statsblocks.js), Historique de l'accueil.
   Conservés car non remplacés : `#/historique` (regrouper / supprimer des parties ; accès par Stats › Parties › « Toutes les parties »),
-  `#/classement` (palmarès par chiffre), `#/face/<a>/<b>` (détail du bloc Face-à-face), et tout l'entraînement (lot D : trainstats.js,
-  `#/tableau/e`, onglet Entraînement du profil, `#/seances`). Profil = identité. Aucune migration. Tests : routes-redirections,
+  `#/classement` (palmarès par chiffre), `#/face/<a>/<b>` (détail du bloc Face-à-face), et tout l'entraînement (lot D, fait en D3 : voir « Lot D3 » ; seule `#/seances` est restée). Profil = identité. Aucune migration. Tests : routes-redirections,
   indicateur-unique ; chiffres, profil-parcours, defilement et autres réécrits sur Stats › Parties.
 - Suite : lot D (Stats › Entraînement et ménage de l'entraînement).
+
+## État (version 0.29.0 : lot D, Stats › Entraînement — D1, D2 et D3 faits)
+
+- **0.29.0** (09/12) : Stats › Entraînement : `#/stats/entrainement` (entrée), `/exercices`, `/parties` (parties solo), fiche d'une partie solo ;
+  src/engine/statsentrainement.js, src/engine/statssolo.js, src/ui/screens/statsentrainement.js, src/ui/trainexport.js. Décisions : docs/decisions-refonte-stats.md
+  « Lot D1 », « Lot D2 », « Lot D3 ». Aucune migration.
+- **D3 (ménage)** : supprimés `src/ui/screens/trainstats.js`, le tableau en tuiles (`#/tableau`), les Records d'entraînement, l'onglet Entraînement du profil ;
+  redirigés par `src/ui/redirects.js` vers `#/stats/entrainement` : `#/tableau/e…`, `#/entrainement/stats`, `#/joueur/<id>/entrainement`, `#/records/e…`.
+  Informations déplacées dans des blocs repliés : exports FEUILLE À PARTAGER et EXPORT POUR UNE IA (bloc « Exporter » d'Exercices), records (colonne
+  « Meilleure » avec date, bloc « Records » de Parties solo), comparaison des jeux de fléchettes sur les parties solo (« Par jeu de fléchettes »).
+  Conservés : `#/seances` (liste de toutes les séances de tous les joueurs ; accès par « Toutes les séances »), fiches `#/indicateur/…`, `#/records/p`,
+  détail d'une séance d'exercice, tri, Armurerie, Conseils. Accueil Entraînement : S'ENTRAÎNER, Stats, Badges, Armurerie, Conseils.
+- Reste : PR, CI, fusion ; puis la recette (lot 11) ; question ouverte : faut-il aussi retirer `#/seances` (aujourd'hui une vraie liste) ?
 
 ## État (version 0.27.4 : lots C2 et C3 — résumé de partie, clôture automatique)
 
@@ -298,7 +311,7 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 - **0.27.0** : règles uniques (pire volée = volées complètes hors finition et bust ; abandons hors taux de victoire ;
   Cricket sans volée ouverte ; « Réussite au double de fin » ≠ « Fléchettes dans un double » ; séances mises de côté exclues
   partout, `countedTrainings` ; habitude unique `habit.js` ; période par défaut « tout » ; un record = une date). Tout
-  libellé de stat vient de `glossary.js › label()`. Aucune migration. Reste pour C/D : `trainstats.js` garde ses libellés.
+  libellé de stat vient de `glossary.js › label()`. Aucune migration. (`trainstats.js`, qui gardait ses libellés, est supprimé depuis le lot D3.)
 
 ## État (version 0.26.1 : lot A « Identité » — l'entraînement est au nom du profil principal)
 
@@ -359,7 +372,7 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   records, badges A (vitrine par familles) avec la chronologie de B. Détail : docs/interface.md « Version 0.24.0 ».
 - `#/joueur/<id>` = profil (src/ui/screens/profile.js) ; le formulaire est sous `#/joueur/<id>/modifier` ; `#/stats/<id>`
   et `#/entrainement/stats` y redirigent (onglets Parties, Entraînement). Le contenu des anciennes pages est dans
-  `stats2.js › playerGamesHtml` et `trainstats.js › trainStatsHtml`. Aucune migration.
+  `stats2.js › playerGamesHtml` et `trainstats.js › trainStatsHtml` (depuis supprimés, lots C4b et D3). Aucune migration.
 - Fenêtre d'un badge : cause = noms des joueurs d'une partie à 4+ sur une ligne ; `.sheet .body` en `minmax(0, 1fr)`.
 - Tests adaptés (formulaire sous /modifier, blocs à déplier, plus de pastilles de joueur dans les stats) ; nouveau
   tests/profil-parcours.test.js. Maquettes des propositions : captures/maquettes/ (ignoré par git, refait au besoin).

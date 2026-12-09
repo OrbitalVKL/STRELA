@@ -8,7 +8,7 @@
 
 import { computeCricket } from './cricket.js';
 import { playerStats, gameState } from './stats.js';
-import { gameConfig, sessionValue, countedTrainings, EXERCISES } from './training.js';
+import { gameConfig, sessionValue, countedTrainings, EXERCISES, pointsOf } from './training.js';
 
 const byAt = (a, b) => a.startedAt - b.startedAt;
 
@@ -51,6 +51,7 @@ const top = (list, n, cmp) => [...list].sort(cmp).slice(0, n);
  * abandoned / finished (parties abandonnées / terminées : le taux de victoire est won ÷ finished),
  * checkoutChances, ton (100–139), ton40 (140–179), max (180), busts, tripleRate, doubleHitRate (fléchettes dans un double,
  * 50 compris), bulls (25 + 50), offRate (hors cible), darts, played, won.
+ * bustPoints : points des fléchettes des volées annulées (coût des busts).
  * Avec source : bestVisit, worstVisit (hors bust et hors volée de finition, 3 fléchettes), bestFinish, shortestLeg,
  * bestAverage (partie ou séance finie), bestFirst9 ; topVisits / worstVisits (5) ; series (une ligne par source, de la plus
  * ancienne à la plus récente).
@@ -63,7 +64,7 @@ export function x01Indicators(sources, pid) {
     played: st.played, won: st.won, abandoned: st.abandoned, finished: st.finished, darts: st.darts, average: st.average, first9: st.first9,
     checkoutRate: st.checkoutRate, checkouts: st.checkouts, checkoutChances: st.checkoutChances,
     ton: st.ton, ton40: st.ton40, max: st.max, tons: st.ton + st.ton40 + st.max, busts: st.busts,
-    bustsPerGame: st.played ? st.busts / st.played : null,
+    bustsPerGame: st.played ? st.busts / st.played : null, bustPoints: 0,
     tripleRate: st.tripleRate, doubleHitRate: st.doubleHitRate, bulls: seg[25][0] + seg[25][1], offRate: rate(seg.miss, seg.total), misses: seg.miss,
     bestVisit: null, worstVisit: null, bestFinish: null, shortestLeg: null, bestAverage: null, bestFirst9: null,
     topVisits: [], worstVisits: [], series: [],
@@ -84,6 +85,7 @@ export function x01Indicators(sources, pid) {
       // Tour du joueur dans sa manche (1, 2…) : « volée n » d'une séance, « tour n » d'une partie.
       tours[v.leg] = (tours[v.leg] || 0) + 1;
       const where = { leg: v.leg, legs: g.config.legsToWin > 1, tour: tours[v.leg], startScore: g.config.startScore };
+      if (v.bust) out.bustPoints += v.darts.reduce((n, d) => n + pointsOf(d), 0); // points annulés par le bust
       if (!v.bust) visits.push({ value: v.scored, darts: v.darts, at: g.startedAt, finish: !!v.finish, ref: ref(i), ...where });
       if (v.finish && (!out.bestFinish || v.startRemaining > out.bestFinish.value)) out.bestFinish = { value: v.startRemaining, darts: v.darts, at: g.startedAt, ref: ref(i), ...where };
     });

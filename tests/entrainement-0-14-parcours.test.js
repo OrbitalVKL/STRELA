@@ -94,14 +94,17 @@ test('jeux en solo : X01 et Cricket, stats réservées aux jeux', { skip, timeou
     assert.deepEqual(c.game, { legs: 1 });
     assert.equal(db.trainings.filter(r => r.exercise === 'x01').length, 1, 'le X01 relancé sans fléchette est oublié');
 
-    // Stats : triples = 6 sur 8 fléchettes de jeu (le groupement en triples n'y est pas) ; carte présente.
-    await page.evaluate(() => { location.hash = '#/entrainement/stats'; });
-    await page.waitForSelector('.trstats .kpis');
-    assert.match(await page.innerText('.kpi[data-k="triples"] b'), /^75 %$/);
-    assert.match(await page.innerText('.trstats'), /CARTE DE CHALEUR\s*8 FL\./i);
-    await page.click('[data-act="ts-ex"][data-arg="groupement"]');
-    await page.waitForSelector('.kpi[data-k="triples"]');
-    assert.equal((await page.innerText('.kpi[data-k="triples"] b')).trim(), '—');
+    // Stats › Entraînement (lot D3) : la part de triples et la carte sont dans Parties solo (sur les jeux), jamais sur les exercices.
+    await page.evaluate(() => { location.hash = '#/stats/entrainement/parties'; });
+    await page.waitForSelector('.sxe[data-space="parties-solo"]');
+    await page.click('[data-act="sx-fold"][data-arg="ss-triples"]');
+    assert.match(await page.innerText('.sxe .kpi[data-k="triples"] b'), /^83 %/, 'X01 solo : 5 triples sur 6 fléchettes (le Cricket est son propre jeu)');
+    assert.match(await page.innerText('.sxe [data-fold="ss-carte"] .fold'), /6\s+fléchettes/i);
+    await page.click('[data-act="sx-fold"][data-arg="ss-carte"]');
+    assert.ok(await page.locator('.sxe .heatbox').count() >= 1, 'carte de chaleur des jeux');
+    await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
+    await page.waitForSelector('.sxe[data-space="exercices"]');
+    assert.equal(await page.locator('.sxe .kpi[data-k="triples"]').count(), 0, 'pas de triples sur un exercice');
     assert.equal(await page.locator('.heatbox').count(), 0, 'pas de carte pour un exercice');
     assert.deepEqual(errors, []);
     await ctx.close();

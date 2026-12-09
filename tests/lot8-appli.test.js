@@ -37,7 +37,7 @@ describe('export pour une IA (8.2)', () => {
     assert.match(t, /20 INT\. T20 HORS \(note : fatigué \| tard\)/);
     assert.match(t, /## Soirée : parties X01/);
     assert.match(t, /\| 501 double · 3 joueurs \| 41,2 \| gagnée \|/);
-    assert.ok(!/\| fatigué \| tard/.test(t.split('### Séances')[1].split('###')[0]), 'une barre dans une note ne casse pas un tableau');
+    assert.ok(!/\| fatigué \| tard/.test(t.split('### Exercices et parties solo')[1].split('###')[0]), 'une barre dans une note ne casse pas un tableau');
   });
   test('suit la source choisie ; nom de fichier accepté par l\'appli', () => {
     const t = buildAiExport({ ...base, source: 'parties', games: null });

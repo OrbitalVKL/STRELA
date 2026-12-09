@@ -10,8 +10,8 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
 | C1 Stats › Parties (entrée, filtres, écran joueur) | 0.27.2 | fait, publié | PR 59 |
 | C2 résumé de partie, séances d’amis | 0.27.3 | fait, publié | PR 60 |
 | C3 clôture auto + bandeau | 0.27.4 | fait, publié (3 revues) | PR 60 |
-| C4 soirée + ménage | 0.28.0 | C4a fait (soirée alignée) ; C4b fait (ménage, redirections, Profil = identité) | |
-| D Stats › Entraînement | 0.29.0 | à faire | |
+| C4 soirée + ménage | 0.28.0 | fait, publié (C4a soirée, C4b ménage ; 1 revue) | PR 61 |
+| D Stats › Entraînement | 0.29.0 | fait (D1 entrée et Exercices, D2 Parties solo, D3 ménage) ; en attente de PR | |
 
 ## Journal
 - 08/12 : démarrage ; agents et règle CLAUDE.md en place (lot A) ; docs de la refonte créés.
@@ -26,3 +26,5 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
   3. `node --test` vert, push, PR (0.27.4, lots C2+C3), CI verte, fusion. Puis C4 (soirée alignée glossaire + ménage des anciens écrans + redirections + Profil = identité), puis lot D (0.29.0), puis message final.
 
 - 09/12 : C2 + C3 fusionnés (PR 60, 0.27.4) après 3 revues ; les points 23-26 ci-dessus sont soldés. C4 (0.28.0) démarre.
+- 09/12 : C4 fusionné (PR 61, 0.28.0). Lot D (0.29.0) démarre : D1 (entrée, Exercices, filtres), D2 (Parties solo, fiche séance solo), D3 (ménage).
+- 09/12 : D3 codé (0.29.0) : ménage de l'entraînement (trainstats.js, #/tableau/e, onglet Entraînement du profil, Records d'entraînement supprimés et redirigés ; exports déplacés en bloc « Exporter », records et comparaison des jeux en blocs repliés). Liste : docs/decisions-refonte-stats.md « Lot D3 ». Lot D fait ; reste PR, CI, fusion.

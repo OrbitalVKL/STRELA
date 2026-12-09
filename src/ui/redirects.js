@@ -6,19 +6,29 @@
 //   #/stats/<joueur>                                → #/stats/parties (ce joueur)
 // Lien direct vers un joueur : #/stats/parties/<joueur> (statsentry.js : le choisit, puis ouvre #/stats/parties).
 //   #/joueur/<joueur>/parties                       → #/stats/parties (ce joueur)
-//   #/stats/entrainement                            → #/tableau/e (jusqu'au lot D, Stats › Entraînement)
+// Lot D3 (0.29.0) : le ménage de l'entraînement, même principe (Stats › Entraînement = #/stats/entrainement, un vrai écran) :
+//   #/tableau/e[/<joueur>[/<famille>]]              → #/stats/entrainement (ce joueur) ; #/tableau suit l'espace de l'accueil
+//   #/entrainement/stats                            → #/stats/entrainement
+//   #/joueur/<joueur>/entrainement                  → #/stats/entrainement (ce joueur)
+//   #/records/e[/<joueur>]                          → #/stats/entrainement (ce joueur) ; #/records suit l'espace de l'accueil
+// Conservés : #/seances (liste des séances de tous les joueurs, par jour : Stats › Entraînement › « Toutes les séances »), #/records/p,
+// #/indicateur/…, #/entrainement/seance/<id>, #/entrainement/tri, #/armurerie, #/conseils.
 const STATS_KEYS = new Set(['parties', 'entrainement', 'essai']);
 
 /** Adresse de remplacement d'une ancienne adresse (`path` sans le « # », déjà décodé comme le fait app.js › draw), ou null. */
 export function legacyRoute(path, space = 'p') {
   const parts = String(path || '').replace(/^#?\/?/, '').split('/');
   const [a, b, c] = parts;
+  const train = player => ({ hash: '#/stats/entrainement', player: player || null });
   if (a === 'tableau') {
     const sp = b === 'e' || b === 'p' ? b : space;
-    return sp === 'p' ? { hash: '#/stats/parties', player: c !== undefined && b === 'p' ? c : null } : null;
+    if (sp === 'e') return train(b === 'e' ? c : null);
+    return { hash: '#/stats/parties', player: c !== undefined && b === 'p' ? c : null };
   }
   if (a === 'stats' && b && !STATS_KEYS.has(b)) return { hash: '#/stats/parties', player: b };
-  if (a === 'stats' && b === 'entrainement') return { hash: '#/tableau/e', player: null };
   if (a === 'joueur' && c === 'parties' && b && b !== 'nouveau') return { hash: '#/stats/parties', player: b };
+  if (a === 'joueur' && c === 'entrainement' && b && b !== 'nouveau') return train(b);
+  if (a === 'entrainement' && b === 'stats') return train(null);
+  if (a === 'records' && (b === 'e' || (b === undefined && space === 'e'))) return train(b === 'e' ? c : null);
   return null;
 }

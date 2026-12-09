@@ -35,7 +35,7 @@ Analyse-les et réponds en français, simplement, comme à un joueur amateur :
 /**
  * Fichier complet.
  *   d : { now, player: { name, level }, period, source ('entrainements' | 'parties' | 'deux'), sets: [{ name, summary }],
- *         summary: { sessions, darts, dist, spread, rate, approx, noPos }, trends: [{ name, n, prec, spread }] (trend()),
+ *         summary: { sessions (journées), records (exercices et parties solo), darts, dist, spread, rate, approx, noPos }, trends: [{ name, n, prec, spread }] (trend()),
  *         exercises: [{ name, n, last, best, goal }], sessions: [{ at, title, sets, darts, result, dist, spread, rate,
  *         bias, entry ('pavé' | 'cible' | 'mixte'), notes?, dartsText }], games: { n, average, tripleRate, doubleHitRate,
  *         finishRate, list: [{ at, label, average, result }] } | null, badges: [{ name, tier, value }] }
@@ -58,7 +58,7 @@ export function buildAiExport(d) {
   if (d.source !== 'parties' && d.summary) {
     const s = d.summary;
     L.push('## Entraînement : résumé', '');
-    L.push(`- Séances : ${s.sessions} ; fléchettes : ${s.darts}`);
+    L.push(`- Séances (journées d'entraînement) : ${s.sessions} ; exercices et parties solo enregistrés : ${s.records === undefined ? s.sessions : s.records} ; fléchettes : ${s.darts}`);
     L.push(`- Précision (écart moyen au point visé) : ${cm(s.dist)} cm`);
     L.push(`- Groupement moyen : ${cm(s.spread)} cm`);
     L.push(`- Dans la cible : ${pct(s.rate)}`);
@@ -66,23 +66,23 @@ export function buildAiExport(d) {
     L.push('');
     if (d.trends && d.trends.length) {
       L.push('### Tendances (10 dernières séances de la période ; flèche si la progression dépasse 5 %)', '');
-      L.push(row(['Exercice', 'Séances', 'Précision (cm)', 'Tendance', 'Groupement (cm)', 'Tendance']), row(['---', '---', '---', '---', '---', '---']));
+      L.push(row(['Exercice', 'Exercices faits', 'Précision (cm)', 'Tendance', 'Groupement (cm)', 'Tendance']), row(['---', '---', '---', '---', '---', '---']));
       const tw = t => (!t || t.arrow === null ? 'pas assez de séances' : t.arrow === 'flat' ? 'stable' : t.better ? 'en progrès' : 'en recul');
       for (const t of d.trends) L.push(row([t.name, t.n, cm(t.prec.mean), tw(t.prec), cm(t.spread.mean), tw(t.spread)]));
       L.push('');
     }
     if (d.exercises && d.exercises.length) {
       L.push('### Par exercice', '');
-      L.push(row(['Exercice', 'Séances', 'Dernier résultat', 'Meilleur', 'Objectif du niveau']), row(['---', '---', '---', '---', '---']));
+      L.push(row(['Exercice', 'Exercices faits', 'Dernier résultat', 'Meilleur', 'Objectif du niveau']), row(['---', '---', '---', '---', '---']));
       for (const e of d.exercises) L.push(row([e.name, e.n, e.last, e.best, e.goal || '—']));
       L.push('');
     }
     if (d.sessions && d.sessions.length) {
-      L.push('### Séances (de la plus ancienne à la plus récente)', '');
+      L.push('### Exercices et parties solo (du plus ancien au plus récent)', '');
       L.push(row(['Date', 'Séance', 'Jeu', 'Fl.', 'Résultat', 'Précision (cm)', 'Groupement (cm)', 'Dans la cible', 'Écart principal', 'Saisie']));
       L.push(row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---']));
       for (const x of d.sessions) L.push(row([isoTime(x.at), x.title, x.sets, x.darts, x.result, cm(x.dist), cm(x.spread), pct(x.rate), x.bias || '—', x.entry]));
-      L.push('', '### Fléchettes de chaque séance', '');
+      L.push('', '### Fléchettes de chaque exercice ou partie solo', '');
       for (const x of d.sessions) L.push(`- ${isoTime(x.at)} · ${x.title} : ${x.dartsText}${x.notes ? ` (note : ${x.notes})` : ''}`);
       L.push('');
     }

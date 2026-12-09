@@ -54,10 +54,10 @@ test('Stats : entrée, cartes, retour, filtres mémorisés, bloc replié', { ski
     await page.click('header.top a.back');
     await page.waitForSelector('.sx-entries');
     assert.equal(await hash(page), '#/stats');
-    // Carte ENTRAÎNEMENT → tableau de l'espace Entraînement.
+    // Carte ENTRAÎNEMENT → Stats › Entraînement (lot D1).
     await page.click('.sx-entry.train');
-    await page.waitForSelector('.dash .kgrid');
-    assert.match(await hash(page), /^#\/tableau\/e\//);
+    await page.waitForSelector('.sxe[data-space="entrainement"]');
+    assert.equal(await hash(page), '#/stats/entrainement');
     // Les anciens liens vers un joueur marchent toujours.
     const pid = await idb(page, 'players', rows => rows.find(p => p.name === 'Patrick').id);
     await page.evaluate(i => { location.hash = `#/stats/${i}`; }, pid);

@@ -19,7 +19,7 @@ describe('X01 en solo : fiche Évolution', () => {
     assert.equal(m.busts, 1);
     assert.ok(Math.abs(m.avg - 75.25) < 1e-9, `moyenne ${m.avg}`);
     assert.ok(Math.abs(m.avgNoBust - 90.3) < 1e-9);
-    assert.ok(Math.abs(m.bustCost - 15.05) < 1e-9);
+    assert.ok(Math.abs(m.bustAvgLoss - 15.05) < 1e-9);
     assert.deepEqual(m.tiers, [0, 0, 3, 1]);
     assert.equal(m.off, 1);
     assert.ok(Math.abs(m.offRate - 1 / 12) < 1e-9);

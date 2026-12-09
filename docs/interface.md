@@ -959,7 +959,7 @@ savoir si un profil est local ou synchronisé, « un vrai tableau de badges », 
 Choisi sur maquettes (images hors dépôt) : **profil A** (quatre onglets) avec les records, **badges A** (vitrine par
 familles) avec la **chronologie de B**.
 
-- **Profil** (`src/ui/screens/profile.js`) : `#/joueur/<id>` (Résumé), `/parties`, `/entrainement`, `/badges` ;
+- **Profil** (`src/ui/screens/profile.js`) : `#/joueur/<id>` (Résumé), `/badges` (les onglets `/parties` et `/entrainement` ont été retirés aux lots C4b et D3) ;
   `#/joueur/<id>/modifier` = le formulaire d'avant (`playerForm`), `#/joueur/nouveau` inchangé. En-tête : avatar, sous-titre
   (parties, séances, présence d'un ami), pastille de statut (`playerStatus`, `statusChip`), MODIFIER (jamais pour un ami).
   Onglets en haut, collés en défilant (`.ptabs`).
@@ -974,7 +974,7 @@ familles) avec la **chronologie de B**.
   visibles, puis blocs repliables `pp-…` (score et volées + le plus de 1, précision, finition, défis s'il y en a, courbe
   ouverte d'office, meilleures et pires volées, face-à-face, au fil des verres, Cricket, carte de la cible). Plus de
   pastilles de joueur ni de bandeau Multijoueur / Entraînement : les onglets du profil les remplacent.
-- **Entraînement** : `trainstats.js › trainStatsHtml(pid)` — niveau (`training.js › levelCard`), période, filtres, chiffres,
+- **Entraînement** (remplacé au lot D3 par Stats › Entraînement ; `trainstats.js` supprimé) : `trainstats.js › trainStatsHtml(pid)` — niveau (`training.js › levelCard`), période, filtres, chiffres,
   courbes, séances ; les badges d'entraînement sont dans l'onglet Badges.
 - **Badges** : médailles (gagnés / total, or, argent, bronze), « Presque » (3 badges les plus proches du palier suivant),
   familles (Victoires, Volées, Collections à rangs, Soirée et mois, En ligne, Entraînement ; un badge oublié dans
@@ -1017,7 +1017,7 @@ Cahier : docs/lot-9-5.md ; avancement : docs/lot-9-5-avancement.md.
   par séance le temps de la session (`focusOf`). Haut-bas, gauche-droite… avaient déjà une cible par cible visée.
 - **C1** : `modeBand(kind, { tabs, pid })` (modeband.js) : sur Stats (joueur, classement) et Stats d'entraînement, deux
   moitiés Soirée / Entraînement collées sous la barre du haut, la choisie à la teinte de son mode ; `stats-mode`
-  (trainstats.js) remplace l'adresse (le retour ramène à l'écran d'origine), garde le joueur, note `statsMode`. Un seul
+  (statsentrainement.js depuis le lot D3, ex trainstats.js) remplace l'adresse (le retour ramène à l'écran d'origine), garde le joueur, note `statsMode`. Un seul
   mode allumé : le bandeau d'avant. Le bouton STATS D'ENTRAÎNEMENT du milieu de la page n'apparaît plus que dans ce cas.
 - **A1, en ligne** : étapes (`STEPS` de net/link.js : signal, host, ice, channel) à l'écran pendant la connexion
   (`.onsteps`, ✓ … ✗), erreur propre à l'étape (`signalError`), RÉESSAYER (`on-retry`, refait la dernière action),
@@ -1167,7 +1167,7 @@ d'affichage nouveaux (`modes`, `setup`, `profile`, `updSnooze`, `heatScale`), ch
   (`MIN_GAP`) ; release dont les notes contiennent « [important] » : `important`. Accueil : carte `.updcard`
   (METTRE À JOUR en rouge, battement léger sauf animations coupées ; PLUS TARD = `updSnooze` 3 jours, absent si
   importante). Réglages : carte Mises à jour en tête, bouton INSTALLER rouge.
-- **Exports** (8.2, 8.3, trainstats.js › `exportData`) : FEUILLE À PARTAGER (src/ui/trainreport.js, A4 image ou PDF,
+- **Exports** (8.2, 8.3 ; depuis le lot D3 : `trainexport.js › exportData`, bloc « Exporter » de Stats › Entraînement › Exercices) : FEUILLE À PARTAGER (src/ui/trainreport.js, A4 image ou PDF,
   `strela-entrainement-…`) et EXPORT POUR UNE IA (src/engine/aiexport.js, `strela-analyse-….md`, partager ou copier),
   côte à côte, sur les filtres de l'écran. Bridge.saveFile accepte ces deux noms (.md en text/plain).
 - **Installer** (9.1, 9.2) : lien stable `releases/latest/download/strela.apk` ; page installer.html (Pages, version
@@ -1242,7 +1242,7 @@ sur maquettes : **A « deux espaces »**, avec « un menu d'accueil clair avec l
   « TOUT LE DÉTAIL » mène aux anciens onglets du profil (au fil des verres, carte de la cible, exports… restent là).
 - **Fiche** `#/indicateur/<p|e>/<joueur>/<clé>` (ou `ex-<exercice>`) : valeur, VOIR LA VOLÉE / PARTIE / SÉANCE, courbe
   (un point = une partie ou séance, lien), explication, meilleures et pires (volées) ou meilleures et dernières.
-- **Records** `#/records/<p|e>/<joueur>` (depuis toujours) : meilleure volée, meilleure moyenne, plus grosse finition,
+- **Records** `#/records/p/<joueur>` (depuis toujours ; ceux de l'entraînement : lot D3, blocs de Stats › Entraînement) : meilleure volée, meilleure moyenne, plus grosse finition,
   manche la plus courte, meilleur départ, le plus de 100+, Cricket, meilleur score de chaque exercice ; chacun ouvre sa
   volée ou sa partie / séance.
 - **Séances** `#/seances` : historique des séances, même rangement que celui des parties (classes `hlist`, `hgroup`) :
@@ -1373,3 +1373,39 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
   « Tableau de bord de la soirée » dans une séance de soirée, « Classement par chiffre » dans le bloc Classement.
 - Routes : `src/ui/redirects.js` (table pure), `#/stats/parties/<joueur>` (lien direct). Fichier `screens/statsblocks.js` (ex `v2/stats2.js`).
 - Scènes du sommaire « Stats joueur » : maintenant Stats › Parties (`v78-stats-*`, `ck-stats`, `v96-profil-face`) ; retirées : `v24-profil-parties*`, `v26-tableau*`.
+
+## Version 0.29.0 (09/12 : lot D1, Stats › Entraînement : entrée et Exercices)
+- **Routes** : `#/stats/entrainement` (entrée : deux cartes EXERCICES et PARTIES SOLO, dernière séance et deux chiffres chacune),
+  `#/stats/entrainement/exercices` (maquette 05a), `#/stats/entrainement/parties` (page minimale : dernière séance, chiffres existants,
+  renvoi vers `#/seances` et `#/tableau/e` ; le lot D2 la remplit), `#/stats/entrainement/<joueur>` (le choisit puis ouvre l'entrée).
+  La redirection `#/stats/entrainement` → `#/tableau/e` est supprimée. Fiche d'un chiffre : `#/indicateur/e/<joueur>/<clé>/stats` (retour vers Exercices).
+- **Fichiers** : `src/engine/statsentrainement.js` (calculs, pur, tests/stats-entrainement.test.js), `src/ui/screens/statsentrainement.js`
+  (écrans, état `se`, actions `se-*`, scènes du sommaire `stats-entrainement*`, `stats-exercices*`, `stats-parties-solo`) ; `statsui.js` :
+  `statsFilterBar({ train })`, `filtersSheet({ train })` (période, exercice, jeu de fléchettes), `pickedTrainPlayer()`, `playerPicker / playerSheet({ train })`.
+- **Écran Exercices** : dernière séance (tableau exercice / résultat clé / objectif tenu), séances précédentes par jour, 4 chiffres clés
+  (Précision cm, Dans la cible, Groupement cm, Séances ; flèche « dernière séance ▲ / ▼ » contre l'habitude, habitude écrite), courbe de
+  précision par séance, détails repliés : tendances par exercice (+ précision et groupement sur 10 séances), dernier et meilleur (avec
+  objectif), par jeu de fléchettes, niveau et séances tenues, badges et petits défis, impacts (hors cible, simples int. / ext., bulls,
+  approximations du pavé), carte de chaleur, courbe d'un chiffre (zoom, tous les chiffres), toutes les séances.
+- **Rien n'est supprimé** : `trainstats.js`, `#/tableau/e`, l'onglet Entraînement du profil, `#/seances` restent jusqu'à D3. Liens redirigés vers
+  le nouvel écran : tuile Stats et « toutes les séances » de l'accueil Entraînement, « Voir ses stats d'entraînement » du profil, bascule Soirée /
+  Entraînement des anciens écrans.
+
+## Version 0.29.0 — lot D2 (Parties solo, fiche d'une partie solo)
+`#/stats/entrainement/parties` : sélecteur X01 | CRICKET, filtres période / départ / jeu de fléchettes, dernière séance (une journée de parties solo, une
+ligne par partie vers sa fiche), chiffres clés contre l'habitude, courbe, blocs repliés (évolution, triples et doubles, parties par départ, carte de
+chaleur, jeux de cible et badges, toutes les séances) ; sélecteur de source SOLO | PARTIES | LES DEUX. Fiche `#/entrainement/seance/<id>` d'un X01 /
+Cricket solo : résumé de partie (10 tuiles en X01), carte, tour par tour replié, « Note et autres actions ». Décisions : docs/decisions-refonte-stats.md « Lot D2 ».
+Sommaire : scènes `stats-parties-solo`, `-ouvert`, `-cricket`, `-filtre`, `-vide`. Tests : tests/stats-entrainement-parties-parcours.test.js.
+
+## Version 0.29.0 — lot D3 (le ménage de l'entraînement)
+Liste complète des routes redirigées, fichiers supprimés et informations déplacées : docs/decisions-refonte-stats.md « Lot D3 ».
+- **Routes** : `#/tableau/e…`, `#/entrainement/stats`, `#/joueur/<id>/entrainement`, `#/records/e…` → `#/stats/entrainement` (`src/ui/redirects.js`).
+  Gardés : `#/seances`, `#/indicateur/…`, `#/records/p`, `#/entrainement/seance/<id>`, `#/entrainement/tri`, Armurerie, Conseils.
+- **Supprimés** : `src/ui/screens/trainstats.js`, tableau en tuiles (`infos.js › dashboardScreen`), Records d'entraînement, onglet Entraînement du profil.
+- **Ajoutés** (blocs repliés) : « Exporter » (Exercices ; `src/ui/trainexport.js`, FEUILLE À PARTAGER et EXPORT POUR UNE IA, actions `tx-…`),
+  « Records » et « Par jeu de fléchettes » (Parties solo) ; la colonne « Meilleure » de « Dernier et meilleur » porte la date et ouvre la séance.
+- **Accueil Entraînement** : S'ENTRAÎNER, bandeaux (séance en cours, tri), quatre tuiles Stats, Badges, Armurerie, Conseils. **Profil** : onglets Résumé et
+  Badges ; « Voir ses stats d'entraînement » aussi pour un ami.
+- Tests : `routes-redirections` (table, retour, pas de boucle), `indicateur-unique` (accueil Entraînement, profil, Exercices avec Exporter, Parties solo avec
+  Records), `stats-entrainement-parties-parcours` et `stats-entrainement-parcours` (blocs, exports) ; anciens parcours de l'onglet réécrits sur Stats › Entraînement.

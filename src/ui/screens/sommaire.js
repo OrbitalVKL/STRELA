@@ -24,6 +24,7 @@ import { seasonMock } from '../maquette.js';
 import { presetStats2 } from './statsblocks.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
+import { presetStatsEntrainement, presetStatsSolo } from './statsentrainement.js';
 import { presetResumePlayer } from './resume.js';
 import { presetHonour, presetBadgeSheet } from '../honours.js';
 import { presetDashFolds, presetDashTourAsk } from './v2/soireedash.js';
@@ -35,7 +36,6 @@ import { presetTraining, presetDetail, presetCards, presetFocus } from './traini
 import { presetTrainSort } from './trainsort.js';
 import { presetSessionUi } from '../session-banner.js';
 import { log as jlog, clearJournal } from '../journal.js';
-import { presetTrainStats } from './trainstats.js';
 import { presetTrainSheet } from '../trainhonours.js';
 import { presetInfo } from '../info.js';
 import { presetVoice } from '../voiceinput.js';
@@ -293,10 +293,6 @@ export const SCENES = {
   'tr-fin-cricket-jeux': () => { setSolo('cricket', { legs: 3 }, { seed: 5 }); store.tr.setChanges = [{ at: 30, setId: 'ds-droit-22' }]; return '#/entrainement/fin'; },
   'tr-seance-x01': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'x01').id}`; },
   'tr-seance-cricket': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'cricket').id}`; },
-  'tr-stats-x01': () => { presetTrainStats({ exercise: 'x01', metric: 'exercise' }); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-cricket': () => { presetTrainStats({ exercise: 'cricket', metric: 'exercise' }); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-secteur': () => { presetTrainStats({ exercise: 'vingt' }); presetInfo(['ts-filters']); return '#/entrainement/stats'; },
-  'tr-stats-jeux-info': () => { presetTrainStats({ metric: 'doubles' }); presetInfo(['ts-heat', 'ts-sets']); return '#/entrainement/stats'; },
   // Lot 8 : entraînement solo
   'tr-hub': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' }; presetInfo(); return '#/entrainement'; },
   'tr-hub-info': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' }; presetInfo(['tr-level', 'tr-exs', 'tr-ex-groupement', 'tr-set', 'tr-mode']); return '#/entrainement'; },
@@ -343,8 +339,9 @@ export const SCENES = {
   'tr-jeu-golf': () => setTr('golf', 7),
   'tr-fin-golf': () => { setTr('golf', 40); return '#/entrainement/fin'; },
   'tr-fin-defi': () => { setTr('groupement', 9, { darts: [{ segment: 20, multiplier: 1, ring: 'in' }, { segment: 20, multiplier: 3 }, { segment: 20, multiplier: 1, ring: 'out' }, ...Array.from({ length: 6 }, (_, i) => ({ segment: i % 2 ? 5 : 20, multiplier: 1, ring: 'in' }))] }); presetTrainSheet({ kind: 'feat', key: 'parfaite', sessionId: store.tr.id, start: 0 }); return '#/entrainement/fin'; },
-  'tr-stats-badges': () => { presetTrainStats(); presetInfo(['ts-badges']); return '#/entrainement/stats'; },
-  'tr-stats-badge-fenetre': () => { presetTrainStats(); presetInfo(); presetTrainSheet({ kind: 'badge', key: 'elite', pid: 'p1' }); return '#/entrainement/stats'; },
+  // Lot D3 : les badges d'entraînement et leur fenêtre s'ouvrent depuis Stats › Entraînement › Exercices (bloc « Badges et petits défis »).
+  'tr-stats-badges': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices', folds: ['se-badges'] }); return '#/stats/entrainement/exercices'; },
+  'tr-stats-badge-fenetre': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices' }); presetTrainSheet({ kind: 'badge', key: 'elite', pid: 'p1' }); return '#/stats/entrainement/exercices'; },
   'tr-jeu-killer': () => setTr('killer', 4),
   'tr-jeu-shanghai': () => setTr('shanghai', 10),
   'tr-jeu-moitie': () => setTr('moitie', 9),
@@ -368,13 +365,6 @@ export const SCENES = {
   'tr-seance-vingt': () => { store.tr = null; presetInfo(); presetDetail(); const r = store.trainings.find(x => x.exercise === 'vingt'); return `#/entrainement/seance/${r.id}`; },
   'tr-seance-horloge': () => { store.tr = null; presetInfo(); presetDetail(); const r = store.trainings.find(x => x.exercise === 'horloge'); return `#/entrainement/seance/${r.id}`; },
   'tr-seance-suppr': () => { store.tr = null; presetInfo(); presetDetail({ id: store.trainings[1].id, kind: 'delete' }); return `#/entrainement/seance/${store.trainings[1].id}`; },
-  'tr-stats': () => { presetTrainStats(); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-info': () => { presetTrainStats(); presetInfo(['ts-filters', 'ts-curve', 'ts-heat', 'ts-sets']); return '#/entrainement/stats'; },
-  'tr-stats-groupement': () => { presetTrainStats({ exercise: 'groupement', metric: 'exercise' }); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-jeu': () => { presetTrainStats({ set: 'ds-droit-22' }); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-parties': () => { presetTrainStats({ source: 'parties' }); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-deux': () => { presetTrainStats({ source: 'deux' }); presetInfo(); return '#/entrainement/stats'; },
-  'tr-stats-vide': () => { presetTrainStats({ period: '7j', exercise: 'bull' }); store.trainings = store.trainings.filter(r => r.exercise !== 'bull'); presetInfo(); return '#/entrainement/stats'; },
   armurerie: () => { store.trDraft = null; return '#/armurerie'; },
   'armurerie-jeu': () => { store.trDraft = null; return '#/armurerie/ds-torpedo-22'; },
   'armurerie-modele': () => { store.trDraft = null; return '#/armurerie/nouveau/fusele-20'; },
@@ -406,6 +396,18 @@ export const SCENES = {
   'stats-parties-filtre': () => { seasonMock(); presetStatsParties(); presetStatsUi({ player: 'p1', path: '/stats/parties', filters: { period: '30j', start: 301 }, open: true }); return '#/stats/parties'; },
   'stats-parties-joueur': () => { seasonMock(); presetStatsParties(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/parties', picker: true }); return '#/stats/parties'; },
   'stats-parties-vide': () => { seasonMock(); presetStatsParties(); presetStatsUi({ player: 'p1', path: '/stats/parties', filters: { period: { from: 1000, to: 2000 } } }); return '#/stats/parties'; },
+  // Lot D1 (0.29.0) : Stats › Entraînement (entrée, Exercices, Parties solo).
+  'stats-entrainement': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement' }); return '#/stats/entrainement'; },
+  'stats-exercices': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices' }); return '#/stats/entrainement/exercices'; },
+  'stats-exercices-ouvert': () => { seasonMock(); presetStatsEntrainement({ more: true }); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices', folds: ['se-prev', 'se-tend', 'se-best', 'se-sets', 'se-niveau', 'se-badges', 'se-impacts', 'se-courbe', 'se-toutes', 'se-export', 'se-i-habitude', 'se-i-courbe'] }); return '#/stats/entrainement/exercices'; },
+  'stats-exercices-filtre': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/exercices', filters: { period: '30j', exercise: 'groupement' }, open: true }); return '#/stats/entrainement/exercices'; },
+  'stats-exercices-joueur': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/exercices', picker: true }); return '#/stats/entrainement/exercices'; },
+  'stats-exercices-vide': () => { seasonMock(); presetStatsEntrainement(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/exercices', filters: { period: { from: 1000, to: 2000 } } }); return '#/stats/entrainement/exercices'; },
+  'stats-parties-solo': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/parties' }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-ouvert': () => { seasonMock(); presetStatsSolo({ more: true, src: 'deux' }); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/parties', folds: ['ss-prev', 'ss-records', 'ss-evo', 'ss-triples', 'ss-sets', 'ss-departs', 'ss-carte', 'ss-courbe', 'ss-jeux', 'ss-toutes', 'ss-export', 'ss-i-habitude', 'ss-i-courbe'] }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-cricket': () => { seasonMock(); presetStatsSolo({ kind: 'cricket' }); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/entrainement/parties' }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-filtre': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/parties', filters: { period: '30j', start: 301 }, open: true }); return '#/stats/entrainement/parties'; },
+  'stats-parties-solo-vide': () => { seasonMock(); presetStatsSolo(); presetStatsUi({ player: 'p1', path: '/stats/entrainement/parties', filters: { period: { from: 1000, to: 2000 } } }); return '#/stats/entrainement/parties'; },
   'v78-accueil': v78('#/'),
   'v78-accueil-soiree': v78('#/', () => { store.soiree = { id: 's1', startedAt: Date.now() - 2 * 3600e3, players: ['p1', 'p2', 'p3'], drinks: {} }; }),
   // 0.28.0 (lot C4b) : les scènes « Stats joueur » (ancien profil › Parties) sont Stats › Parties ; courbe d'un chiffre dans le bloc replié « Courbe partie par partie ».
@@ -627,7 +629,6 @@ export const SCENES = {
   'v78-badge-180': v78('#/joueur/p1/badges', () => { presetProfile(); presetBadgeSheet({ pid: 'p1', key: 'max', tier: 0 }); }),
   // 0.24.0 : profil d'un joueur (onglets), statut, tableau des badges, fenêtre d'un badge d'une partie à 5 joueurs.
   'v24-profil': v78('#/joueur/p1', () => { mockCloud('ok'); presetProfile(); }),
-  'v24-profil-entr': v78('#/joueur/p1/entrainement', () => { mockCloud('ok'); presetProfile(); }),
   'v24-profil-badges': v78('#/joueur/p1/badges', () => { mockCloud('ok'); presetProfile(); }),
   'v24-profil-chrono': v78('#/joueur/p1/badges', () => { mockCloud('ok'); presetProfile({ badges: 'chrono' }); }),
   'v24-profil-local': v78('#/joueur/p3', () => presetProfile()),
@@ -642,12 +643,9 @@ export const SCENES = {
   'v261-tri': v78('#/entrainement/tri', () => foreignSessions()),
   'v261-tri-confirm': v78('#/entrainement/tri', () => { foreignSessions(); presetTrainSort({ pick: 2, confirm: true }); }),
   'v261-detail-actions': v78('#/entrainement/seance/t-f1', () => { foreignSessions(); presetTraining({ actions: true }); }),
-  'v26-tableau-entr': () => { store.tr = null; return '#/tableau/e/p1/volees'; },
-  'v26-tableau-exos': () => { store.tr = null; return '#/tableau/e/p1/exercices'; },
   'v26-fiche': v78('#/indicateur/p/p1/bestVisit'),
   'v26-fiche-moyenne': v78('#/indicateur/p/p1/average'),
   'v26-records': v78('#/records/p/p1'),
-  'v26-records-entr': () => { store.tr = null; return '#/records/e/p1'; },
   'v26-seances': () => { store.tr = null; return '#/seances'; },
   'v26-seance-volee': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'x01').id}/v2`; },
   'v26-enligne': () => { mockFriends(); delete pres.map['b2c3d4e5-0000-4000-8000-00000000000b']; return '#/enligne'; },
@@ -655,7 +653,6 @@ export const SCENES = {
   // Lot C2 (0.27.3) : résumé d'une partie (maquette 04), X01 sur une saison fictive (habitude) et Cricket
   'resume-partie': () => { seasonMock(); presetResumePlayer(); return `#/partie/${(store.games.find(g => !g.abandoned && g.config.players.includes('p1')) || store.games[0]).id}`; },
   'resume-partie-cricket': () => { presetResumePlayer(); return '#/cricket/partie/c2'; },
-  'v96-stats-x01-busts': () => { presetTrainStats({ exercise: 'x01', metric: 'ev_busts' }); presetInfo(['ts-evo']); return '#/entrainement/stats'; },
   'v96-cible-comparee': () => {
     store.tr = null; presetInfo(); presetDetail();
     const n = {};
@@ -763,7 +760,7 @@ export const SCENES = {
     presetSettings2({ diag: true }); return '#/reglages';
   },
   'l95-stats': () => { store.settings.modes = { train: true, soiree: true }; return '#/stats'; },
-  'l95-stats-train': () => { store.settings.modes = { train: true, soiree: true }; return '#/entrainement/stats'; },
+  'l95-stats-train': () => { store.settings.modes = { train: true, soiree: true }; return '#/stats/entrainement'; },
   'l95-serpent': () => { setTr('serpent', 45); presetFocus(store.tr.id, 18); presetInfo(); return '#/entrainement/fin'; },
   // Lot 9.3 : saisie à la voix.
   'voix-ecoute': () => { setGame(cfg(['p1', 'p2']), 'T20'); presetVoice({ listening: true, partial: 'triple vingt double' }); return '#/jeu'; },
@@ -878,13 +875,6 @@ export function sommaire() {
       ${L('tr-seance', '◆ Détail d\'une séance')}
       ${L('tr-seance-vingt', '◆ Détail : 20-19-18')}
       ${L('tr-seance-horloge', '◆ Détail : horloge')}
-      ${L('tr-stats', '◆ Stats d\'entraînement')}
-      ${L('tr-stats-info', '◆ Stats : explications (i)')}
-      ${L('tr-stats-groupement', '◆ Stats : exercice groupement')}
-      ${L('tr-stats-jeu', '◆ Stats : un jeu de fléchettes')}
-      ${L('tr-stats-parties', '◆ Stats : parties seules')}
-      ${L('tr-stats-deux', '◆ Stats : les deux')}
-      ${L('tr-stats-vide', '◆ Stats : rien avec ces filtres')}
       ${L('armurerie', '◆ Armurerie')}
       ${L('armurerie-jeu', '◆ Armurerie : un jeu')}
       ${L('armurerie-modele', '◆ Armurerie : nouveau jeu d\'après un modèle')}
@@ -916,11 +906,6 @@ export function sommaire() {
       ${L('tr-fin-cricket-jeux', '◆ Fin : Cricket, 3 manches, jeu changé')}
       ${L('tr-seance-x01', '◆ Séance : X01 solo')}
       ${L('tr-seance-cricket', '◆ Séance : Cricket solo')}
-      ${L('tr-stats', '◆ Stats : triples, doubles, carte', 'jeux et parties seulement')}
-      ${L('tr-stats-jeux-info', '◆ Stats : courbe des doubles, (i)')}
-      ${L('tr-stats-x01', '◆ Stats : X01 solo')}
-      ${L('tr-stats-cricket', '◆ Stats : Cricket solo')}
-      ${L('tr-stats-secteur', '◆ Stats : un exercice', 'ni triples ni carte')}
     </nav>
     <div class="pad"><div class="sec">Version 0.13.0 · entraînement</div></div>
     <nav class="toc">
@@ -1069,14 +1054,12 @@ export function sommaire() {
       ${L('voix-cricket', '◇ Voix : Cricket', 'micro dans le bandeau')}
       ${L('voix-entrainement', '◇ Voix : entraînement')}
       ${L('v24-profil', '● 0.24.0 : profil, Résumé', 'mon profil synchronisé, records')}
-      ${L('v24-profil-entr', '● 0.24.0 : profil, Entraînement')}
       ${L('v24-profil-badges', '● 0.24.0 : profil, Badges', 'vitrine par familles')}
       ${L('v24-profil-chrono', '● 0.24.0 : profil, Badges', 'chronologie')}
       ${L('v24-profil-local', '● 0.24.0 : profil d\'un joueur local')}
       ${L('v24-profil-ami', '● 0.24.0 : profil d\'un ami', 'lecture seule')}
       ${L('v24-badge-joueurs', '● 0.24.0 : fenêtre d\'un badge', 'partie à 5 joueurs : plus de débordement')}
       ${L('tr-seance-x01', '● 0.25.0 : X01 en solo, fiche Évolution', 'comparée aux parties précédentes')}
-      ${L('v96-stats-x01-busts', '● 0.25.0 : stats X01 en solo', 'Évolution, courbe des busts')}
       ${L('v96-cible-comparee', '● 0.25.0 : exercice comparé', 'par secteur, dérive')}
       ${L('v96-profil-face', '● 0.25.0 : profil, Parties', 'résumé, forme du soir, face à mes amis')}
       ${L('v26-accueil', '● 0.26.0 : accueil, Parties', 'bascule et six tuiles')}
@@ -1085,12 +1068,9 @@ export function sommaire() {
       ${L('v261-tri', '● 0.26.1 : séances à trier')}
       ${L('v261-tri-confirm', '● 0.26.1 : séances à trier, suppression à confirmer')}
       ${L('v261-detail-actions', '● 0.26.1 : détail d\'une séance, « Autres actions »')}
-      ${L('v26-tableau-entr', '● 0.26.0 : stats d\'entraînement, Volées', 'X01 en solo')}
-      ${L('v26-tableau-exos', '● 0.26.0 : stats d\'entraînement, Exercices')}
       ${L('v26-fiche', '● 0.26.0 : fiche, meilleure volée')}
       ${L('v26-fiche-moyenne', '● 0.26.0 : fiche, moyenne')}
       ${L('v26-records', '● 0.26.0 : records, Parties')}
-      ${L('v26-records-entr', '● 0.26.0 : records, Entraînement')}
       ${L('v26-seances', '● 0.26.0 : historique des séances')}
       ${L('v26-seance-volee', '● 0.26.0 : séance ouverte sur une volée')}
       ${L('v26-partie-volee', '● 0.26.0 : partie ouverte sur une volée')}
