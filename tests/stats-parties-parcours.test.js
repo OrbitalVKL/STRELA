@@ -305,7 +305,7 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     const recs = await page.innerText('.sx-fold[data-fold="sp-records"] .spx-recs');
     assert.match(recs, /Meilleure moyenne/);
     assert.doesNotMatch(recs, /Meilleure volée|Plus grosse finition|Manche la plus courte/);
-    assert.match(await page.innerText('.sx-fold[data-fold="sp-records"] .fold-body'), /départs de 301 et plus/);
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-records"] .fold-body'), /toutes les parties comptent/);
     // Face-à-face : seulement le bilan contre chaque adversaire.
     const face = await page.innerText('.sx-fold[data-fold="sp-face"] .fold-body');
     assert.doesNotMatch(face, /Moyenne|Meilleure volée|Taux de victoire/);
