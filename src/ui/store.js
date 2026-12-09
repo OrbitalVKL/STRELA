@@ -14,7 +14,7 @@ import { computeState, STATUS, EVENTS } from '../engine/x01.js';
 import { deletePlayer as removePlayer, deletionImpact, isDeletedId } from '../engine/players.js';
 import { openDb, currentRecord, closedRecord, playerRecord, deletionOps, gameDeletionOps, soireeRecord, trainingRecord, DB_VERSION } from '../data/db.js';
 import { trainingState, cleanTrainingDart, cleanTarget, setRuns, setAt, setsUsed, cleanSetChanges, RULES_VERSION, trainingDartLabel } from '../engine/training.js';
-import { dartSetRecord } from '../engine/dartsets.js';
+import { dartSetRecord, armoryRecord } from '../engine/dartsets.js';
 import { makeBackup, importPlan } from '../data/backup.js';
 import { bac, drinkTimes, drinkTime, drinkAt, isPint, unitsOf, drinkTally, PINT_L } from '../engine/alcohol.js';
 import { computeCricket, isCricket } from '../engine/cricket.js';
@@ -36,6 +36,7 @@ export const store = {
   trainings: [],     // séances closes, la plus récente d'abord
   tr: null,          // séance en cours { …enregistrement, ui } (une à la fois, indépendante de la partie en cours)
   dartSets: [],      // jeux de fléchettes (armurerie)
+  armory: { parts: [] }, // pièces de rechange (armurerie, AR5 ; réglage `armory`)
   trSetup: null,     // derniers choix de l'écran Entraînement (réglage « training »)
   trDraft: null,     // jeu de fléchettes en cours de modification
   soiree: null,      // soirée en cours (lot 7.6) : { id, startedAt, players, drinks } (db.js › soireeRecord)
@@ -125,6 +126,7 @@ export function resaveAll() {
     ...store.friendTrainings.map(r => ({ store: 'trainings', put: trainingRecord(r) })),
     ...(store.tr ? [{ store: 'trainings', put: trainingRecord(store.tr) }] : []),
     ...store.dartSets.map(x => ({ store: 'dartsets', put: dartSetRecord(x) })),
+    store.armory.parts.length ? { store: 'settings', key: 'armory', put: store.armory } : { store: 'settings', del: 'armory' },
     ...(store.trSetup ? [{ store: 'settings', key: 'training', put: store.trSetup }] : []),
   ];
   return write(ops).then(() => { if (!store.db.writeFail) store.db.unsaved = false; });
@@ -174,6 +176,7 @@ export async function openStorage({ onVersionChange } = {}) {
   if (trBad) log('base', `${trBad} séance(s) d'entraînement illisible(s) : gardée(s) dans la base, non affichée(s)`);
   if (store.db.unreadable) log('base', `${store.db.unreadable} partie(s) illisible(s) : gardée(s) dans la base, non affichée(s)`);
   store.dartSets = (data.dartSets || []).map(dartSetRecord).filter(Boolean).sort((a, b) => a.createdAt - b.createdAt);
+  store.armory = armoryRecord(data.settings.armory);
   store.trSetup = cleanTrSetup(data.settings.training);
   // 0.26.1 : un joueur mémorisé par une ancienne version est purgé du réglage (sans migration de la base).
   if (store.trSetup && data.settings.training && 'player' in data.settings.training) write([{ store: 'settings', key: 'training', put: store.trSetup }]);
@@ -1215,7 +1218,7 @@ export function deleteCurrent() {
 export function exportBackup(app) {
   const display = { ...store.settings };
   const b = makeBackup({ players: store.players, games: [...store.games, ...store.ckGames], current: store.current || store.ck, display, lastSetup: store.lastSetup,
-    trainings: store.trainings, training: store.tr, dartSets: store.dartSets, soiree: store.soiree, trSetup: store.trSetup },
+    trainings: store.trainings, training: store.tr, dartSets: store.dartSets, soiree: store.soiree, trSetup: store.trSetup, armory: store.armory },
   { app, dbVersion: store.db.version });
   // Lot 9.5 (B) : journal de débogage joint si la case est cochée (texte ; ignoré à l'import).
   if (store.settings.journalInBackup !== false && store.settings.journal !== false) b.journal = journalText(`Strela v${app}`);
@@ -1227,7 +1230,7 @@ export function exportBackup(app) {
  * Une seule transaction ; l'état en mémoire suit. Renvoie les chiffres de l'import.
  */
 const localData = () => ({ players: store.players, games: [...store.games, ...store.ckGames], current: store.current || store.ck, display: { ...store.settings }, lastSetup: store.lastSetup,
-  trainings: store.trainings, training: store.tr, dartSets: store.dartSets });
+  trainings: store.trainings, training: store.tr, dartSets: store.dartSets, armory: store.armory });
 
 /** Chiffres d'un import avant de le faire (texte des confirmations). */
 export const importCounts = (backup, mode) => importPlan(localData(), backup, mode).counts;
@@ -1250,6 +1253,7 @@ export function applyImport(backup, mode) {
   store.trainings = [...plan.state.trainings].sort((a, b) => b.startedAt - a.startedAt);
   store.tr = plan.state.training ? (plan.state.training === local.training ? local.training : { ...plan.state.training, ui: freshTrUi() }) : null;
   store.dartSets = [...plan.state.dartSets];
+  store.armory = armoryRecord(plan.state.armory);
   store.trDraft = null;
   if (plan.state.soiree) store.soiree = plan.state.soiree; // lot 8 du 23/11 : soirée en cours de la sauvegarde
   if (mode === 'replace') store.autoNotices = []; // 0.27.4 : les avis de clôture (et leur copie de soirée) ne valent plus pour les données remplacées
@@ -1631,6 +1635,33 @@ export function saveDartSet(x) {
   if (i < 0) store.dartSets.push(rec); else store.dartSets[i] = rec;
   write([{ store: 'dartsets', put: rec }]);
   return rec;
+}
+
+// ------------------------------------------------------------------ pièces de rechange (armurerie, AR5)
+function writeArmory() {
+  write([store.armory.parts.length ? { store: 'settings', key: 'armory', put: store.armory } : { store: 'settings', del: 'armory' }]);
+}
+/** Pièce de rechange par identifiant. */
+export const sparePieceById = id => store.armory.parts.find(x => x.id === id) || null;
+/** Enregistre (ajoute ou remplace) une pièce de rechange ; renvoie la pièce nettoyée, ou null si elle est illisible. */
+export function saveSparePiece(piece) {
+  const next = armoryRecord({ parts: [...store.armory.parts.filter(x => x.id !== piece.id), piece] });
+  const rec = next.parts.find(x => x.id === piece.id);
+  if (!rec) return null;
+  const old = store.armory.parts.findIndex(x => x.id === piece.id);
+  // l'ordre d'origine est gardé : une pièce modifiée reste à sa place
+  store.armory = old < 0 ? next : { parts: store.armory.parts.map(x => (x.id === piece.id ? rec : x)) };
+  writeArmory();
+  return rec;
+}
+/** Change la quantité (0 à 99) d'une pièce de rechange. */
+export function setSpareQty(id, qty) {
+  const x = sparePieceById(id);
+  if (x) saveSparePiece({ ...x, qty });
+}
+export function deleteSparePiece(id) {
+  store.armory = { parts: store.armory.parts.filter(x => x.id !== id) };
+  writeArmory();
 }
 
 /** Supprime un jeu jamais utilisé (sinon : l'archiver, ses séances le gardent). */

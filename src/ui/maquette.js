@@ -3,7 +3,7 @@
 import { store } from './store.js';
 import { pres } from './presence.js';
 import { MOCK_PLAYERS, EXTRA_PLAYERS, mockGames, mockSeason, mockCricket, mockTrainings } from './mock.js';
-import { SEED_SETS } from '../engine/dartsets.js';
+import { SEED_SETS, armoryRecord } from '../engine/dartsets.js';
 import { presetVoice } from './voiceinput.js';
 import { presetOnline } from './online.js';
 
@@ -37,6 +37,15 @@ export function resetMock() {
   store.tr = null;
   // Couleurs (0.13.0) : la torpedo en noir et or, la fût droit en acier et rouge ; un troisième jeu archivé.
   store.dartSets = SEED_SETS.map(clone).map(x => ({ ...x, colors: x.id === 'ds-torpedo-22' ? { point: 'argent', barrel: 'noir', shaft: 'or', flight: 'noir' } : { point: 'argent', barrel: 'acier', shaft: 'noir', flight: 'rouge' } }));
+  // Armurerie v2 (AR5) : quelques pièces de rechange fictives
+  store.armory = armoryRecord({ parts: [
+    { id: 'sp-1', kind: 'flight', qty: 4, createdAt: 1, data: { shape: 'standard', microns: 100, material: 'polyester', color: 'bleu' } },
+    { id: 'sp-2', kind: 'flight', qty: 3, createdAt: 2, data: { shape: 'slim', microns: 150, material: 'polyester', color: 'noir' } },
+    { id: 'sp-3', kind: 'shaft', qty: 6, createdAt: 3, data: { system: 'separe', size: 'c', len: 34, material: 'nylon', type: 'fixe', ring: 'bleu' } },
+    { id: 'sp-4', kind: 'shaft', qty: 1, createdAt: 4, data: { system: 'separe', size: 'i', len: 41, material: 'carbone', type: 'rotative' } },
+    { id: 'sp-5', kind: 'mono', qty: 2, createdAt: 5, data: { shaft: { system: 'monobloc', size: 'c', len: 30, material: 'poly', type: 'fixe', color: 'noir' }, flight: { shape: 'no6', microns: 150, material: 'moule' } } },
+    { id: 'sp-6', kind: 'point', qty: 1, createdAt: 6, data: { type: 'acier', mount: 'fixe', profile: 'effilee', len: 28, dia: 2.4, texture: 'rainuree', grip: 'deux' } },
+  ] });
   store.trSetup = null;
   store.trDraft = null;
   // Lot 4 : problème d'enregistrement simulé remis à zéro

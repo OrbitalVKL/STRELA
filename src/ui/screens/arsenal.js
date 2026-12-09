@@ -7,21 +7,29 @@
 // Les écrans écrivent dans `parts` (et brand / ref / measured*) ; les anciens champs plats sont recalculés par
 // dartSetRecord à l'enregistrement, jamais renvoyés modifiés à côté. VALIDER note les changements au journal du jeu.
 // Un jeu utilisé par une séance ne se supprime pas (ses séances le gardent) : il s'archive.
-// Pour ajouter un onglet (COMPARER, PIÈCES : AR4, AR5) : une entrée de TABS.
-import { store, newId, saveDartSet, deleteDartSet, setUses, dartSetById } from '../store.js';
+//   #/armurerie/pieces                pièces de rechange (AR5) : liste groupée, quantités ; /nouveau[/<nature>], /<id>, /<id>/modifier
+//   #/armurerie/comparer[/<a>/<b>]    comparaison de deux jeux (AR4) : superposition, pièce par pièce, résultats
+// Pour ajouter un onglet : une entrée de tabs().
+import { store, newId, saveDartSet, deleteDartSet, setUses, dartSetById, sparePieceById, saveSparePiece, setSpareQty, deleteSparePiece, profilePlayer } from '../store.js';
 import { esc, ico, topBar, plural, shortDate } from '../dom.js';
 import {
   CHOICES, MODELS, DART_COLOR_NAMES, POINT_TYPES, POINT_MOUNTS, POINT_SYSTEMS, POINT_PROFILES, POINT_GRIPS, POINT_TEXTURES,
   BARREL_SHAPES, BALANCE, GRIPS, GRIP_ZONES, COATINGS, THREADS, SHAFT_SYSTEMS, SHAFT_SIZES, SHAFT_MATERIALS, SHAFT_TYPES,
   SHAFT_GRAMS_PER_MM, FLIGHT_SHAPES, FLIGHT_MICRONS, FLIGHT_MATERIALS, FLIGHT_FITS, BOUNDS, TYPICAL,
-  assembled, dartSetRecord, dartSetSummary, logChanges,
+  assembled, dartSetRecord, dartSetSummary, logChanges, ARMORY_KINDS, SPARE_DEFAULTS, pieceOfSet, mountPiece, partsEqual,
 } from '../../engine/dartsets.js';
 import { go, refresh, backFrom } from '../nav.js';
-import { dartSvg, dartLayout, ruler, barrelTile, balanceTile, gripTile, flightTile, pointTile, textureTile, shaftBar } from '../dartdraw.js';
+import { dartSvg, dartLayout, ruler, barrelTile, balanceTile, gripTile, flightTile, pointTile, textureTile, shaftBar, spareSvg } from '../dartdraw.js';
+import { label } from '../../engine/glossary.js';
+import { setResults, gap, better, MIN_SESSIONS } from '../../engine/armorycompare.js';
 import { infoBtn, infoBox } from '../info.js';
 
-/** Onglets de l'armurerie : un onglet de plus = une entrée (clé, libellé, adresse). Un seul onglet : la barre n'est pas montrée. */
-const TABS = Object.freeze([{ key: 'jeux', label: 'JEUX', href: '#/armurerie' }]);
+/** Onglets de l'armurerie (clé, libellé, nombre affiché, adresse) : un onglet de plus = une entrée. */
+const tabs = () => [
+  { key: 'jeux', label: 'JEUX', n: store.dartSets.filter(x => !x.archived).length, href: '#/armurerie' },
+  { key: 'pieces', label: 'PIÈCES', n: store.armory.parts.length, href: '#/armurerie/pieces' },
+  { key: 'comparer', label: 'COMPARER', n: 0, href: '#/armurerie/comparer' },
+];
 
 const KIND = Object.freeze({ pointe: 'point', fut: 'barrel', tige: 'shaft', empennage: 'flight' });
 const PIECE_TITLE = Object.freeze({ pointe: 'Pointe', fut: 'Fût', tige: 'Tige', empennage: 'Empennage', identite: 'Identité et mesures' });
@@ -101,8 +109,7 @@ function miniRow(x, href, right) {
 }
 
 function tabsBar(active) {
-  if (TABS.length < 2) return '';
-  return `<nav class="dstabs" aria-label="Armurerie">${TABS.map(t => `<a href="${t.href}"${t.key === active ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`).join('')}</nav>`;
+  return `<nav class="dstabs" aria-label="Armurerie">${tabs().map(t => `<a href="${t.href}"${t.key === active ? ' aria-current="page"' : ''}>${esc(t.label)}${t.n ? ` <i>${t.n}</i>` : ''}</a>`).join('')}</nav>`;
 }
 
 export function arsenalList() {
@@ -233,7 +240,7 @@ export function arsenalSheet(id) {
     pc(0, x.barrel, 'POINTE', `${fr(L.point.len)} mm`, pt.type ? lc(POINT_TYPES[pt.type]) : 'à compléter', 'pointe'),
     pc(x.barrel, x.shaft, 'FÛT', `${fr(L.barrel.len)} mm`, `Ø ${fr(b.dia || TYPICAL.barrelDia)}`, 'fut'),
     ...(mono ? [pc(x.shaft, a.total, 'TIGE ET EMPEN.', `${fr(L.shaft.len)} mm`, `monobloc · ${flS.code || flS.label}`, 'tige')]
-      : [pc(x.shaft, x.flight + 6, 'TIGE', `${fr(L.shaft.len)} mm`, sh.size ? lc(SHAFT_SIZES[sh.size].label) : '—', 'tige'),
+      : [pc(x.shaft, x.flight + 6, 'TIGE', `${fr(L.shaft.len)} mm`, sh.size ? lc(SHAFT_SIZES[sh.size].label) : 'long. type', 'tige'),
         pc(x.flight + 6, a.total, 'EMPEN.', flS.code || flS.label, `${fl.microns || 100} µm`, 'empennage')]),
   ].join('');
   const guess = r.weightGuess === true;
@@ -251,7 +258,7 @@ export function arsenalSheet(id) {
       ${[r.brand, r.ref].filter(Boolean).length ? `<p class="small dim">${esc([r.brand, r.ref].filter(Boolean).join(' · '))}</p>` : ''}
       <div class="plan">
         <div class="cols">${cols}</div>
-        <div id="dsfig">${dartSvg(r, { s: 2.62, dims: true, balance: true })}</div>
+        <div id="dsfig">${dartSvg(r, { s: 2.62, dims: true, balance: true, links: { point: `${base}/pointe`, barrel: `${base}/fut`, shaft: `${base}/tige`, flight: mono ? null : `${base}/empennage` } })}</div>
       </div>
       <p class="hint">Touche une pièce du dessin pour la modifier.</p>
       ${badges(r)}
@@ -272,13 +279,20 @@ export function arsenalSheet(id) {
       ${sec('Avec ce jeu')}
       <div class="dskpis k3"><span><b>${uses}</b><i>${uses > 1 ? 'SÉANCES' : 'SÉANCE'}</i></span></div>
       ${sec('Ce jeu')}
-      <a class="btn ghost" href="${base}/identite">IDENTITÉ ET MESURES</a>
+      <a class="btn ghost" href="#/armurerie/comparer/${esc(id)}${otherSet(id) ? `/${esc(otherSet(id))}` : ''}">COMPARER AVEC UN AUTRE JEU</a>
+      <a class="btn ghost" href="${base}/identite" style="margin-top:8px">IDENTITÉ ET MESURES</a>
       <div style="margin-top:10px">${del}</div>
     </div>
   </div>`;
 }
 
+/** Un autre jeu que `id` pour la comparaison (le premier actif, sinon un archivé), ou null. */
+const otherSet = id => { const o = store.dartSets.find(x => x.id !== id && !x.archived) || store.dartSets.find(x => x.id !== id); return o ? o.id : null; };
+
 // ------------------------------------------------------------------ écrans de pièce
+/** Jeu « hôte » d'une pièce de rechange en cours d'édition : les écrans de pièce dessinent la pièce sur une fléchette type. */
+const SPARE_HOST = Object.freeze({ id: '_spare', name: 'Pièce de rechange', v: 2, parts: {}, archived: false, createdAt: 0 });
+const setOf = d => (d.spare ? SPARE_HOST : dartSetById(d.id));
 function openDraft(set, piece) {
   const key = `${set.id}|${piece}`;
   if (store.trDraft && store.trDraft.key === key) return store.trDraft;
@@ -335,7 +349,7 @@ function stepRow(d, set, label, note, path, unit, opts = {}) {
 }
 const dots = v => `<span class="dots">${[1, 2, 3, 4, 5].map(i => `<i class="${v >= i ? 'f' : v >= i - 0.5 ? 'h' : ''}"></i>`).join('')}<b>${v ? fr(v) : '—'}</b></span>`;
 
-const dock = id => `<div class="dock btns two" data-layer><button type="button" class="btn ghost" data-act="ds-cancel" data-arg="${esc(id)}">ANNULER</button><button type="button" class="btn primary" data-act="ds-valid">VALIDER</button></div>`;
+const dock = id => `<div class="dock btns two" data-layer><button type="button" class="btn ghost" data-act="ds-cancel" data-arg="${esc(id || '')}">ANNULER</button><button type="button" class="btn primary" data-act="ds-valid">VALIDER</button></div>`;
 
 function barrelScreen(d, set) {
   const b = part(d, 'barrel');
@@ -399,16 +413,16 @@ function shaftScreen(d, set) {
   return `${heroBox(d, set, mono ? 'mono' : 'shaft', mono ? ['MONOBLOC', `tige ${fr(a.lengths.shaft.len)} mm`, esc(`${flS.label.toUpperCase()}${flS.code ? ` ${flS.code}` : ''}`)]
     : [`◂ ${fr(a.lengths.shaft.len)} mm ▸`, esc((sh.material ? SHAFT_MATERIALS[sh.material] : '—').toUpperCase()), th ? THREADS[th] : ''], false)}
     <div class="pad">
-    ${sec('Tige et empennage', infoBtn('ds-mono'))}
+    ${d.spare ? '' : `${sec('Tige et empennage', infoBtn('ds-mono'))}
     ${infoBox('ds-mono', 'Séparés : la tige et l\'empennage se changent chacun de leur côté. Monobloc : moulés d\'une seule pièce, fixes ; la tige ne tourne pas et les deux se remplacent ensemble.')}
-    ${seg(Object.entries(SHAFT_SYSTEMS), sh.system || 'separe', 'ds-set', 'shaft.system|')}
+    ${seg(Object.entries(SHAFT_SYSTEMS), sh.system || 'separe', 'ds-set', 'shaft.system|')}`}
     ${mono ? '<p class="note">Moulés d\'une seule pièce, fixes : la tige ne tourne pas et l\'empennage ne se change pas seul. Les deux se remplacent ensemble.</p>' : ''}
     ${sec(mono ? 'Longueur de tige' : 'Longueur')}
     ${mono ? seg([['c', 'COURTE'], ['m', 'MOYENNE'], ['l', 'LONGUE']], sh.size, 'ds-set', 'shaft.size|') : `<div class="ladder">${ladder}</div>`}
     <div class="steps" style="margin-top:6px">${stepRow(d, set, 'Longueur exacte', mono ? 'de la base du filetage à l\'empennage' : 'sans le filetage', 'shaft.len', 'mm')}</div>
     ${mono ? `${sec('Forme d\'empennage')}${tiles(4, Object.entries(FLIGHT_SHAPES).map(([k, v]) => [k, `${flightTile(k)}<span>${esc(v.label.toUpperCase())}</span><small>${v.code || '&nbsp;'}</small>`]), fl.shape || 'standard', 'flight.shape', ' ft')}` : ''}
     ${sec('Matière')}${chips(mats, sh.material, 'shaft.material')}
-    ${mono ? `${sec('Filetage')}${chips(THREADS, th, 'barrel.thread')}` : `${sec('Type')}${chips(SHAFT_TYPES, sh.type || 'fixe', 'shaft.type')}`}
+    ${mono ? (d.spare ? '' : `${sec('Filetage')}${chips(THREADS, th, 'barrel.thread')}`) : `${sec('Type')}${chips(SHAFT_TYPES, sh.type || 'fixe', 'shaft.type')}`}
     ${sec(mono ? 'Couleur' : 'Couleurs')}
     ${mono ? `${swatches('shaft', sh.color)}
       <label class="field" style="margin-top:14px"><span>Marque et référence</span><input class="input" data-input="ds-text" data-path="flight.ref" value="${esc(fl.ref || '')}" maxlength="40" placeholder="à compléter" autocomplete="off" spellcheck="false"></label>`
@@ -429,7 +443,7 @@ function flightScreen(d, set) {
     ${sec('Matière et montage')}
     ${chips(FLIGHT_MATERIALS, fl.material, 'flight.material')}
     ${chips({ classique: 'Classique', bloque: 'Bloqué (anneau)' }, fl.fit, 'flight.fit')}
-    <p class="note">Tige et empennage d'un seul tenant : choisis MONOBLOC dans l'écran Tige.</p>
+    ${d.spare ? '' : '<p class="note">Tige et empennage d\'un seul tenant : choisis MONOBLOC dans l\'écran Tige.</p>'}
     ${sec('Couleur')}${swatches('flight', fl.color)}
     <label class="field" style="margin-top:14px"><span>Référence ou motif</span><input class="input" data-input="ds-text" data-path="flight.ref" value="${esc(fl.ref || '')}" maxlength="40" placeholder="à compléter" autocomplete="off" spellcheck="false"></label>
     </div>`;
@@ -564,7 +578,7 @@ export const actions = {
     if (!d) return;
     const [path, dir] = String(arg).split('|');
     if (!STEPS[path]) return;
-    const set = dartSetById(d.id);
+    const set = setOf(d);
     const [step, [lo, hi]] = STEPS[path];
     const cur = read(d, path);
     const from = cur !== undefined && cur !== null ? cur : startValue(d, set, path);
@@ -598,10 +612,15 @@ export const actions = {
     d.editing = null;
     refresh();
   },
-  'ds-cancel'(arg) { leaveDraft(arg); },
+  'ds-cancel'(arg) {
+    const d = draftOf();
+    if (d && d.spare) { store.trDraft = null; go(d.spare.isNew ? '#/armurerie/pieces' : `#/armurerie/pieces/${d.spare.id}`); return; }
+    leaveDraft(arg);
+  },
   'ds-valid'() {
     const d = draftOf();
     if (!d) return;
+    if (d.spare) { saveSpareDraft(d); return; }
     const set = dartSetById(d.id);
     if (!set) { store.trDraft = null; go('#/armurerie'); return; }
     if (d.piece === 'identite' && !String(d.x.name || '').trim()) { d.error = 'Donne un nom à ce jeu.'; refresh(); return; }
@@ -622,3 +641,294 @@ export const actions = {
   'ds-del-no'() { delAsk = false; refresh(); },
   'ds-del-yes'() { if (curId) deleteDartSet(curId); store.trDraft = null; delAsk = false; go('#/armurerie'); },
 };
+
+// ------------------------------------------------------------------ pièces de rechange (AR5)
+/** Pièces d'un brouillon de rechange : empennage / tige / pointe / fût = une pièce, monobloc = tige + empennage. */
+const clone = v => JSON.parse(JSON.stringify(v));
+const spareParts = (kind, data) => (kind === 'mono' ? { shaft: clone(data.shaft), flight: clone(data.flight) } : { [kind]: clone(data) });
+const spareData = (kind, parts) => (kind === 'mono' ? { shaft: parts.shaft || {}, flight: parts.flight || {} } : parts[kind] || {});
+
+function openSpareDraft(kind, piece) {
+  const key = `spare|${piece ? piece.id : 'new'}|${kind}`;
+  if (store.trDraft && store.trDraft.key === key) return store.trDraft;
+  const spare = piece ? { id: piece.id, kind, isNew: false, qty: piece.qty, createdAt: piece.createdAt } : { id: newId('sp'), kind, isNew: true, qty: 1, createdAt: Date.now() };
+  store.trDraft = { key, kind: 'piece', spare, piece: 'spare', zone: 'milieu', editing: null, error: '', weightTouched: false,
+    x: { parts: spareParts(kind, piece ? piece.data : SPARE_DEFAULTS[kind]) } };
+  return store.trDraft;
+}
+
+function saveSpareDraft(d) {
+  const { id, kind, qty, createdAt } = d.spare;
+  const rec = saveSparePiece({ id, kind, data: spareData(kind, d.x.parts), qty, createdAt });
+  store.trDraft = null;
+  go(rec ? `#/armurerie/pieces/${id}` : '#/armurerie/pieces');
+}
+
+const colorTxt = c => (c ? lc(DART_COLOR_NAMES[c]) : null);
+/** Nom et ligne de détail d'une pièce de rechange. */
+function spareText(kind, d) {
+  const j = (...t) => t.filter(Boolean).join(' · ');
+  if (kind === 'flight' || kind === 'mono') {
+    const fl = kind === 'mono' ? d.flight || {} : d;
+    const f = FLIGHT_SHAPES[fl.shape || 'standard'];
+    if (kind === 'mono') return { name: j(`Monobloc ${f.label}${f.code ? ` ${f.code}` : ''}`, colorTxt(d.shaft && d.shaft.color)), sub: j(d.shaft && d.shaft.len ? `tige ${fr(d.shaft.len)} mm` : null, d.shaft && d.shaft.material ? lc(SHAFT_MATERIALS[d.shaft.material]) : null, fl.ref) };
+    return { name: j(`${f.label}${f.code ? ` ${f.code}` : ''}`, colorTxt(fl.color)), sub: j(`${fl.microns || 100} µm`, fl.material ? lc(FLIGHT_MATERIALS[fl.material]) : null, fl.ref) };
+  }
+  if (kind === 'shaft') return { name: j(`${d.size ? SHAFT_SIZES[d.size].label : 'Tige'} ${fr(d.len || (SHAFT_SIZES[d.size || TYPICAL.shaftSize].mm))} mm`, d.material ? lc(SHAFT_MATERIALS[d.material]) : null), sub: j(d.ring ? `bague ${colorTxt(d.ring)}` : null, d.type ? lc(SHAFT_TYPES[d.type]) : 'fixe') };
+  if (kind === 'point') return { name: j(`${POINT_TYPES[d.type || 'acier']} ${d.texture && d.texture !== 'lisse' ? lc(POINT_TEXTURES[d.texture]) : 'lisse'} ${fr(d.len || TYPICAL.pointLen)} mm`), sub: j(`Ø ${fr(d.dia || TYPICAL.pointDia)}`, d.mount === 'interchangeable' ? (d.system ? POINT_SYSTEMS[d.system] : 'démontable') : 'fixe') };
+  return { name: j(`${d.shape ? BARREL_SHAPES[d.shape] : 'Fût'} ${d.weight !== undefined ? `${fr(d.weight)} g` : ''}`.trim()), sub: j(matText(d), d.balance ? `centrage ${lc(BALANCE[d.balance])}` : null) };
+}
+
+/** Jeux (actifs) qui portent cette pièce de rechange : mêmes champs. */
+const mountedOn = x => store.dartSets.filter(s => !s.archived).filter(s => { const o = pieceOfSet(s, x.kind); return o && partsEqual(x.kind, o, x.data); });
+const KIND_GROUPS = [['flight', 'EMPENNAGES'], ['shaft', 'TIGES'], ['mono', 'MONOBLOCS'], ['point', 'POINTES'], ['barrel', 'FÛTS']];
+
+function spareItem(x) {
+  const t = spareText(x.kind, x.data);
+  const on = mountedOn(x);
+  return `<li class="pitem"><a class="pmain" href="#/armurerie/pieces/${esc(x.id)}"><span class="ppic">${spareSvg(x.kind, x.data)}</span>
+      <span class="pm"><b>${esc(t.name)}</b>${t.sub ? `<span class="dim">${esc(t.sub)}</span>` : ''}${on.length ? `<span class="mono">MONTÉ : ${esc(on.map(s => s.name).join(', '))}</span>` : ''}</span></a>
+    <span class="qty"><button type="button" class="sb" data-act="sp-qty" data-arg="${esc(x.id)}|-1" aria-label="Moins"${x.qty <= 0 ? ' disabled' : ''}>${ico('minus')}</button><b>${x.qty}</b><button type="button" class="sb" data-act="sp-qty" data-arg="${esc(x.id)}|1" aria-label="Plus">${ico('plus')}</button></span></li>`;
+}
+
+export function arsenalPieces() {
+  store.trDraft = null;
+  spDel = null; spMount = null;
+  const list = store.armory.parts;
+  const groups = KIND_GROUPS.map(([k, name]) => [name, list.filter(x => x.kind === k)]).filter(([, l]) => l.length);
+  return `<div class="screen arsenal dsform">${topBar('Armurerie', backFrom('#/entrainement'), `<a class="act" href="#/armurerie/pieces/nouveau" aria-label="Ajouter une pièce">${ico('plus')}</a>`)}
+    ${tabsBar('pieces')}
+    <div class="pad">
+      <p class="note dim">Tes pièces de rechange. Une pièce se monte sur un jeu en un appui ; le changement est noté dans le journal du jeu.</p>
+      ${groups.length ? groups.map(([name, l]) => `${sec(name)}<ul class="plist2">${l.map(spareItem).join('')}</ul>`).join('')
+        : '<div class="empty" style="padding-top:20px"><div class="big">AUCUNE PIÈCE</div><p>Ajoute un empennage, une tige, une pointe ou un fût de rechange.</p></div>'}
+      <a class="btn" href="#/armurerie/pieces/nouveau" style="margin-top:14px">${ico('plus')} AJOUTER UNE PIÈCE</a>
+    </div>
+  </div>`;
+}
+
+export function arsenalSpareKinds() {
+  store.trDraft = null;
+  return `<div class="screen dsform">${topBar('Nouvelle pièce', '#/armurerie/pieces')}
+    <div class="pad">
+      ${sec('Quelle pièce ?')}
+      <div class="dsstarts">${Object.entries(ARMORY_KINDS).map(([k, n]) => `<a class="dsstart" href="#/armurerie/pieces/nouveau/${k}"><span class="dsmini" aria-hidden="true">${spareSvg(k, SPARE_DEFAULTS[k])}</span><span class="t"><b class="ell">${esc(n.toUpperCase())}</b><small>${esc({ flight: 'ailettes à changer seules', shaft: 'tige seule, sans empennage', mono: 'tige et empennage moulés d\'une seule pièce', point: 'pointe fixe ou démontable', barrel: 'fût complet' }[k])}</small></span></a>`).join('')}</div>
+      <p class="note">Tu complètes ensuite ses caractéristiques, ou tu pars d'une pièce d'un de tes jeux.</p>
+    </div>
+  </div>`;
+}
+
+function spareEditor(d) {
+  const kind = d.spare.kind;
+  const set = SPARE_HOST;
+  const body = kind === 'barrel' ? barrelScreen(d, set) : kind === 'point' ? pointScreen(d, set) : kind === 'flight' ? flightScreen(d, set) : shaftScreen(d, set);
+  const from = d.spare.isNew ? store.dartSets.filter(x => pieceOfSet(x, kind)) : [];
+  const copy = from.length ? `<div class="pad"><span class="lab">PARTIR D'UNE PIÈCE DE TES JEUX</span><div class="chips2">${from.map(x => `<button type="button" class="chip2" data-act="sp-from" data-arg="${esc(x.id)}">${esc(x.name.toUpperCase())}</button>`).join('')}</div></div>` : '';
+  return `<div class="screen has-dock dsform dspiece">${topBar(`${ARMORY_KINDS[kind]} de rechange`, d.spare.isNew ? '#/armurerie/pieces/nouveau' : `#/armurerie/pieces/${esc(d.spare.id)}`)}${body}${copy}${dock('')}</div>`;
+}
+
+export function arsenalSpareNew(kind) {
+  if (!Object.hasOwn(ARMORY_KINDS, kind)) { go('#/armurerie/pieces/nouveau', { replace: true }); return ''; }
+  return spareEditor(openSpareDraft(kind, null));
+}
+export function arsenalSpareEdit(id) {
+  const x = sparePieceById(id);
+  if (!x) { go('#/armurerie/pieces', { replace: true }); return ''; }
+  return spareEditor(openSpareDraft(x.kind, x));
+}
+
+let spDel = null; // pièce dont la suppression attend sa confirmation
+let spMount = null; // pièce dont la liste « monter sur » est ouverte
+
+export function arsenalSpare(id) {
+  const x = sparePieceById(id);
+  if (!x) { go('#/armurerie/pieces', { replace: true }); return ''; }
+  store.trDraft = null;
+  if (spDel !== id) spDel = null;
+  const t = spareText(x.kind, x.data);
+  const on = mountedOn(x);
+  const open = spMount === id;
+  const sets = store.dartSets.filter(s => !s.archived && !(x.kind === 'flight' && (rec(s).parts.shaft || {}).system === 'monobloc'));
+  return `<div class="screen dsform dsfiche">${topBar(ARMORY_KINDS[x.kind], '#/armurerie/pieces')}
+    <div class="hero"><div class="htitle"><b class="ell">${esc(t.name)}</b></div>${t.sub ? `<p class="small dim">${esc(t.sub)}</p>` : ''}
+      <div class="sparebig">${spareSvg(x.kind, x.data)}</div>
+      ${on.length ? `<p class="mono">MONTÉ : ${esc(on.map(s => s.name).join(', '))}</p>` : ''}</div>
+    <div class="pad">
+      ${sec('Quantité')}
+      <div class="qty big"><button type="button" class="sb" data-act="sp-qty" data-arg="${esc(id)}|-1" aria-label="Moins"${x.qty <= 0 ? ' disabled' : ''}>${ico('minus')}</button><b>${x.qty}</b><button type="button" class="sb" data-act="sp-qty" data-arg="${esc(id)}|1" aria-label="Plus">${ico('plus')}</button></div>
+      <button type="button" class="btn primary" data-act="sp-mount-open" data-arg="${esc(id)}" aria-expanded="${open}" style="margin-top:14px">MONTER SUR UN JEU</button>
+      ${open ? `<ul class="list" data-reveal>${sets.length ? sets.map(s => `<li><button type="button" class="item dsrow" data-act="sp-mount" data-arg="${esc(id)}|${esc(s.id)}"><span class="dsmini" aria-hidden="true">${mini(s)}</span><span class="main"><span class="name ell">${esc(s.name)}</span><span class="sub">${esc(dartSetSummary(s)) || 'caractéristiques à compléter'}</span></span><span class="chev">${ico('chev')}</span></button></li>`).join('')
+        : '<li class="note" style="padding:10px 0">Aucun jeu actif ne peut la recevoir.</li>'}</ul>
+        ${x.kind === 'flight' ? '<p class="note">Un jeu à tige et empennage monobloc ne reçoit pas d\'empennage seul.</p>' : ''}` : ''}
+      <a class="btn ghost" href="#/armurerie/pieces/${esc(id)}/modifier" style="margin-top:8px">MODIFIER</a>
+      <div style="margin-top:10px">${spDel === id ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER CETTE PIÈCE ?</p><div class="btns two"><button type="button" class="btn" data-act="sp-del-no">NON</button><button type="button" class="btn alert" data-act="sp-del-yes" data-arg="${esc(id)}">SUPPRIMER</button></div></div>`
+        : `<button type="button" class="btn danger" data-act="sp-del" data-arg="${esc(id)}">SUPPRIMER</button>`}</div>
+    </div>
+  </div>`;
+}
+
+Object.assign(actions, {
+  'sp-qty'(arg) { const [id, dir] = String(arg).split('|'); const x = sparePieceById(id); if (x) { setSpareQty(id, x.qty + (Number(dir) < 0 ? -1 : 1)); refresh(); } },
+  'sp-mount-open'(arg) { spMount = spMount === arg ? null : arg; refresh(); },
+  'sp-del'(arg) { spDel = arg; refresh(); },
+  'sp-del-no'() { spDel = null; refresh(); },
+  'sp-del-yes'(arg) { deleteSparePiece(arg); spDel = null; go('#/armurerie/pieces'); },
+  'sp-from'(arg) {
+    const d = draftOf();
+    const set = dartSetById(arg);
+    if (!d || !d.spare || !set) return;
+    const data = pieceOfSet(set, d.spare.kind);
+    if (data) d.x.parts = spareParts(d.spare.kind, data);
+    d.editing = null;
+    refresh();
+  },
+  'sp-mount'(arg) {
+    const [pid, sid] = String(arg).split('|');
+    const x = sparePieceById(pid);
+    const set = dartSetById(sid);
+    if (!x || !set) return;
+    const prev = rec(set);
+    const cur = pieceOfSet(prev, x.kind);
+    spMount = null;
+    if (!(cur && partsEqual(x.kind, cur, x.data))) {
+      const next = { ...prev, parts: mountPiece(prev, x.kind, x.data), v: 2 };
+      const at = Date.now();
+      const first = { at, part: x.kind === 'mono' ? 'shaft' : x.kind, text: `${ARMORY_KINDS[x.kind]} : pièce de rechange montée` };
+      saveDartSet({ ...next, log: [...(prev.log || []), first, ...logChanges(prev, next, at)] });
+    }
+    go(`#/armurerie/${sid}`);
+  },
+});
+
+// ------------------------------------------------------------------ comparer (AR4)
+let cmpPick = null; // 'a' | 'b' : liste de choix ouverte
+let cmpKey = ''; // les deux jeux affichés : un autre choix referme la liste
+
+const sg = (n, unit, dec = 1) => { const r = Math.round(Math.abs(n) * 10 ** dec) / 10 ** dec; return `${r === 0 ? '' : n > 0 ? '+' : '−'}${String(r).replace('.', ',')}${unit ? ` ${unit}` : ''}`; };
+const dash = '—';
+
+/** Valeurs « pièce par pièce » d'un jeu : { len, weight, dia, material, grip, balance, shaftText, shaftLen, flight }. */
+function pieceFacts(set) {
+  const r = rec(set);
+  const p = r.parts || {}; const b = p.barrel || {}; const sh = p.shaft || {}; const fl = p.flight || {};
+  const a = assembled(r);
+  const grip = b.grip ? `${gripText(b).replace(/^grip /, '')}${b.gripLevel ? ` ${fr(b.gripLevel)}` : ''}` : null;
+  const L = a.lengths.shaft;
+  const f = FLIGHT_SHAPES[fl.shape || 'standard'];
+  return {
+    len: { v: r.measuredLength ?? a.total, est: r.measuredLength === undefined && a.totalEstimated }, weight: r.measuredWeight ?? a.weight,
+    dia: b.dia !== undefined ? b.dia : null, material: matText(b), grip, balance: b.balance || null,
+    shaftText: sh.system === 'monobloc' ? `Monobloc ${fr(L.len)}` : `${sh.size ? SHAFT_SIZES[sh.size].label : 'Tige'} ${fr(L.len)}`, shaftLen: L.len,
+    flightText: sh.system === 'monobloc' ? `${f.label} (monobloc)` : `${f.label} ${fl.microns || 100} µm`,
+  };
+}
+
+function cmpTable(A, B, nA, nB) {
+  const fa = pieceFacts(A); const fb = pieceFacts(B);
+  const num = (a, b, unit, dec) => { const d = gap(a, b); return d === null ? '' : sg(d, unit, dec); };
+  const row = (lab, a, b, d) => `<tr><th scope="row">${lab}</th><td>${a}</td><td>${b}</td><td>${d}</td></tr>`;
+  const t = v => (v === null || v === undefined ? dash : esc(v));
+  return `<table class="cmp"><thead><tr><th></th><th class="ell">${esc(nA)}</th><th class="ell">${esc(nB)}</th><th>ÉCART</th></tr></thead><tbody>
+    ${row('Longueur', `${fa.len.est ? '≈ ' : ''}${Math.round(fa.len.v)} mm`, `${fb.len.est ? '≈ ' : ''}${Math.round(fb.len.v)} mm`, num(fa.len.v, fb.len.v, 'mm', 0))}
+    ${row('Poids monté', fa.weight !== null ? `${fr(fa.weight)} g` : dash, fb.weight !== null ? `${fr(fb.weight)} g` : dash, num(fa.weight, fb.weight, 'g', 1))}
+    ${row('Ø fût', fa.dia !== null ? fr(fa.dia) : dash, fb.dia !== null ? fr(fb.dia) : dash, num(fa.dia, fb.dia, 'mm', 1))}
+    ${row('Matière', t(fa.material), t(fb.material), '')}
+    ${row('Grip', t(fa.grip), t(fb.grip), '')}
+    ${row('Centrage', fa.balance ? esc(BALANCE[fa.balance]) : dash, fb.balance ? esc(BALANCE[fb.balance]) : dash, fa.balance && fb.balance ? (fa.balance === fb.balance ? '=' : '≠') : '')}
+    ${row('Tige', esc(fa.shaftText), esc(fb.shaftText), num(fa.shaftLen, fb.shaftLen, 'mm', 1))}
+    ${row('Empennage', esc(fa.flightText), esc(fb.flightText), '')}
+  </tbody></table>`;
+}
+
+function cmpResults(A, B, nA, nB) {
+  const pid = (profilePlayer() || {}).id || null;
+  const ra = setResults(store.trainings, pid, A.id);
+  const rb = setResults(store.trainings, pid, B.id);
+  const cm = v => (v === null ? dash : `${fr(Math.round(v / 10 * 10) / 10)} cm`);
+  const pc = v => (v === null ? dash : `${Math.round(v * 100)} %`);
+  const dec = v => (v === null ? dash : fr(Math.round(v * 10) / 10));
+  // sens et seuil d'égalité : ceux du glossaire (précision et groupement : plus bas = mieux)
+  const defs = [
+    { lab: label('average'), a: ra.average, b: rb.average, fmt: dec, dir: 1, eps: 0.05, gap: d => sg(d, '', 1) },
+    { lab: label('precision'), a: ra.precision, b: rb.precision, fmt: cm, dir: -1, eps: 1, gap: d => sg(d / 10, 'cm', 1) },
+    { lab: label('spread'), a: ra.spread, b: rb.spread, fmt: cm, dir: -1, eps: 1, gap: d => sg(d / 10, 'cm', 1) },
+    { lab: label('hitRate'), a: ra.hitRate, b: rb.hitRate, fmt: pc, dir: 1, eps: 0.005, gap: d => sg(d * 100, 'pts', 0) },
+    { lab: label('sessions'), a: ra.sessions, b: rb.sessions, fmt: v => String(v), dir: 0, eps: 0, gap: () => '' },
+    { lab: label('darts'), a: ra.darts, b: rb.darts, fmt: v => String(v), dir: 0, eps: 0, gap: () => '' },
+  ];
+  let wa = 0, wb = 0;
+  const rows = defs.map(x => {
+    const w = better(x.a, x.b, x.dir, x.eps);
+    if (w === 'a') wa++; else if (w === 'b') wb++;
+    const d = gap(x.a, x.b);
+    return `<tr><th scope="row">${esc(x.lab)}</th><td class="${w === 'a' ? 'good' : ''}">${x.fmt(x.a)}</td><td class="${w === 'b' ? 'good' : ''}">${x.fmt(x.b)}</td><td class="${w === 'a' ? 'good' : ''}">${d === null ? '' : x.gap(d)}</td></tr>`;
+  }).join('');
+  const tot = wa + wb;
+  const lines = [];
+  if (tot && wa !== wb) lines.push(`${esc(wa > wb ? nA : nB)} fait mieux sur ${Math.max(wa, wb)} chiffre${Math.max(wa, wb) > 1 ? 's' : ''} sur ${tot}.`);
+  else if (tot) lines.push('Aucun des deux jeux ne fait nettement mieux.');
+  const few = [[A, nA, ra], [B, nB, rb]].filter(([, , r]) => r.sessions < MIN_SESSIONS);
+  const noData = !ra.sessions && !rb.sessions;
+  const tail = noData ? 'Pas encore de séance avec ces jeux : choisis le jeu au début d\'un entraînement.'
+    : few.length === 2 ? `Moins de ${MIN_SESSIONS} séances pour chaque jeu : écart à confirmer.`
+      : few.length === 1 ? `${esc(few[0][1])} a été moins joué : écart à confirmer.` : '';
+  return `<table class="cmp"><thead><tr><th></th><th class="ell">${esc(nA)}</th><th class="ell">${esc(nB)}</th><th>ÉCART</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">${lines.join(' ')}${tail ? ` <span class="dim">${tail}</span>` : ''}</p>`;
+}
+
+export function arsenalCompare(aId, bId) {
+  store.trDraft = null;
+  const all = store.dartSets;
+  const byId = id => all.find(x => x.id === id) || null;
+  const hand = byId(store.trSetup && store.trSetup.setId);
+  const act = all.filter(x => !x.archived);
+  const A = byId(aId) || hand || act[0] || all[0] || null;
+  const B = (bId && bId !== (A && A.id) && byId(bId)) || act.find(x => A && x.id !== A.id) || all.find(x => A && x.id !== A.id) || null;
+  const head = `<div class="screen arsenal dsform">${topBar('Comparer', '#/armurerie')}${tabsBar('comparer')}`;
+  if (!A || !B) return `${head}<div class="pad"><div class="empty" style="padding-top:20px"><div class="big">DEUX JEUX</div><p>Il faut au moins deux jeux pour les comparer.</p></div><a class="btn" href="#/armurerie/nouveau">${ico('plus')} NOUVEAU JEU</a></div></div>`;
+  const href = (x, y) => `#/armurerie/comparer/${esc(x)}/${esc(y)}`;
+  const nA = A.name; const nB = B.name;
+  if (cmpKey !== `${A.id}|${B.id}`) { cmpKey = `${A.id}|${B.id}`; cmpPick = null; }
+  const s = 2.12;
+  const span = Math.ceil(Math.max(assembled(rec(A)).total, assembled(rec(B)).total) / 10) * 10;
+  const sc = Math.min(s, 340 / span);
+  const lA = dartLayout(rec(A), { s: sc, span }); const lB = dartLayout(rec(B), { s: sc, span });
+  const cyMax = Math.max(lA.cy, lB.cy);
+  const offA = cyMax - lA.cy; const offB = cyMax - lB.cy;
+  const Hc = Math.max(offA + lA.H, offB + lB.H);
+  // un seul dessin : B au trait dessous, A plein dessus, centres alignés (pointes au même bord)
+  const inner = svg => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const overlay = `<svg class="dartv" viewBox="0 0 ${lA.W} ${Hc}" width="${lA.W}" height="${Hc}" aria-hidden="true"><g transform="translate(0 ${offB})">${inner(dartSvg(rec(B), { s: sc, span, outline: true }))}</g><g transform="translate(0 ${offA})">${inner(dartSvg(rec(A), { s: sc, span }))}</g></svg>`;
+  const list = cmpPick ? `<ul class="list" data-reveal>${[...act, ...all.filter(x => x.archived)].map(x => {
+    const other = cmpPick === 'a' ? B.id : A.id;
+    const to = cmpPick === 'a' ? href(x.id, x.id === other ? A.id : other) : href(x.id === other ? B.id : other, x.id);
+    const inner = `<span class="dsmini" aria-hidden="true">${mini(x)}</span><span class="main"><span class="name ell">${esc(x.name)}</span><span class="sub">${x.archived ? 'archivé · ' : ''}${esc(dartSetSummary(x)) || 'caractéristiques à compléter'}</span></span><span class="chev">${ico('chev')}</span>`;
+    const same = x.id === (cmpPick === 'a' ? A.id : B.id); // le jeu déjà choisi : referme simplement la liste
+    return `<li>${same ? `<button type="button" class="item dsrow" data-act="cmp-pick" data-arg="${cmpPick}">${inner}</button>` : `<a class="item dsrow${x.archived ? ' archived' : ''}" href="${to}">${inner}</a>`}</li>`;
+  }).join('')}</ul>` : '';
+  return `${head}
+    <div class="pad">
+      <div class="pick">
+        <button type="button" class="pa" data-act="cmp-pick" data-arg="a" aria-expanded="${cmpPick === 'a'}"><i class="pl a"></i><span class="ell">${esc(nA)}</span></button>
+        <a class="swap" href="${href(B.id, A.id)}" aria-label="Échanger les deux jeux"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8H20M16 4L20 8L16 12M20 16H4M8 12L4 16L8 20"/></svg></a>
+        <button type="button" class="pa" data-act="cmp-pick" data-arg="b" aria-expanded="${cmpPick === 'b'}"><i class="pl b"></i><span class="ell">${esc(nB)}</span></button>
+      </div>
+    </div>
+    ${list}
+    <div class="pad">
+      <div class="rack cmpbox">
+        ${overlay}
+        ${ruler(span, sc)}
+      </div>
+      <p class="legend"><i class="pl a"></i> ${esc(nA)} plein · <i class="pl b"></i> ${esc(nB)} au trait · pointes alignées</p>
+      ${sec('Pièce par pièce')}
+      ${cmpTable(A, B, nA, nB)}
+      ${sec('Résultats', 'entraînement, toutes les séances')}
+      ${cmpResults(A, B, nA, nB)}
+    </div>
+  </div>`;
+}
+
+Object.assign(actions, {
+  'cmp-pick'(arg) { cmpPick = cmpPick === arg ? null : arg; refresh(); },
+});

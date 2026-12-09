@@ -17,6 +17,7 @@
 //    avec données : SHAFT_SIZES (clé → { label, mm }), FLIGHT_SHAPES (clé → { label, code, L, H } en mm), SHAFT_GRAMS_PER_MM
 //  - BOUNDS : bornes numériques v2 ([min, max]) ; TYPICAL : valeurs types (mm) ; OVERLAP_MM (emboîtement 10 mm)
 //  - fromLegacy, toLegacy, assembled, logChanges, partsEqual
+//  - pièces de rechange (AR5) : ARMORY_KINDS, armoryRecord, armoryMerge, pieceOfSet, mountPiece, SPARE_DEFAULTS
 // Le dessin et les écrans lisent les pièces sous `parts` (jamais sous point / shaft / flight : déjà pris par les anciens
 // champs texte).
 
@@ -402,4 +403,72 @@ export function dartSetSummary(s) {
   const f = r.parts.flight || {};
   if (f.shape) parts.push(FLIGHT_SHAPES[f.shape].label);
   return parts.join(' · ');
+}
+
+// ---- pièces de rechange (AR5) : réglage `armory` { parts: [{ id, kind, data, qty, createdAt }] } ----
+/** Natures d'une pièce de rechange (mono = tige et empennage moulés d'une seule pièce : data = { shaft, flight }). */
+export const ARMORY_KINDS = L({ flight: 'Empennage', shaft: 'Tige', mono: 'Monobloc', point: 'Pointe', barrel: 'Fût' });
+const ARMORY_MAX = 200;
+
+/** Contenu d'une pièce de rechange nettoyé (champs inconnus ou hors bornes retirés), ou null s'il est vide. */
+function cleanSpareData(kind, raw) {
+  if (kind === 'mono') {
+    const shaft = cleanPiece('shaft', raw && raw.shaft);
+    const flight = cleanPiece('flight', raw && raw.flight);
+    if (!shaft || !flight) return null;
+    return { shaft: { ...shaft, system: 'monobloc', type: 'fixe' }, flight };
+  }
+  return cleanPiece(kind, raw);
+}
+
+/** Réglage `armory` tel qu'enregistré (pur) : { parts } toujours, sans doublon d'identifiant, quantité entière de 0 à 99. */
+export function armoryRecord(raw) {
+  const list = isObj(raw) && Array.isArray(raw.parts) ? raw.parts : [];
+  const seen = new Set();
+  const parts = [];
+  for (const x of list) {
+    if (!isObj(x) || typeof x.id !== 'string' || !x.id || x.id.length > 200 || seen.has(x.id) || !Object.hasOwn(ARMORY_KINDS, x.kind)) continue;
+    const data = cleanSpareData(x.kind, x.data);
+    if (!data) continue;
+    const q = Number(x.qty);
+    seen.add(x.id);
+    parts.push({ id: x.id, kind: x.kind, data, qty: Number.isFinite(q) ? Math.min(99, Math.max(0, Math.round(q))) : 1, createdAt: Number.isFinite(x.createdAt) ? x.createdAt : 0 });
+    if (parts.length >= ARMORY_MAX) break;
+  }
+  return { parts };
+}
+
+/** Union par identifiant de deux réglages `armory` : celle d'ici (`local`) garde ses pièces telles quelles. */
+export function armoryMerge(local, other) {
+  const a = armoryRecord(local).parts;
+  const have = new Set(a.map(x => x.id));
+  return armoryRecord({ parts: [...a, ...armoryRecord(other).parts.filter(x => !have.has(x.id))] });
+}
+
+/** Valeurs de départ d'une pièce de rechange neuve (l'écran d'édition la complète). */
+export const SPARE_DEFAULTS = L({
+  flight: { shape: 'standard', microns: 100, material: 'polyester' },
+  shaft: { system: 'separe', size: 'i', len: 41, material: 'nylon', type: 'fixe' },
+  mono: { shaft: { system: 'monobloc', size: 'm', len: 48, material: 'poly', type: 'fixe' }, flight: { shape: 'standard' } },
+  point: { type: 'acier', mount: 'fixe', profile: 'effilee', len: 32 },
+  barrel: { shape: 'droit', balance: 'milieu', weight: 22, material: 'tungstene', tungsten: 90 },
+});
+
+/** Pièce d'un jeu, au format `data` d'une pièce de rechange (copie), ou null si le jeu n'a pas cette pièce. */
+export function pieceOfSet(set, kind) {
+  const p = partsOf(set);
+  const copy = v => (v ? JSON.parse(JSON.stringify(v)) : null);
+  if (kind === 'mono') return p.shaft && p.shaft.system === 'monobloc' && p.flight ? cleanSpareData('mono', { shaft: copy(p.shaft), flight: copy(p.flight) }) : null;
+  if (kind === 'flight' && p.shaft && p.shaft.system === 'monobloc') return null;
+  if (kind === 'shaft' && p.shaft && p.shaft.system === 'monobloc') return null;
+  return copy(p[kind]);
+}
+
+/** Pièces (`parts`) d'un jeu une fois la pièce de rechange montée (le jeu n'est pas modifié). */
+export function mountPiece(set, kind, data) {
+  const parts = JSON.parse(JSON.stringify(partsOf(set)));
+  const d = cleanSpareData(kind, data);
+  if (!d) return parts;
+  if (kind === 'mono') { parts.shaft = d.shaft; parts.flight = d.flight; } else parts[kind] = d;
+  return cleanParts(parts);
 }

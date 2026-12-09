@@ -85,7 +85,8 @@ d'un standard). Le centrage n'est pas calculé : c'est le choix `barrel.balance`
   centrage), une carte par jeu (fût g, longueur, Ø, centrage ; matière, forme, grip, tige, empennage ; séances) ;
   « EN MAIN » = jeu choisi pour le prochain entraînement (`store.trSetup.setId`) ; NOUVEAU JEU ; partir d'un modèle et
   jeux archivés repliés.
-- `#/armurerie/pieces` (onglet PIÈCES, AR5), `#/armurerie/comparer[/<a>/<b>]` (onglet COMPARER, AR4).
+- `#/armurerie/pieces` (onglet PIÈCES, AR5), `#/armurerie/comparer[/<a>/<b>]` (onglet COMPARER, AR4) : voir « Faits » plus bas.
+  Les trois onglets (JEUX n, PIÈCES n, COMPARER) sont toujours visibles.
 - `#/armurerie/nouveau[/<modèle>]` : nom + point de départ, CRÉER → fiche.
 - `#/armurerie/<id>` : fiche « plan technique » (cotes par pièce, cote totale, pastilles, mesures, 4 pièces, journal,
   chiffres avec ce jeu), CE JEU : identité et mesures, archiver / supprimer (règle d'avant : un jeu utilisé s'archive).
@@ -93,7 +94,44 @@ d'un standard). Le centrage n'est pas calculé : c'est le choix `barrel.balance`
   revient. Tige : SÉPARÉS / MONOBLOC en tête ; en monobloc, l'écran devient « Tige et empennage » et l'empennage
   n'a plus d'écran propre (la fiche montre une seule ligne TIGE ET EMPENNAGE).
 
-## Pièces de rechange (AR5)
+## Faits (AR4, AR5, corrections de fiche)
+
+**Comparer** (`arsenalCompare`, src/ui/screens/arsenal.js ; calcul src/engine/armorycompare.js, testé) : choix des deux jeux par
+l'adresse (`#/armurerie/comparer/<a>/<b>` ; sans adresse : le jeu EN MAIN et le suivant, un seul jeu en paramètre = celui-là en A),
+boutons de choix (liste des jeux actifs puis archivés, action `cmp-pick` ; choisir l'autre jeu les échange), lien d'échange, un seul
+dessin SVG : B au trait dessous, A plein dessus, pointes alignées, règle en mm. « PIÈCE PAR PIÈCE » : longueur et poids (mesurés si
+renseignés, sinon calculés), Ø fût, matière, grip, centrage, tige, empennage, écart quand ce sont deux nombres. « RÉSULTATS » : aucun calcul
+nouveau, `setResults` appelle `exerciseSessions` / `soloSessions` / `aimOf` / `soloFigures` / `dayGroups` de statsentrainement.js,
+filtrés par le jeu (`setsUsed`), séances mises de côté exclues, joueur = profil principal : Moyenne / 3 fl. (parties solo X01), Précision,
+Groupement, Dans la cible, Séances, Fléchettes (libellés `glossary.js › label()`). Meilleur des deux en `--good-text` (sens du glossaire,
+seuil d'égalité : 0,05 pt, 1 mm, 0,5 %), phrase de synthèse, et « écart à confirmer » si un jeu a moins de 5 séances (`MIN_SESSIONS`).
+Un chiffre sans donnée = « — ». Bouton COMPARER AVEC UN AUTRE JEU en bas de la fiche d'un jeu.
+
+**Pièces de rechange** (`arsenalPieces`, `arsenalSpare*`) : liste groupée EMPENNAGES, TIGES, MONOBLOCS, POINTES, FÛTS ; dessin de la pièce
+(`dartdraw.js › spareSvg`), résumé, « MONTÉ : <jeu> » (`partsEqual` avec la pièce du jeu, jeux actifs), quantité − / + (`sp-qty`).
+AJOUTER (`#/armurerie/pieces/nouveau` : choix de la nature, puis `/nouveau/<nature>` = le même écran d'édition que la fiche, en « mode
+pièce de rechange » : brouillon `store.trDraft.spare`, hôte `SPARE_HOST`, valeurs de départ `SPARE_DEFAULTS`, bouton « partir d'une
+pièce de tes jeux » `sp-from` à la place du facultatif « ajouter aux rechanges » de la fiche). Une pièce (`#/armurerie/pieces/<id>`) :
+MONTER SUR UN JEU (`sp-mount-open`, `sp-mount` : recopie `data` dans la pièce du jeu, ligne de journal « <Pièce> : pièce de rechange
+montée » puis le détail des champs changés, retour à la fiche ; rien n'est écrit si la pièce est déjà montée), MODIFIER
+(`/<id>/modifier`), SUPPRIMER en deux appuis (`sp-del`, `sp-del-yes`). Un empennage seul ne se monte pas sur un jeu monobloc.
+Fonctions pures de dartsets.js : `armoryRecord` (nettoyage : nature connue, données nettoyées comme une pièce de jeu, quantité entière
+0 à 99, identifiants uniques, 200 pièces au plus ; une pièce sans donnée lisible est retirée, un monobloc a tige monobloc + empennage),
+`armoryMerge`, `pieceOfSet`, `mountPiece`. Store : `store.armory`, `saveSparePiece`, `setSpareQty`, `deleteSparePiece` (écriture de la clé
+`armory` du magasin settings ; liste vide = clé retirée). Sauvegarde : `settings.armory` écrit seulement s'il y a des pièces ;
+REMPLACER TOUT la reprend si le fichier en a (sinon celle du téléphone reste) ; FUSIONNER = union par identifiant, la pièce d'ici est gardée.
+
+**Écarts aux maquettes** : pastilles de choix des jeux en carré plein / creux `--fg` (la maquette les colore), une barre d'état « PIÈCES n »
+= nombre de lignes (pas de pièces cumulées), pas de dessin de bague sur les tiges de rechange (bague en texte), Ø fût « — » quand il n'est
+pas renseigné (la fiche prend 7 mm type), « AJOUTER AUX RECHANGES » depuis la fiche d'un jeu non fait.
+
+**Dessin** : le dessin de la fiche a une zone cliquable par pièce (`dartSvg(..., { links })`, `<a class="dshit">`, 52 px de haut avant mise
+à l'échelle, ≥ 44 px mesurés en test) ; une pièce de couleur noire est lisible en sombre (contour `--fg` plein, grip en `--fg`) — la cause du
+« fût et empennage trop sombres » vue sur ds-torpedo-22 était cette couleur noire de la maquette, pas une pièce sans couleur (celles-ci
+gardent `--dim` / `--faint` avec contour `--fg`) ; liste des pièces : le bandeau de couleur a un filet. TIGE sans taille : « long. type ».
+Les jeux dessinés dans training.js (choix d'un jeu, détail), profile.js passent `set:` à `dartDiagram` (dessin à l'échelle partout).
+
+## Pièces de rechange (AR5) : le réglage
 
 Réglage `armory` (`settings`, clé `armory`, sans migration) : `{ parts: [{ id, kind: point|barrel|shaft|flight|mono,
 data (champs de la pièce), qty (0–99), createdAt }] }`, joint à la sauvegarde (`settings.armory`, facultatif). MONTER

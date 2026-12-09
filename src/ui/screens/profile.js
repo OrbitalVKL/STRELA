@@ -98,7 +98,7 @@ function setsBlock(p) {
   if (!sets.length) return '';
   const own = !p.friend && !p.remote;
   const item = x => {
-    const inner = `<span class="dsico" aria-hidden="true">${dartDiagram({ shape: x.shape, flight: x.flight, colors: x.colors, mini: true })}</span>
+    const inner = `<span class="dsico" aria-hidden="true">${dartDiagram({ set: x, shape: x.shape, flight: x.flight, colors: x.colors, mini: true })}</span>
       <span class="main"><span class="name ell">${esc(x.name)}</span><span class="sub">${esc(dartSetSummary(x)) || 'caractéristiques à compléter'}</span></span>${own ? ico('chev') : ''}`;
     return own ? `<li><a class="item dsrow${x.archived ? ' archived' : ''}" href="#/armurerie/${esc(x.id)}">${inner}</a></li>` : `<li><span class="item dsrow${x.archived ? ' archived' : ''}">${inner}</span></li>`;
   };

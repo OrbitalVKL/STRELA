@@ -45,7 +45,7 @@ import { trainSortScreen, actions as trainSortActions } from './screens/trainsor
 import { trainingHub, trainingScreen, trainingEnd, trainingDetail, mountTraining, actions as trainingActions, inputs as trainingInputs } from './screens/training.js';
 import { actions as trainExportActions } from './trainexport.js';
 import { trainSheetHtml, closeTrainSheet, actions as trainHonourActions } from './trainhonours.js';
-import { arsenalList, arsenalNew, arsenalPiece, arsenalSheet, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
+import { arsenalList, arsenalNew, arsenalPiece, arsenalSheet, arsenalPieces, arsenalSpareKinds, arsenalSpareNew, arsenalSpareEdit, arsenalSpare, arsenalCompare, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
 import { adviceList, adviceSheet } from './screens/advice.js';
 import { voiceOverlayHtml, voiceRoute, actions as voiceActions } from './voiceinput.js';
 import { onlineScreen, actions as onlineActions, inputs as onlineInputs } from './screens/online.js';
@@ -99,7 +99,12 @@ const ROUTES = [
   [/^\/entrainement\/fin$/, trainingEnd],
   [/^\/entrainement\/seance\/(.+)$/, trainingDetail],
   [/^\/armurerie$/, arsenalList],
-  [/^\/armurerie\/(?:pieces|comparer)(?:\/.*)?$/, () => { go('#/armurerie', { replace: true }); return ''; }], // AR4, AR5 : pas encore
+  [/^\/armurerie\/pieces$/, arsenalPieces],
+  [/^\/armurerie\/pieces\/nouveau$/, arsenalSpareKinds],
+  [/^\/armurerie\/pieces\/nouveau\/([^/]+)$/, arsenalSpareNew],
+  [/^\/armurerie\/pieces\/([^/]+)\/modifier$/, arsenalSpareEdit],
+  [/^\/armurerie\/pieces\/([^/]+)$/, arsenalSpare],
+  [/^\/armurerie\/comparer(?:\/([^/]+)(?:\/([^/]+))?)?$/, arsenalCompare],
   [/^\/armurerie\/nouveau(?:\/(.+))?$/, arsenalNew],
   [/^\/armurerie\/([^/]+)\/(pointe|fut|tige|empennage|identite)$/, arsenalPiece],
   [/^\/armurerie\/([^/]+)$/, arsenalSheet],

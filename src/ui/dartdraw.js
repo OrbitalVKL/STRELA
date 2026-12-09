@@ -77,7 +77,7 @@ export function dartLayout(set, opts = {}) {
 }
 
 /**
- * SVG de la fléchette, pointe à gauche. opts : { s (px par mm), mini (largeur en px, ou true), span (mm), focus ('point' |
+ * SVG de la fléchette, pointe à gauche. opts : { links ({ point, barrel, shaft, flight } : adresses des zones cliquables), s (px par mm), mini (largeur en px, ou true), span (mm), focus ('point' |
  * 'barrel' | 'shaft' | 'flight' | 'mono' : les autres pièces s'estompent), dims (cote de la longueur montée), balance
  * (triangle du centrage), outline (au trait, pour superposer) }.
  */
@@ -90,13 +90,15 @@ export function dartSvg(set, opts = {}) {
   const fade = part => (opts.focus && opts.focus !== part && !(opts.focus === 'mono' && (part === 'shaft' || part === 'flight')) ? ' opacity=".28"' : '');
   const col = (c, fb) => (opts.outline ? 'none' : c ? `var(--dart-${c})` : fb);
   const ol = !!opts.outline;
+  // une pièce noire sur le fond sombre disparaît : son contour passe à pleine opacité (lisible dans les deux thèmes)
+  const so = (c, base) => (ol || c === 'noir' ? 1 : base);
   // empennage (derrière, dessiné en premier) ; monobloc : à la couleur de la tige
   const fl = FLIGHT_SHAPES[r.flight.shape];
   const pts = FLIGHT_PTS[r.flight.shape];
   const hi = pts.map(([u, v]) => [X(x.flight + u * fl.L), cy - v * fl.H * s]);
   const lo = pts.slice().reverse().map(([u, v]) => [X(x.flight + u * fl.L), cy + v * fl.H * s]);
   const flightColor = mono ? r.shaft.color : r.flight.color;
-  g.push(`<g${fade('flight')}><path d="M${[...hi, ...lo].map(p => pt(p[0], p[1])).join('L')}Z" fill="${col(flightColor, 'var(--dim)')}" stroke="var(--fg)" stroke-width="${ol ? 1.2 : 0.8}" stroke-opacity="${ol ? 1 : 0.55}"/>`
+  g.push(`<g${fade('flight')}><path d="M${[...hi, ...lo].map(p => pt(p[0], p[1])).join('L')}Z" fill="${col(flightColor, 'var(--dim)')}" stroke="var(--fg)" stroke-width="${ol || flightColor === 'noir' ? 1.2 : 0.8}" stroke-opacity="${so(flightColor, 0.55)}"/>`
     + `<path d="M${X(x.flight).toFixed(1)} ${cy}H${X(x.flight + fl.L).toFixed(1)}" stroke="var(--fg)" stroke-opacity=".5" stroke-width=".8"/></g>`);
   // tige : bague (séparés) ou raccord moulé (monobloc) ; rotative : bague d'argent à l'emboîtement
   const sr = SHAFT_DIA / 2 * s;
@@ -105,7 +107,7 @@ export function dartSvg(set, opts = {}) {
     : `<rect x="${X(x.shaft + 1).toFixed(1)}" y="${(cy - sr - 0.6 * s).toFixed(1)}" width="${(2.2 * s).toFixed(1)}" height="${(2 * sr + 1.2 * s).toFixed(1)}" fill="${col(r.shaft.ring || r.shaft.color, 'var(--dim)')}" stroke="${ol ? 'var(--fg)' : 'none'}"/>`;
   const rot = r.shaft.type === 'rotative'
     ? `<rect x="${X(x.shaft + r.shaft.len - OVERLAP_MM - 3.2).toFixed(1)}" y="${(cy - sr - 0.4 * s).toFixed(1)}" width="${(2.4 * s).toFixed(1)}" height="${(2 * sr + 0.8 * s).toFixed(1)}" fill="${col('argent', 'var(--dim)')}" stroke="${ol ? 'var(--fg)' : 'none'}"/>` : '';
-  g.push(`<g${fade('shaft')}><rect x="${X(x.shaft).toFixed(1)}" y="${(cy - sr).toFixed(1)}" width="${(r.shaft.len * s).toFixed(1)}" height="${(2 * sr).toFixed(1)}" fill="${shaftFill}" stroke="var(--fg)" stroke-width="${ol ? 1 : 0.6}" stroke-opacity="${ol ? 1 : 0.4}"/>${ring}${rot}</g>`);
+  g.push(`<g${fade('shaft')}><rect x="${X(x.shaft).toFixed(1)}" y="${(cy - sr).toFixed(1)}" width="${(r.shaft.len * s).toFixed(1)}" height="${(2 * sr).toFixed(1)}" fill="${shaftFill}" stroke="var(--fg)" stroke-width="${ol || r.shaft.color === 'noir' ? 1 : 0.6}" stroke-opacity="${so(r.shaft.color, 0.4)}"/>${ring}${rot}</g>`);
   // fût : profil, grip par zone, reflet
   const prof = BARREL_PROFILES[r.barrel.shape] || BARREL_PROFILES.droit;
   const up = []; const dn = [];
@@ -113,7 +115,7 @@ export function dartSvg(set, opts = {}) {
   const bPath = `M${[...up, ...dn].map(p => pt(p[0], p[1])).join('L')}Z`;
   const clip = nid('cb');
   const gl = [];
-  const gs = ol ? 'var(--fg)' : 'var(--bg)';
+  const gs = ol || r.barrel.color === 'noir' ? 'var(--fg)' : 'var(--bg)';
   const gop = r.barrel.gripLevel ? 0.3 + 0.1 * r.barrel.gripLevel : 0.55;
   const zb = { avant: [0.06, 0.36], milieu: [0.36, 0.66], arriere: [0.66, 0.94] };
   for (const [z, [za, ze]] of Object.entries(zb)) {
@@ -132,7 +134,7 @@ export function dartSvg(set, opts = {}) {
       else gl.push(`<path d="M${px} ${(cy - R).toFixed(1)}V${(cy + R).toFixed(1)}" stroke="${gs}" stroke-width=".5" opacity="${gop + 0.05}"/>`);
     }
   }
-  g.push(`<g${fade('barrel')}><clipPath id="${clip}"><path d="${bPath}"/></clipPath><path d="${bPath}" fill="${col(r.barrel.color, 'var(--fg)')}" stroke="var(--fg)" stroke-width="${ol ? 1.2 : 0.6}" stroke-opacity="${ol ? 1 : 0.4}"/>`
+  g.push(`<g${fade('barrel')}><clipPath id="${clip}"><path d="${bPath}"/></clipPath><path d="${bPath}" fill="${col(r.barrel.color, 'var(--fg)')}" stroke="var(--fg)" stroke-width="${ol || r.barrel.color === 'noir' ? 1.2 : 0.6}" stroke-opacity="${so(r.barrel.color, 0.4)}"/>`
     + `<g clip-path="url(#${clip})">${gl.join('')}${ol ? '' : `<rect x="${X(x.barrel).toFixed(1)}" y="${(cy - R).toFixed(1)}" width="${(r.barrel.len * s).toFixed(1)}" height="${(R * 0.5).toFixed(1)}" fill="var(--av-ink)" opacity=".16"/>`}</g></g>`);
   // pointe : effilée (cône sur toute la longueur) ou droite (cylindre puis cône court), souple (plastique) ; surface côté doigts / cible
   const P = r.point; const pr = P.dia / 2 * s; const pl = P.len;
@@ -155,7 +157,7 @@ export function dartSvg(set, opts = {}) {
     }
   }
   const sep = P.mount === 'interchangeable' ? `<path d="M${X(pl - 1.5).toFixed(1)} ${(cy - pr - 1).toFixed(1)}V${(cy + pr + 1).toFixed(1)}" stroke="var(--fg)" stroke-width="1"/>` : '';
-  g.push(`<g${fade('point')}><path d="${tip}" fill="${col(P.color, 'var(--dim)')}" stroke="${ol ? 'var(--fg)' : 'none'}"/>${tex}${sep}</g>`);
+  g.push(`<g${fade('point')}><path d="${tip}" fill="${col(P.color, 'var(--dim)')}" stroke="${ol || P.color === 'noir' ? 'var(--fg)' : 'none'}"/>${tex}${sep}</g>`);
   // cote de la longueur montée
   if (dims) {
     const yb = cy + FLIGHT_SHAPES[r.flight.shape].H * s + 16;
@@ -169,8 +171,17 @@ export function dartSvg(set, opts = {}) {
     const by = cy + R + 6;
     g.push(`<path d="M${bx.toFixed(1)} ${by.toFixed(1)}l-6 10h12z" fill="var(--fg)"/>`);
   }
+  // zones cliquables (fiche d'un jeu) : une par pièce, au moins 48 px de haut (hors mise à l'échelle de l'écran)
+  if (opts.links && !lay.miniW) {
+    const zone = (key, x0, x1, hh, label) => (opts.links[key]
+      ? `<a href="${opts.links[key]}" class="dshit" aria-label="${label}"><rect x="${X(x0).toFixed(1)}" y="${(cy - hh).toFixed(1)}" width="${((x1 - x0) * s).toFixed(1)}" height="${(2 * hh).toFixed(1)}" fill="transparent"/></a>` : '');
+    const fh = Math.max(26, FLIGHT_SHAPES[r.flight.shape].H * s);
+    g.push(zone('point', 0, x.barrel, 26, 'Modifier la pointe'), zone('barrel', x.barrel, x.shaft, 26, 'Modifier le fût'));
+    if (mono) g.push(zone('shaft', x.shaft, a.total, fh, 'Modifier la tige et l\'empennage'));
+    else g.push(zone('shaft', x.shaft, x.flight + 6, 26, 'Modifier la tige'), zone('flight', x.flight + 6, a.total, fh, 'Modifier l\'empennage'));
+  }
   const size = lay.miniW ? ` width="${lay.miniW}" height="${Math.round(H * lay.miniW / W)}"` : ` width="${W}" height="${H}"`;
-  return `<svg class="dartv${lay.miniW ? ' mini' : ''}" viewBox="0 0 ${W} ${H}"${size} aria-hidden="true">${g.join('')}</svg>`;
+  return `<svg class="dartv${lay.miniW ? ' mini' : ''}" viewBox="0 0 ${W} ${H}"${size}${opts.links ? '' : ' aria-hidden="true"'}>${g.join('')}</svg>`;
 }
 
 /** Règle graduée en mm (un trait tous les 10 mm, un chiffre tous les 50) ; même largeur que dartSvg avec span = maxmm. */
@@ -239,4 +250,41 @@ export function textureTile(key) {
 export function shaftBar(key, s = 1.6) {
   const mm = (SHAFT_SIZES[key] || SHAFT_SIZES.i).mm;
   return svgTile(Math.ceil(mm * s + 4), 16, `<rect x="2" y="4" width="${(mm * s).toFixed(1)}" height="8" fill="none" stroke="currentColor"/>`);
+}
+
+/**
+ * Dessin d'une pièce de rechange (liste des pièces) : empennage et fût en silhouette remplie, tige en barre à l'échelle,
+ * pointe en cône, monobloc = barre + empennage. kind : flight | shaft | mono | point | barrel ; data : champs de la pièce
+ * (mono : { shaft, flight }). Une pièce sans couleur est remplie en --dim (--faint pour une tige), contour --fg : lisible dans les deux thèmes.
+ */
+export function spareSvg(kind, data) {
+  const d = data || {};
+  const fill = (c, fb) => (c ? `var(--dart-${c})` : fb);
+  const W = 92; const Hh = 56;
+  const wrap = body => `<svg class="sparev" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" aria-hidden="true">${body}</svg>`;
+  const sw = (c, strong) => `stroke="var(--fg)" stroke-width="${c === 'noir' || strong ? 1.1 : 0.7}" stroke-opacity="${c === 'noir' || strong ? 1 : 0.6}"`;
+  if (kind === 'flight' || kind === 'mono') {
+    const shape = (kind === 'mono' ? (d.flight && d.flight.shape) : d.shape) || 'standard';
+    const c = kind === 'mono' ? d.shaft && d.shaft.color : d.color;
+    const fl = FLIGHT_SHAPES[shape] || FLIGHT_SHAPES.standard;
+    const pts = FLIGHT_PTS[shape] || FLIGHT_PTS.standard;
+    const s = Math.min((W - (kind === 'mono' ? 36 : 14)) / fl.L, (Hh - 6) / (2 * fl.H)); const x0 = kind === 'mono' ? 30 : 7; const cy = Hh / 2;
+    const top = pts.map(([u, v]) => [x0 + u * fl.L * s, cy - v * fl.H * s]);
+    const low = pts.slice().reverse().map(([u, v]) => [x0 + u * fl.L * s, cy + v * fl.H * s]);
+    const bar = kind === 'mono' ? `<rect x="2" y="${cy - 3}" width="${x0 + 6}" height="6" fill="${fill(c, 'var(--faint)')}" ${sw(c)}/>` : '';
+    return wrap(`${bar}<path d="M${[...top, ...low].map(p => pt(p[0], p[1])).join('L')}Z" fill="${fill(c, 'var(--dim)')}" ${sw(c, true)}/><path d="M${x0} ${cy}H${(x0 + fl.L * s).toFixed(1)}" stroke="var(--fg)" stroke-opacity=".5" stroke-width=".7"/>`);
+  }
+  if (kind === 'shaft') {
+    const mm = d.len || (SHAFT_SIZES[d.size] || SHAFT_SIZES.i).mm;
+    const w = Math.min(80, mm * 1.5);
+    return wrap(`<rect x="4" y="${Hh / 2 - 4}" width="${w}" height="8" fill="${fill(d.color, 'var(--faint)')}" ${sw(d.color)}/><rect x="6" y="${Hh / 2 - 6}" width="4" height="12" fill="${fill(d.ring, 'var(--dim)')}" ${sw(d.ring)}/>`);
+  }
+  if (kind === 'point') {
+    const pr = 3; const cy = Hh / 2; const L = Math.min(80, (d.len || 32) * 2.2);
+    const path = d.profile === 'droite' ? `M4 ${cy}L${4 + L * 0.16} ${cy - pr}H${4 + L}V${cy + pr}H${4 + L * 0.16}Z` : `M4 ${cy}L${4 + L} ${cy - pr}V${cy + pr}Z`;
+    return wrap(`<path d="${path}" fill="${fill(d.color, 'var(--dim)')}" ${sw(d.color, true)}/>`);
+  }
+  const prof = BARREL_PROFILES[d.shape] || BARREL_PROFILES.droit; const R = 10; const up = []; const dn = [];
+  for (let i = 0; i <= 40; i++) { const t = i / 40; const px = 6 + t * (W - 12); up.push([px, Hh / 2 - prof(t) * R]); dn.unshift([px, Hh / 2 + prof(t) * R]); }
+  return wrap(`<path d="M${[...up, ...dn].map(p => pt(p[0], p[1])).join('L')}Z" fill="${fill(d.color, 'var(--dim)')}" ${sw(d.color, true)}/>`);
 }

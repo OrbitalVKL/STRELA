@@ -2790,7 +2790,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .dsform .htitle b { font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; min-width: 0; }
 .dsform .plan { position: relative; }
 .dsform .cols { position: relative; height: 64px; }
-.dsform .pc { position: absolute; top: 0; overflow: hidden; white-space: nowrap; color: var(--fg); text-decoration: none; padding-left: 2px; }
+.dsform .pc { position: absolute; top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); text-decoration: none; padding-left: 2px; }
 .dsform .pc .h { display: block; font-size: 8.5px; letter-spacing: 0.1em; color: var(--dim); }
 .dsform .pc b { display: block; font-size: 12.5px; }
 .dsform .pc .sub { display: block; font-size: 9.5px; color: var(--dim); }
@@ -2801,7 +2801,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .dsform .plist { border-top: var(--rule); }
 .dsform .prow { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: var(--rule); color: var(--fg); text-decoration: none; }
 .dsform .prow:active { background: var(--fg); color: var(--bg); }
-.dsform .pico { flex: 0 0 10px; width: 10px; align-self: stretch; }
+.dsform .pico { flex: 0 0 10px; width: 10px; align-self: stretch; box-shadow: inset 0 0 0 1px var(--faint); }
 .dsform .pico.nocol { border: var(--rule); }
 .dsform .pm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 11px; }
 .dsform .pm .pn { font-size: 9.5px; letter-spacing: 0.14em; color: var(--dim); }
@@ -2882,6 +2882,49 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .dsform .setd .dartv, .setc .setd .dartv { height: 30px; width: auto; max-width: 100%; }
 .setd .dartv, .dsico .dartv { width: 100%; height: auto; }
 .setc .setd .dartv { height: 30px; width: auto; }
+/* Armurerie v2 (AR4, AR5) : onglets avec nombre, zones cliquables du dessin, pièces de rechange, comparaison. Jetons seulement. */
+.dstabs a i { font-style: normal; font-weight: 400; margin-left: 4px; }
+.dartv .dshit rect { cursor: pointer; }
+.dartv .dshit:focus-visible rect, .dartv .dshit:active rect { stroke: var(--fg); stroke-width: 1.5; fill: transparent; }
+.dsform .plist2 { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+.dsform .pitem { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: var(--rule); min-width: 0; }
+.dsform .pitem .pmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; color: var(--fg); text-decoration: none; }
+.dsform .pitem .pmain:active { background: var(--fg); color: var(--bg); }
+.dsform .ppic { flex: 0 0 76px; width: 76px; color: var(--fg); }
+.dsform .ppic .sparev, .dsform .sparebig .sparev { width: 100%; height: auto; display: block; }
+.dsform .pitem .pm { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.dsform .pitem .pm b { font-size: 12.5px; overflow-wrap: anywhere; }
+.dsform .pitem .pm .dim { overflow-wrap: anywhere; }
+.dsform .mono { align-self: flex-start; border: 1px solid var(--fg); font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; padding: 3px 6px; text-transform: uppercase; overflow-wrap: anywhere; }
+.dsform .qty { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; }
+.dsform .qty b { min-width: 30px; text-align: center; font-size: 17px; }
+.dsform .qty .sb { width: 44px; height: 44px; border: var(--rule); background: var(--bg); color: var(--fg); display: grid; place-items: center; padding: 0; }
+.dsform .qty .sb:disabled { color: var(--faint); }
+.dsform .qty .sb:active:not(:disabled) { background: var(--fg); color: var(--bg); }
+.dsform .qty .sb .ico { width: 18px; height: 18px; }
+.dsform .qty.big { justify-content: center; }
+.dsform .qty.big b { font-size: 26px; min-width: 60px; }
+.dsform .sparebig { width: 160px; margin: 6px auto 8px; }
+.dsform .dsstart .dsmini { flex: 0 0 76px; width: 76px; }
+.dsform .dsstart { text-decoration: none; }
+.dsform .pick { margin-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 6px; align-items: center; }
+.dsform .pa { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 10px; border: 1px solid var(--fg); background: var(--bg); color: var(--fg); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; min-width: 0; text-align: left; }
+.dsform .pa[aria-expanded="true"] { background: var(--inv-bg); color: var(--inv-fg); }
+.dsform .pa[aria-expanded="true"] .pl { background: var(--inv-fg); border-color: var(--inv-fg); }
+.dsform .pa[aria-expanded="true"] .pl.b { background: none; }
+.dsform .pl { display: inline-block; flex: 0 0 12px; width: 12px; height: 12px; background: var(--fg); border: 1.5px solid var(--fg); vertical-align: middle; }
+.dsform .pl.b { background: none; }
+.dsform .swap { display: grid; place-items: center; min-height: 48px; color: var(--dim); }
+.dsform .swap .ico { width: 22px; height: 22px; }
+.dsform .swap:active { background: var(--fg); color: var(--bg); }
+.dsform .cmpbox { padding: 8px 8px 6px; }
+.dsform .cmpbox > .dartv, .dsform .cmpbox > .ruler { width: 100%; max-width: none; height: auto; display: block; }
+.dsform .dsmini .sparev { width: 100%; height: auto; display: block; }
+.dsform table.cmp { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.dsform table.cmp th, .dsform table.cmp td { padding: 9px 4px; border-bottom: var(--rule); text-align: right; font-weight: 400; overflow-wrap: anywhere; vertical-align: top; }
+.dsform table.cmp thead th { font-size: 9.5px; letter-spacing: 0.08em; color: var(--dim); text-transform: uppercase; }
+.dsform table.cmp tbody th { text-align: left; width: 26%; }
+.dsform table.cmp td.good { color: var(--good-text); font-weight: 700; }
 /* Stats › Entraînement (lot D1, 0.29.0) : classes sxe-, jetons seulement */
 .sxe-cards .sx-entry { min-height: 0; }
 .sxe-kp { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--fg); }
