@@ -60,13 +60,16 @@ test('le Cricket de la soirée est compté : classement, parties listées, chron
 });
 
 test('parties de Cricket d\'une soirée : rattachées par le temps, sans les autres soirées ni les amis', () => {
-  const x = [{ id: 'x1', startedAt: 1000, endedAt: 2000 }, { id: 'x2', startedAt: 5000, endedAt: 6000 }];
-  const ck = t => ({ id: `c${t}`, startedAt: t, config: { players: [] } });
+  const on = { config: { players: ['A', 'B'] }, darts: [{ segment: 20, multiplier: 1 }] };
+  const x = [{ id: 'x1', startedAt: 1000, endedAt: 2000, ...on }, { id: 'x2', startedAt: 5000, endedAt: 6000, ...on }];
+  const ck = t => ({ id: `c${t}`, startedAt: t, ...on });
   const day = 3600e3;
   const list = [ck(500), ck(1500), ck(7000), { ...ck(7500), owner: 'ami' }, ck(7000 + 7 * day), ck(7000 + 20 * day)];
-  assert.deepEqual(soireeCricketGames(x, list).map(g => g.id), ['c1500', 'c7000'], 'après six heures sans activité : plus de la soirée');
+  // c500 : avant la première partie, à moins de six heures (0.28.1) ; c7000 + 7 h et plus : plus de la soirée.
+  assert.deepEqual(soireeCricketGames(x, list).map(g => g.id), ['c500', 'c1500', 'c7000'], 'après six heures sans activité : plus de la soirée');
   // une autre soirée qui commence plus tard borne la première
-  assert.deepEqual(soireeCricketGames(x, list, [7200]).map(g => g.id), ['c1500', 'c7000']);
+  assert.deepEqual(soireeCricketGames(x, list, [7200]).map(g => g.id), ['c500', 'c1500', 'c7000']);
+  assert.deepEqual(soireeCricketGames(x, list, [], 900).map(g => g.id), ['c1500', 'c7000'], 'rien avant la fin de la soirée précédente');
 });
 
 test('écran : libellés du glossaire, un chiffre une seule fois, Cricket listé, six chiffres au premier niveau', { skip: !pw && 'Playwright absent', timeout: 120e3 }, async () => {

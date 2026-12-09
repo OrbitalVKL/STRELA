@@ -171,12 +171,13 @@ function restoreScrolls(root, saved) {
 
 function draw() {
   const path = decodeURIComponent(location.hash.replace(/^#/, ''));
+  // Lot C4b : anciennes adresses (tableau en tuiles des parties, #/stats/<joueur>, profil › Parties) → Stats › Parties.
+  // Avant noteRoute : l'ancienne adresse, remplacée aussitôt, ne doit pas s'empiler dans « d'où l'on vient ».
+  const legacy = legacyRoute(path, currentSpace());
+  if (legacy) { if (legacy.player) setPickedPlayer(legacy.player); go(legacy.hash, { replace: true }); return; }
   const returning = noteRoute(location.hash || '#/');
   voiceRoute(location.hash || '#/'); // lot 9.3 : l'écoute s'arrête en quittant l'écran de saisie
   if (path !== lastPath) { closeStatsSheets(path); leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
-  // Lot C4b : anciennes adresses (tableau en tuiles des parties, #/stats/<joueur>, profil › Parties) → Stats › Parties.
-  const legacy = legacyRoute(path, currentSpace());
-  if (legacy) { if (legacy.player) setPickedPlayer(legacy.player); go(legacy.hash, { replace: true }); return; }
   let html = null;
   let screenIdx = -1;
   for (const [i, [re, screen]] of ROUTES.entries()) {

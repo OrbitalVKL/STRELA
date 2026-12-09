@@ -6,18 +6,22 @@
 // vers Stats › Parties (et Entraînement) sur ce joueur. L'onglet Parties n'existe plus (#/joueur/<id>/parties est renvoyé
 // vers Stats › Parties : redirects.js) ; l'onglet Entraînement reprend les stats d'avant (trainstats.js › trainStatsHtml)
 // jusqu'au lot D.
-import { store, playerById, profilePlayer, allGames, allCkGames, allTrainings, appModes, setsOfPlayer } from '../store.js';
+import { store, profilePlayer, allGames, allCkGames, allTrainings, appModes, setsOfPlayer } from '../store.js';
 import { esc, ico, topBar, plural, shortDate, avg } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { refresh, backFrom, go } from '../nav.js';
 import { playerStats } from '../../engine/stats.js';
+import { cricketPlayerStats } from '../../engine/cricket.js';
+import { winRate } from '../../engine/statsparties.js';
+import { label } from '../../engine/glossary.js';
+import { detailFold } from '../statsui.js';
 import { dartSetSummary } from '../../engine/dartsets.js';
 import { playerBadges, BADGES, TIER_NAMES } from '../../engine/badges.js';
 import { TRAIN_BADGES, TRAIN_BADGE_KEYS, badgeValueText, tierText } from '../../engine/trainbadges.js';
 import { levelOf, LEVELS, countedTrainings } from '../../engine/training.js';
 import { allHonours, badgeOpen, tierHtml } from '../honours.js';
 import { honoursOf } from '../trainhonours.js';
-import { defisOf } from './statsblocks.js';
+import { defisOf, statsPlayers } from './statsblocks.js';
 import { dartDiagram } from './advice.js';
 import { trainStatsHtml } from './trainstats.js';
 import { friendBlock, seenText, presenceDot } from './friends.js';
@@ -93,7 +97,8 @@ function profileScreen(p, tab) {
 // ------------------------------------------------------------------ Résumé
 /** Jeux de fléchettes du joueur (les siens ; pour un ami, ceux de son téléphone) : dessin, nom, caractéristiques. */
 function setsBlock(p) {
-  const sets = setsOfPlayer(p.id);
+  // Les jeux du téléphone sont ceux du profil principal ; un ami a les siens (p.sets) ; un autre joueur local ou un adversaire en ligne : rien.
+  const sets = p.friend || isMe(p) ? setsOfPlayer(p.id) : [];
   if (!sets.length) return '';
   const own = !p.friend && !p.remote;
   const item = x => {
@@ -114,9 +119,12 @@ function resumeHtml(p) {
   const recent = recentRewards(p).slice(0, 3);
   const hasGames = allGames().some(g => g.config.players.includes(p.id)) || allCkGames().some(g => g.config.players.includes(p.id));
   // Raccourcis vers les stats : Stats › Parties sur ce joueur ; Entraînement : le profil principal (l'entraînement est à son nom).
+  // « Voir ses stats » seulement si le joueur est dans le sélecteur de Stats › Parties (pas un adversaire en ligne, un joueur archivé
+  // sans partie ou supprimé) ; un adversaire en ligne garde ses stats ici, dans un bloc replié.
+  const listed = statsPlayers().some(q => q.id === p.id);
   const link = (href, icon, title, sub) => `<a class="lrow" href="${href}">${ico(icon)}<span><b>${title}</b><small>${sub}</small></span>${ico('chev')}</a>`;
   const stats = [
-    hasGames || !p.remote ? link(`#/stats/parties/${encodeURIComponent(p.id)}`, 'stats', 'Voir ses stats', 'Stats › Parties : séances, chiffres clés, courbe, records') : '',
+    listed ? link(`#/stats/parties/${encodeURIComponent(p.id)}`, 'stats', 'Voir ses stats', 'Stats › Parties : séances, chiffres clés, courbe, records') : '',
     isMe(p) && appModes().train ? link(`#/tableau/e/${encodeURIComponent(p.id)}`, 'sniper', 'Voir ses stats d\'entraînement', 'Exercices, jeux de cible, séances') : '',
   ].join('');
   return `<div class="pad presume">
@@ -125,10 +133,29 @@ function resumeHtml(p) {
     ${sec('Derniers badges', null, `<a class="n more" href="${profileHref(p.id, 'badges')}">tous les badges ›</a>`)}
     ${recent.length ? `<ul class="badges">${recent.map(rewardTile).join('')}</ul>` : '<p class="note">Pas encore de badge : ils arrivent avec les parties et les séances.</p>'}
     ${setsBlock(p)}
+    ${p.remote && hasGames ? remoteStats(p) : ''}
     ${hasGames ? `<div class="plinks"><a class="lrow" href="#/classement">${ico('stats')}<span><b>Classement</b><small>Tous les joueurs, chiffre par chiffre</small></span>${ico('chev')}</a>
       <a class="lrow" href="#/honneur">${ico('trophy')}<span><b>Tableau d'honneur</b><small>Badges et records de tous les joueurs</small></span>${ico('chev')}</a></div>` : ''}
     ${statusBlock(p)}
   </div>`;
+}
+
+/**
+ * Adversaire en ligne : ses stats sur les parties jouées contre toi, en bloc replié (il n'est pas dans le sélecteur de Stats ›
+ * Parties : lecture seule). Mêmes chiffres que les tuiles (stats.js, statsparties.js › winRate : X01 et Cricket ensemble).
+ */
+function remoteStats(p) {
+  const mine = list => list.filter(g => g.config.players.includes(p.id));
+  const games = mine(allGames()), ck = mine(allCkGames());
+  const st = playerStats(games, p.id), c = cricketPlayerStats(ck, p.id);
+  const wr = winRate([...games, ...ck], p.id);
+  const kp = (k, lab, v) => `<div class="kpi" data-k="${k}"><small>${esc(lab)}</small><b>${v}</b></div>`;
+  const tiles = [kp('played', label('played'), st.played + c.played), kp('won', label('won'), `${st.won + c.won}<small> / ${st.finished + c.finished}</small>`),
+    wr === null ? '' : kp('winRate', label('winRate'), `${Math.round(wr * 100)} %`),
+    st.played ? kp('average', label('average'), avg(st.average)) : '', st.darts ? kp('bestVisit', label('bestVisit'), st.bestVisit) : '',
+    c.played && c.mpr !== null ? kp('mpr', label('mpr'), (Math.round(c.mpr * 100) / 100).toFixed(2).replace('.', ',')) : ''].join('');
+  return detailFold('pf-stats', 'Ses stats', `${plural(st.played + c.played, 'partie', 'parties')} contre toi`, `<div class="kpis">${tiles}</div>
+    <p class="note">Adversaire rencontré en ligne : ses chiffres sur les parties jouées contre toi, en lecture seule.</p>`);
 }
 
 /** Bloc du bas du résumé selon le statut : ce qui part en ligne (mon profil), l'ami, le joueur local. */

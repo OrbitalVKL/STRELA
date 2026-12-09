@@ -8,18 +8,17 @@
 //   #/joueur/<joueur>/parties                       → #/stats/parties (ce joueur)
 //   #/stats/entrainement                            → #/tableau/e (jusqu'au lot D, Stats › Entraînement)
 const STATS_KEYS = new Set(['parties', 'entrainement', 'essai']);
-const dec = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
 
-/** Adresse de remplacement d'une ancienne adresse (`path` sans le « # »), ou null. */
+/** Adresse de remplacement d'une ancienne adresse (`path` sans le « # », déjà décodé comme le fait app.js › draw), ou null. */
 export function legacyRoute(path, space = 'p') {
   const parts = String(path || '').replace(/^#?\/?/, '').split('/');
   const [a, b, c] = parts;
   if (a === 'tableau') {
     const sp = b === 'e' || b === 'p' ? b : space;
-    return sp === 'p' ? { hash: '#/stats/parties', player: c !== undefined && b === 'p' ? dec(c) : null } : null;
+    return sp === 'p' ? { hash: '#/stats/parties', player: c !== undefined && b === 'p' ? c : null } : null;
   }
-  if (a === 'stats' && b && !STATS_KEYS.has(b)) return { hash: '#/stats/parties', player: dec(b) };
+  if (a === 'stats' && b && !STATS_KEYS.has(b)) return { hash: '#/stats/parties', player: b };
   if (a === 'stats' && b === 'entrainement') return { hash: '#/tableau/e', player: null };
-  if (a === 'joueur' && c === 'parties' && b && b !== 'nouveau') return { hash: '#/stats/parties', player: dec(b) };
+  if (a === 'joueur' && c === 'parties' && b && b !== 'nouveau') return { hash: '#/stats/parties', player: b };
   return null;
 }

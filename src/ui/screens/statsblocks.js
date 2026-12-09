@@ -17,6 +17,7 @@ import { board, countOf, tally, currentPeriod, pickedBoard } from './stats.js';
 import { gameDefis } from '../../engine/defis.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
 import { onesOf } from '../../engine/soiree.js';
+import { winRate } from '../../engine/statsparties.js';
 import { VERSUS_METRICS, versusOf, summaryLine } from '../../engine/evolution.js';
 import { trend } from '../../engine/trends.js';
 
@@ -147,7 +148,6 @@ function chart(pts, m, pid) {
       ${j % 2 ? `<rect class="dayband" x="${x0.toFixed(1)}" y="${T - 18}" width="${(x1 - x0).toFixed(1)}" height="${H - B - T + 18}"/>` : ''}
       ${label ? `<text class="dl" x="${((x0 + x1) / 2).toFixed(1)}" y="${T - 7}" text-anchor="middle">${label}</text>` : ''}`;
   }).join('');
-  const meanV = ys.reduce((a, b) => a + b, 0) / ys.length;
   const line = pts.map((p, i) => (p.v === null || p.v === undefined ? null : `${xs(i).toFixed(1)},${y(scale(p.v)).toFixed(1)}`)).filter(Boolean).join(' ');
   const sel = ui.point;
   // Version 0.8.1 : la valeur écrite à côté des points (demande de Guillaume) ; quand les points sont serrés, un sur
@@ -182,11 +182,10 @@ function chart(pts, m, pid) {
   const plot = `<svg class="chart2" viewBox="0 0 ${W.toFixed(0)} ${H}" width="${W.toFixed(0)}" height="${H}" role="img" aria-label="${esc(m.label)} partie par partie">
     ${dayMarks}
     ${ticks.map(v => `<line class="ax" x1="0" x2="${W.toFixed(0)}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/>`).join('')}
-    <line class="mean" x1="0" x2="${W.toFixed(0)}" y1="${y(meanV).toFixed(1)}" y2="${y(meanV).toFixed(1)}"/>
     ${line2 ? `<polyline class="ln2" points="${line2}"/>` : ''}<polyline class="ln" points="${line}"/>${dots}
   </svg>`;
   return `<div class="chartbox">${axis}<div class="chscroll" data-hscroll="${esc(`courbe:${pid}`)}">${plot}</div></div>
-    <div class="chlegend"><span><i class="lg-ln"></i> ${ui.compare ? `<span class="nm">${esc(playerById(pid).name)}</span>` : 'partie par partie'}</span>${ui.compare ? `<span><i class="lg-ln2"></i> <span class="nm">${esc(playerById(ui.compare).name)}</span></span>` : ''}<span><i class="lg-mean"></i> moyenne ${m.pct ? `${Math.round(meanV)} %` : dec1(meanV)}</span><span>${plural(n, 'partie', 'parties')} · ${plural(days.length, 'jour', 'jours')}</span></div>`;
+    <div class="chlegend"><span><i class="lg-ln"></i> ${ui.compare ? `<span class="nm">${esc(playerById(pid).name)}</span>` : 'partie par partie'}</span>${ui.compare ? `<span><i class="lg-ln2"></i> <span class="nm">${esc(playerById(ui.compare).name)}</span></span>` : ''}<span>${plural(n, 'partie', 'parties')} · ${plural(days.length, 'jour', 'jours')}</span></div>`;
 }
 
 export function chartBlock(games, pid, inFold = false) {
@@ -312,6 +311,16 @@ export function statsPlayers() {
   return pool.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i).map(x => x.p);
 }
 
+/**
+ * Lien vers les stats d'un joueur, sous forme d'attribut `href="…"` (ou rien) : Stats › Parties s'il est dans le sélecteur ;
+ * son profil (bloc « Ses stats ») pour un adversaire en ligne ; rien pour un joueur supprimé (~rang) ou inconnu.
+ */
+export function statsHref(id) {
+  if (statsPlayers().some(p => p.id === id)) return ` href="#/stats/parties/${encodeURIComponent(id)}"`;
+  const p = store.players.find(q => q.id === id);
+  return p && p.remote ? ` href="#/joueur/${encodeURIComponent(id)}"` : '';
+}
+
 // ------------------------------------------------------------------ lot 9.6 B4 : ce qui se compare entre joueurs
 /** Résumé en clair : moyenne, busts et meilleure volée, partie après partie sur la période. */
 export function multiSummary(st) {
@@ -324,21 +333,44 @@ export function multiSummary(st) {
   ]);
 }
 
-/** Face aux autres : les chiffres qui se comparent, ce joueur et ses amis liés (ou moi, pour un ami). { summary, body } ou null. */
-export function versusBody(games, pid) {
+/**
+ * Face aux autres : ce qui est propre à la comparaison, les amis liés (ou moi, pour un ami). Le joueur affiché n'a pas de colonne :
+ * ses chiffres sont déjà dans les tuiles de l'écran (une seule fois) ; chaque ami est lu avec son écart au joueur affiché.
+ * Le taux de victoire est celui des tuiles (statsparties.js › winRate : X01 et Cricket ensemble, `ckGames` = Cricket des filtres,
+ * vide quand le filtre de départ n'est pas « tous »). { title, summary, body } ou null.
+ */
+export function versusBody(games, pid, ckGames = []) {
   const p = playerById(pid);
   const me = profilePlayer();
   const others = p.friend ? (me && me.id !== pid ? [me] : []) : store.players.filter(q => q.friend && q.id !== pid && !q.archived);
-  const cols = [p, ...others].map(q => ({ q, v: versusOf(playerStats(games, q.id)) })).filter((c, i) => i === 0 || c.v.played);
-  if (cols.length < 2) return null;
-  const shown = cols.slice(0, 3);
-  const best = m => { const vs = shown.map(c => c.v[m.k]).filter(v => v !== null && v !== undefined); return vs.length ? (m.dir > 0 ? Math.max(...vs) : Math.min(...vs)) : null; };
-  const f = m => (m.fmt === 'pct' ? pct : m.fmt === 'int' ? v => (v === null || v === undefined ? '—' : String(v)) : avg);
-  return { title: p.friend ? 'Face à moi' : 'Face à mes amis', summary: shown.slice(1).map(c => c.q.name).join(', '), body: `
-    ${infoBox('versus', `Sur les parties de la période (celles jouées ensemble et celles de chacun chez lui) : ${VERSUS_METRICS.map(m => `<b>${esc(m.label)}</b> : ${esc(m.info)}`).join(' ')} En gras : le meilleur de la ligne.`)}
+  const read = q => {
+    const mine = list => list.filter(g => g.config.players.includes(q.id));
+    const v = versusOf(playerStats(games, q.id));
+    const wr = winRate([...mine(games), ...mine(ckGames)], q.id);
+    const n = v.played + cricketPlayerStats(mine(ckGames), q.id).played;
+    return { q, v: { ...v, winRate: wr, played: n }, x01: v.played };
+  };
+  const base = read(p);
+  const cols = others.map(read).filter(c => c.x01 > 0 || c.v.played > 0);
+  if (!cols.length) return null;
+  const shown = cols.slice(0, 2);
+  const everyone = [base, ...shown];
+  const best = m => { const vs = everyone.map(c => c.v[m.k]).filter(v => v !== null && v !== undefined); return vs.length ? (m.dir > 0 ? Math.max(...vs) : Math.min(...vs)) : null; };
+  const num = (m, v) => (m.fmt === 'pct' ? pct(v) : m.fmt === 'int' ? String(v) : avg(v));
+  const gap = (m, v) => {
+    const b = base.v[m.k];
+    if (v === null || v === undefined || b === null || b === undefined) return '';
+    const d = v - b;
+    if (m.fmt === 'pct') { const r = Math.round(d * 100); return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r)} pt${Math.abs(r) > 1 ? 's' : ''}`; }
+    const r = m.fmt === 'int' ? Math.round(d) : Math.round(d * 10) / 10;
+    return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${m.fmt === 'int' ? Math.abs(r) : avg(Math.abs(r))}`;
+  };
+  const cell = (m, c) => { const v = c.v[m.k]; return `<td${v !== null && v !== undefined && v === best(m) ? ' class="vbest"' : ''}>${v === null || v === undefined ? '—' : num(m, v)}${m.k === 'played' ? '' : `<small> ${gap(m, v)}</small>`}</td>`; };
+  const rows = [...VERSUS_METRICS.map(m => ({ ...m, label: m.k === 'winRate' ? label('won') : m.label })), { k: 'played', label: label('played'), fmt: 'int', dir: 0 }];
+  return { title: p.friend ? 'Face à moi' : 'Face à mes amis', summary: shown.map(c => c.q.name).join(', '), body: `
+    ${infoBox('versus', `Tes amis sur les parties de la période, avec l'écart à ${esc(p.name)} (tes chiffres sont dans les tuiles). ${VERSUS_METRICS.map(m => `<b>${esc(m.k === 'winRate' ? label('won') : m.label)}</b> : ${esc(m.k === 'winRate' ? defOf('winRate') : m.info)}`).join(' ')} En gras : le meilleur de la ligne, toi compris.`)}
     <table class="sectab vstab"><thead><tr><th>${infoBtn('versus')}</th>${shown.map(c => `<th class="ell">${esc(c.q.name)}</th>`).join('')}</tr></thead><tbody>
-    ${VERSUS_METRICS.map(m => { const b = best(m); return `<tr data-k="${m.k}"><th>${esc(m.label)}</th>${shown.map(c => `<td${c.v[m.k] !== null && c.v[m.k] === b && shown.length > 1 ? ' class="vbest"' : ''}>${f(m)(c.v[m.k])}</td>`).join('')}</tr>`; }).join('')}
-    <tr><th>Parties</th>${shown.map(c => `<td>${c.v.played}</td>`).join('')}</tr></tbody></table>` };
+    ${rows.map(m => `<tr data-k="${m.k}"><th>${esc(m.label)}</th>${shown.map(c => cell(m, c)).join('')}</tr>`).join('')}</tbody></table>` };
 }
 /** 0.11.1 : défis du joueur sur la période (réussis, tirés, ratés : `gages`) et ses badges (depuis toujours). */
 export function defisOf(games, pid) {

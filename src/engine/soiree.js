@@ -1,6 +1,6 @@
 // Strela — tableau de bord d'une soirée (lot 7.8, maquette) : ce que montre l'écran et la feuille à imprimer.
 // JS pur, sans affichage. Pire volée : sans les bust ni les volées de finition (comme les Stats).
-import { playerStats, gameState, gameWinner, playerSummary } from './stats.js';
+import { playerStats, gameState, gameWinner, playerSummary, isShell } from './stats.js';
 import { x01Indicators, x01Sources, cricketIndicators, cricketSources } from './indicators.js';
 import { computeCricket } from './cricket.js';
 import { IDLE_MS } from './autoclose.js';
@@ -15,24 +15,75 @@ const hhmm = ms => { const d = new Date(ms); return `${pad2(d.getHours())}:${pad
 export const onesOf = s => (s.segments && s.segments[1] ? s.segments[1].reduce((n, x) => n + x, 0) : 0);
 const avg = v => (v === null || v === undefined ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ','));
 
+const endOf = g => (Number.isFinite(g.endedAt) && g.endedAt ? g.endedAt : g.startedAt);
+
 /**
  * Parties de Cricket d'une soirée (0.28.0). Elles n'ont pas d'identifiant de soirée (aucune migration) : on les rattache par le
  * temps. `games` = parties X01 de la soirée, `ckAll` = parties de Cricket connues (les siennes, sans celles des amis),
- * `otherStarts` = débuts des autres soirées. Une partie de Cricket est de la soirée si elle commence entre le début de la
- * première partie X01 et six heures d'inactivité après la dernière activité de la soirée, avant le début d'une autre soirée.
+ * `otherStarts` = débuts des autres soirées, `prevEnd` = fin de la soirée précédente (rien avant).
+ * Une partie de Cricket est de la soirée si au moins un joueur de la soirée y a joué, si elle a au moins une fléchette (une
+ * coquille ne compte pas, ni dans le rattachement ni dans la fenêtre de six heures) et si elle commence :
+ * - après le début de la première partie X01, jusqu'à six heures d'inactivité après la dernière activité de la soirée et
+ *   avant le début d'une autre soirée ;
+ * - ou (0.28.1) avant la première partie X01, à moins de six heures d'inactivité d'elle et après la fin de la soirée précédente.
+ * Limite : deux soirées dont les heures se mêlent peuvent se disputer une partie de Cricket (la plus ancienne la prend).
+ * Pour savoir à quelle soirée va chaque partie sur tout le téléphone : cricketBySoiree / cricketSoireeMap (une seule règle,
+ * partagée par le tableau de bord, Stats › Parties et l'Historique).
  */
-export function soireeCricketGames(games, ckAll, otherStarts = []) {
-  if (!games.length) return [];
-  const start = Math.min(...games.map(g => g.startedAt));
+export function soireeCricketGames(games, ckAll, otherStarts = [], prevEnd = -Infinity) {
+  const gs = games.filter(g => !isShell(g));
+  if (!gs.length) return [];
+  const start = Math.min(...gs.map(g => g.startedAt));
+  const players = new Set(gs.flatMap(g => g.config.players));
   const nextStart = Math.min(Infinity, ...otherStarts.filter(t => t > start));
-  let end = Math.max(...games.map(g => g.endedAt || g.startedAt));
+  const cands = [...ckAll].filter(x => !x.owner && !isShell(x) && x.config.players.some(id => players.has(id))).sort((a, b) => a.startedAt - b.startedAt);
+  let end = Math.max(...gs.map(g => g.endedAt || g.startedAt));
   const out = [];
-  for (const g of [...ckAll].filter(x => !x.owner).sort((a, b) => a.startedAt - b.startedAt)) {
+  for (const g of cands) {
     if (g.startedAt < start || g.startedAt >= nextStart) continue;
     if (g.startedAt - end > IDLE_MS) break;
     out.push(g);
     end = Math.max(end, g.endedAt || g.startedAt);
   }
+  // Avant la première partie X01 : en remontant, tant que l'inactivité reste sous six heures et après la soirée précédente.
+  let cur = start;
+  for (const g of cands.filter(x => x.startedAt < start && x.startedAt > prevEnd).reverse()) {
+    if (cur - endOf(g) > IDLE_MS) break;
+    out.unshift(g);
+    cur = Math.min(cur, g.startedAt);
+  }
+  return out;
+}
+
+/**
+ * Le rattachement du Cricket sur tout le téléphone : Map identifiant de soirée → ses parties de Cricket. `xGames` : les parties
+ * X01 (celles des amis, `owner`, sont ignorées) ; les soirées sont prises dans l'ordre du temps, une partie de Cricket n'allant
+ * jamais à deux soirées.
+ */
+export function cricketBySoiree(xGames, ckAll) {
+  const bySid = new Map();
+  for (const g of xGames) {
+    if (!g.soiree || g.owner || isShell(g)) continue;
+    if (!bySid.has(g.soiree)) bySid.set(g.soiree, []);
+    bySid.get(g.soiree).push(g);
+  }
+  const order = [...bySid].map(([sid, gs]) => ({ sid, gs, start: Math.min(...gs.map(g => g.startedAt)) })).sort((a, b) => a.start - b.start);
+  const out = new Map();
+  const claimed = new Set();
+  let prevEnd = -Infinity;
+  for (const s of order) {
+    const list = soireeCricketGames(s.gs, ckAll.filter(c => !claimed.has(c.id)), order.filter(o => o !== s).map(o => o.start), prevEnd);
+    for (const c of list) claimed.add(c.id);
+    out.set(s.sid, list);
+    prevEnd = Math.max(prevEnd, ...s.gs.map(endOf), ...list.map(endOf));
+  }
+  return out;
+}
+
+/** Identifiant de soirée de chaque partie de Cricket rattachée : Map identifiant de partie → identifiant de soirée. */
+export function cricketSoireeMap(xGames, ckAll) {
+  const out = new Map();
+  for (const [sid, list] of cricketBySoiree(xGames, ckAll)) for (const c of list) out.set(c.id, sid);
   return out;
 }
 
@@ -57,8 +108,10 @@ export function cricketWinner(g) {
  * (ranking.js › rankPlayers : victoires, taux, moyenne X01, MPR) ; l'affichage vient au lot C.
  */
 export function soireeModel(games, name = id => id, ckGames = []) {
-  const gs = [...games].sort((a, b) => a.startedAt - b.startedAt);
-  const ck = [...ckGames].sort((a, b) => a.startedAt - b.startedAt);
+  // 0.28.1 : une partie sans fléchette (coquille) ne compte pas (nombre de parties, numéros) ; elle reste dans la liste.
+  const gs = [...games].filter(g => !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
+  const ck = [...ckGames].filter(g => !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
+  const shells = [...games].filter(isShell);
   const ids = [...new Set([...gs, ...ck].flatMap(g => g.config.players))];
   // 0.28.0 : numéro de chaque partie dans l'ordre du soir, X01 et Cricket ensemble (« P2 » des défis, des trophées, du rapport).
   const chrono = [...gs, ...ck].sort((a, b) => a.startedAt - b.startedAt);
@@ -125,11 +178,11 @@ export function soireeModel(games, name = id => id, ckGames = []) {
   if (thirsty) hl.push({ key: 'drinks', label: 'Le plus de verres', id: thirsty.id, value: drinksText(thirsty.tally), detail: litersText(thirsty.tally.liters) });
   most('ones', label('ones')); // lot 7.8 : le roi des uns de la soirée
   // 0.11.1 : faits marquants en plus
-  most('tons', `Le plus de ${label('ton')}`);
+  most('tons', `Le plus de ${label('tons').toLowerCase()}`);
   most('bestFinish', label('bestFinish'));
   most('defisOk', 'Le plus de défis réussis');
   most('bulls', `Le plus de ${label('bulls').toLowerCase()}`);
-  most('misses', `Le plus ${label('offRate').toLowerCase()}`);
+  most('misses', `Le plus de ${label('misses').toLowerCase()}`);
   const t3 = rows.reduce((a, x) => (x.tripleRate !== null && x.darts >= 30 && (!a || x.tripleRate > a.tripleRate) ? x : a), null);
   if (t3 && t3.tripleRate > 0) hl.push({ key: 'tripleRate', label: `Meilleur taux : ${label('tripleRate').toLowerCase()}`, id: t3.id, value: `${Math.round(t3.tripleRate * 100)} %` });
   for (const h of hl) h.name = name(h.id);
@@ -200,7 +253,7 @@ export function soireeModel(games, name = id => id, ckGames = []) {
   if (df) trophy('defis', 'Roi des défis', df.id, `${df.defisOk} réussi${df.defisOk > 1 ? 's' : ''}`, df.defisKo ? `${df.defisKo} raté${df.defisKo > 1 ? 's' : ''}` : '');
   const reg = ids.filter(id => spread[id] !== null).sort((x, y) => spread[x] - spread[y])[0];
   if (reg) trophy('regular', 'Le plus régulier', reg, `écart ${avg(spread[reg])} pts`);
-  const list = [...chrono].reverse().map(g => (ckSet.has(g)
+  const list = [...chrono, ...shells].sort((a, b) => a.startedAt - b.startedAt).reverse().map(g => (ckSet.has(g)
     ? { id: g.id, at: g.startedAt, startScore: 'CRICKET', kind: 'cricket', winner: cricketWinner(g), players: g.config.players, abandoned: !!g.abandoned }
     : { id: g.id, at: g.startedAt, startScore: g.config.startScore, kind: 'x01', winner: gameWinner(g), players: g.config.players, abandoned: !!g.abandoned }));
   return { start: chrono.length ? chrono[0].startedAt : null, end: chrono.length ? chrono[chrono.length - 1].startedAt : null, games: chrono.length, ckGames: ck.length,

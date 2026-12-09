@@ -314,7 +314,7 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     // Dates : jj/mm partout (records, séances, volées), jamais « déc. » ni « HIER ».
     const body = await page.innerText('.spx');
     assert.doesNotMatch(body, /\b(janv|févr|avr|juil|sept|oct|nov|déc)\.|HIER|AUJ\./i);
-    assert.match(await page.innerText('.sx-fold[data-fold="sp-prev"] .sx-fold >> nth=0'), /(Lun|Mar|Mer|Jeu|Ven|Sam|Dim)\. \d\d\/\d\d/);
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-prev"] .sx-fold >> nth=0'), /(Lun|Mar|Mer|Jeu|Ven|Sam|Dim)\. \d\d\/\d\d[\s\S]*\d\d:\d\d/i);
     // « voir SCORE » ouvre le bloc Score.
     await page.evaluate(() => document.querySelector('[data-act="sx-fold"][data-arg="sp-score"]').click());
     assert.equal(await page.locator('[data-act="sp-goto"][data-arg="sp-score"]').count(), 1);

@@ -7,7 +7,7 @@
 //   #/stats/entrainement    → #/tableau/e (jusqu'aux nouveaux écrans de Stats › Entraînement)
 //   #/stats/essai           banc d'essai du socle : filtres, feuille, sélecteur de joueur, bloc replié (sommaire et tests)
 //   #/stats/<joueur>        ancien lien : renvoyé vers #/stats/parties, ce joueur choisi (redirects.js)
-import { allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
+import { store, allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
 import { go, backFrom } from '../nav.js';
 import { stateOf } from '../../engine/index.js';
@@ -15,6 +15,7 @@ import { countedTrainings } from '../../engine/training.js';
 import { sessionTitle } from './training.js';
 import { statsPartiesScreen } from './statsparties.js';
 import { groupSessions } from '../../engine/statsparties.js';
+import { cricketSoireeMap } from '../../engine/soiree.js';
 import { sessionBannerHtml } from '../session-banner.js';
 import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer, setPickedPlayer } from '../statsui.js';
 
@@ -33,7 +34,7 @@ export function dayWord(ms, now = Date.now()) {
 
 /** Texte de la dernière séance de parties (une soirée, ou les parties d'un même jour décalé de 6 h : le regroupement de Stats › Parties) : « Hier · 4 parties de 301 » et « 3 victoires pour toi ». */
 export function partiesSummary(pid, games, ckGames, now = Date.now()) {
-  const d = groupSessions([...games, ...ckGames], pid)[0];
+  const d = groupSessions([...games, ...ckGames], pid, cricketSoireeMap(store.games, store.ckGames))[0];
   if (!d) return null;
   const kinds = [...new Set(d.games.map(g => (g.config.game === 'cricket' ? 'Cricket' : String(g.config.startScore))))];
   const n = d.games.length;

@@ -43,7 +43,7 @@ test('stats contextuelles : X01 solo, exercice à cible, multijoueur', { skip, t
     assert.doesNotMatch(t, /FORME DU SOIR/);
     assert.match(t, /dernière séance/i);
     assert.match(t, /FACE À MES AMIS/);
-    assert.equal(await page.locator('.vstab thead th').count(), 3, 'moi et un ami');
+    assert.equal(await page.locator('.vstab thead th').count(), 2, 'colonne de titres et un ami (le joueur affiché est dans les tuiles)');
     t = await text('v78-soiree-dash-tout');
     assert.match(t, /forme du soir [▲▼=]/);
     assert.deepEqual(errors, []);

@@ -40,6 +40,26 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
     // « Toutes les parties » : un seul accès à l'historique complet.
     assert.equal(await page.locator('.spx a[href="#/historique"]').count(), 1);
 
+    // Avec un ami présent (0.28.1) : le tableau « Face à mes amis » ne reprend ni la colonne du joueur affiché (ses chiffres sont
+    // dans les tuiles), ni un taux de victoire différent de celui des tuiles ; la courbe ne donne pas une moyenne de moyennes.
+    await page.evaluate(async () => { const s = await import('/src/ui/store.js'); s.store.players.find(p => p.id === 'p2').friend = true; window.__strela.render(); });
+    await page.waitForSelector('.spx[data-player]');
+    await openAllFolds(page);
+    const shown = await page.$eval('.spx', e => e.dataset.player);
+    const shownName = await page.evaluate(async id => (await import('/src/ui/store.js')).playerById(id).name, shown);
+    const heads = await page.$$eval('.spx .vstab thead th', a => a.map(e => e.innerText.trim()).filter(Boolean));
+    assert.ok(heads.length >= 1, 'un ami dans le tableau');
+    assert.ok(!heads.includes(shownName), 'le joueur affiché n\'a pas de colonne : ses chiffres sont dans les tuiles');
+    const friendId = 'p2';
+    const expected = await page.evaluate(async id => {
+      const { store } = await import('/src/ui/store.js'); const { rankPlayers } = await import('/src/engine/ranking.js');
+      const r = rankPlayers(store.games, store.ckGames).find(x => x.id === id); return r && r.winRate !== null ? `${Math.round(r.winRate * 100)} %` : null;
+    }, friendId);
+    const vsWin = await page.$eval('.spx .vstab tr[data-k="winRate"] td', e => e.innerText.replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' '));
+    assert.equal(vsWin, expected, 'taux de victoire de l\'ami : X01 et Cricket ensemble, comme les tuiles');
+    assert.equal(await page.locator('.spx .chlegend .lg-mean').count(), 0, 'plus de « moyenne » de la courbe (≠ tuile)');
+    noDup(await pairs(page, '.spx .kpi, .spx .ktile, .spx-recs li'), 'Stats › Parties avec un ami, tous blocs ouverts');
+
     // Profil : Résumé (niveau, badges), puis la vitrine des badges (médailles, familles) : aucune paire en double.
     await show(page, { scene: 'v24-profil' });
     await page.waitForSelector('.profile .presume');

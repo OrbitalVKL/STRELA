@@ -17,7 +17,7 @@ test('table des redirections : anciennes adresses → écran de remplacement', (
   assert.equal(to('/tableau/e/p1/volees', 'p'), null, 'tableau d\'entraînement conservé (lot D)');
   // Ancien « Stats d'un joueur » et onglet Parties du profil.
   assert.deepEqual(to('/stats/p2'), { hash: '#/stats/parties', player: 'p2' });
-  assert.deepEqual(to('/stats/u%3Aab-12'), { hash: '#/stats/parties', player: 'u:ab-12' }, 'identifiant d\'ami décodé');
+  assert.deepEqual(to('/stats/u:ab-12'), { hash: '#/stats/parties', player: 'u:ab-12' }, 'identifiant d\'ami (chemin déjà décodé)');
   assert.deepEqual(to('/joueur/p3/parties'), { hash: '#/stats/parties', player: 'p3' });
   // Jusqu'au lot D.
   assert.deepEqual(to('/stats/entrainement'), { hash: '#/tableau/e', player: null });
@@ -63,6 +63,14 @@ test('anciennes adresses dans la vraie appli : on arrive sur Stats › Parties, 
       await page.waitForSelector(sel);
     }
     assert.match(await hash(page), /^#\/tableau\/e/, '#/stats/entrainement → tableau d\'entraînement (jusqu\'au lot D)');
+    // 0.28.1 : l'ancienne adresse, remplacée aussitôt, ne devient pas « l'adresse d'avant » (goBackTo ne doit pas y revenir par l'historique).
+    await page.evaluate(() => { location.hash = '#/'; });
+    await page.waitForSelector('.home2, .home');
+    await page.evaluate(x => { location.hash = x; }, `#/stats/${bravo}`);
+    await page.waitForSelector('.spx');
+    await page.evaluate(async x => { (await import('/src/ui/nav.js')).goBackTo(x); }, `#/stats/${bravo}`);
+    await page.waitForSelector('.spx');
+    assert.equal(await hash(page), '#/stats/parties', 'une ancienne adresse n\'est pas notée comme précédente');
     // Une adresse inconnue sous #/stats ne casse rien.
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await srv.close(); }

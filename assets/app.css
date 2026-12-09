@@ -2460,6 +2460,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .evsec .evd small { display: none; }
 .vstab td.vbest { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .vstab td { font-variant-numeric: tabular-nums; }
+.vstab td small { display: block; color: var(--dim); font-weight: 400; text-decoration: none; }
 .vstab { table-layout: fixed; }
 .vstab th:first-child { width: 40%; white-space: normal; overflow-wrap: anywhere; }
 .vstab thead th.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

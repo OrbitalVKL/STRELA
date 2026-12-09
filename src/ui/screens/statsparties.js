@@ -10,7 +10,8 @@ import { store, playerById, allGames, allCkGames } from '../store.js';
 import { esc, ico, topBar, avg, pct, int, plural } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { backFrom, refresh } from '../nav.js';
-import { playerStats } from '../../engine/stats.js';
+import { playerStats, isShell } from '../../engine/stats.js';
+import { cricketSoireeMap } from '../../engine/soiree.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
 import { x01Sources, x01Indicators } from '../../engine/indicators.js';
 import { applyFilters } from '../../engine/statsfilter.js';
@@ -81,9 +82,10 @@ function winnerLine(session, pid) {
   const names = w.ids.map(id => `${id === pid ? star : ''}${esc(playerById(id).name)}`).join(', ');
   return `<b class="red">${names}</b> · ${w.wins} sur ${rows.length}${w.tie ? ' chacun' : ''}`;
 }
-function sessionMeta(s, pid) {
+/** `day` : écrire le jour avant la plage horaire (la dernière séance) ; dans une séance précédente, le titre du bloc le donne déjà. */
+function sessionMeta(s, pid, day = true) {
   const range = s.games.length > 1 || s.end > s.at ? `${hhmm(s.at)} → ${hhmm(s.end)}` : hhmm(s.at);
-  return `<div class="meta"><span><b>${fullDay(s.at)}</b> ${range}</span><span>${kindsText(s.games)}${s.soiree ? ' · soirée' : ''}</span></div>
+  return `<div class="meta"><span>${day ? `<b>${fullDay(s.at)}</b> ` : '<b>'}${range}${day ? '' : '</b>'}</span><span>${kindsText(s.games)}${s.soiree ? ' · soirée' : ''}</span></div>
     <div class="meta spx-win"><span>Vainqueur : ${winnerLine(s, pid)}</span></div>
     ${s.soiree && store.games.some(g => g.soiree === s.soiree) ? `<a class="btn ghost spx-soi" href="#/soiree/${esc(s.soiree)}">${ico('glass')} TABLEAU DE BORD DE LA SOIRÉE</a>` : ''}`;
 }
@@ -108,7 +110,7 @@ function previous(sessions, pid) {
     const rows = d.sessions.flatMap(s => s.games.map((g, i) => gameRow(g, pid, i + 1)));
     const w = sessionWinner(rows);
     const sum = `${plural(games.length, 'partie', 'parties')}${w ? ` · ${w.ids.map(id => playerById(id).name).join(', ')}` : ''}`;
-    const body = d.sessions.map(s => `${sessionMeta(s, pid)}${sessionTable(s, pid)}`).join('');
+    const body = d.sessions.map(s => `${sessionMeta(s, pid, false)}${sessionTable(s, pid)}`).join('');
     return detailFold(`sp-j-${d.day}`, fullDay(d.at), sum, body);
   };
   const more = days.length > shown.length ? `<button type="button" class="btn ghost spx-more" data-act="sp-more">VOIR PLUS (${days.length - shown.length})</button>` : '';
@@ -283,13 +285,13 @@ function chartPartBlock(games, pid, st) {
   return detailFold('sp-courbe-partie', 'Courbe partie par partie', 'tous les chiffres, zoom, comparaison', body);
 }
 /** Les chiffres qui se comparent, ce joueur et ses amis liés. */
-function versusBlock(allGamesOfFilters, pid) {
-  const v = versusBody(allGamesOfFilters, pid);
+function versusBlock(allGamesOfFilters, pid, ckGames) {
+  const v = versusBody(allGamesOfFilters, pid, ckGames);
   return v ? detailFold('sp-versus', v.title, v.summary, v.body) : '';
 }
 /** Toutes les parties : l'historique complet (soirées, filtres, regrouper en soirée, supprimer), avec les parties de tous les joueurs. */
 function allGamesBlock() {
-  const n = store.games.length + store.ckGames.length;
+  const n = [...store.games, ...store.ckGames].filter(g => !isShell(g)).length;
   if (!n) return '';
   return detailFold('sp-toutes', 'Toutes les parties', plural(n, 'partie', 'parties'), `<p class="note">Les parties de tous les joueurs, rangées par soirée ou par jour : filtres, regrouper des parties en soirée, tableau de bord d'une soirée, suppression.</p>
     <a class="btn ghost" href="#/historique">${ico('history')} OUVRIR L'HISTORIQUE COMPLET</a>`);
@@ -321,13 +323,15 @@ export function statsPartiesScreen() {
   if (!games.length && !ckGames.length) {
     return `<div class="screen spx">${top}<div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${statsFilterBar()}${note}${emptyState(p, f, mineAll.length > 0)}<div class="spx-details">${allGamesBlock()}</div></div>${sheets}</div>`;
   }
-  const sessions = groupSessions([...games, ...ckGames], pid);
+  // Le Cricket est rattaché aux soirées comme au tableau de bord et à l'Historique (engine/soiree.js).
+  const soireeOf = cricketSoireeMap(store.games, store.ckGames);
+  const sessions = groupSessions([...games, ...ckGames], pid, soireeOf);
   const last = sessions[0];
   const cricketMode = f.start === 'cricket';
   // Habitude : mêmes filtres de départ et de source, mais pas de filtre de période ; la séance affichée en est exclue (engine/statsparties.js).
   const past = applyFilters(allGames(), allCkGames(), { ...f, period: 'tout' }, pid);
   const mine = list => list.filter(g => g.config.players.includes(pid));
-  const figs = keyFigures({ games, ckGames, habitGames: mine(past.games), habitCkGames: mine(past.ckGames), pid, start: f.start });
+  const figs = keyFigures({ games, ckGames, habitGames: mine(past.games), habitCkGames: mine(past.ckGames), pid, start: f.start, soireeOf });
   const keyInfo = infoToggle('sp-i-cles', `La grande valeur porte sur les parties des filtres de l'écran. Dessous : la dernière séance comparée à ton habitude (▲ mieux, ▼ moins bien), puis l'habitude elle-même. Un appui ouvre la fiche du chiffre.${cricketMode ? ' Au filtre Cricket, ce sont les chiffres du Cricket.' : f.start === 'tous' ? ' Victoires : X01 et Cricket ensemble ; les autres chiffres : le X01.' : ' Départ choisi : le X01 de ce départ seulement.'}`, { title: 'Chiffres clés' });
   const habInfo = infoToggle('sp-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
   const curveInfo = infoToggle('sp-i-courbe', `Chaque point est une séance (une soirée, ou les parties d'un même jour) : ${cricketMode ? 'le MPR de ses parties de Cricket' : 'la moyenne / 3 fl. de ses parties de X01'}. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la soirée, ou la première partie de la séance (pour un ami : toujours la première partie).`, { title: 'Courbe' });
@@ -335,7 +339,7 @@ export function statsPartiesScreen() {
   const ind = x01Indicators(x01Sources('p', { games }, pid), pid);
   const x01Details = cricketMode ? [] : [scoreBlock(games, pid, st, ind), precisionBlock(st), finishBlock(st, ind), defisBlock(games, pid), drinksBlockUi(games, pid)];
   // Au filtre Cricket, les tuiles portent déjà tous les chiffres du bloc Cricket : il ne revient pas.
-  const details = [...x01Details, cricketMode ? '' : chartPartBlock(games, pid, st), cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), cricketMode ? '' : versusBlock(flt.games, pid), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p), allGamesBlock()].join('');
+  const details = [...x01Details, cricketMode ? '' : chartPartBlock(games, pid, st), cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), cricketMode ? '' : versusBlock(flt.games, pid, f.start === 'tous' ? flt.ckGames : []), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p), allGamesBlock()].join('');
   const curveTitle = cricketMode ? 'MPR par séance' : 'Moyenne par séance';
   return `<div class="screen spx" data-player="${esc(pid)}">${top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${statsFilterBar()}${note}
