@@ -110,21 +110,19 @@ test('filterByStart au handicap : départ du joueur demandé, sinon celui de la 
   assert.equal(filterByStart([g], 'abc').length, 1, 'valeur non numérique : tout garder');
 });
 
-test('records : une partie à 101 ou 201 ne bat ni manche courte, ni moyenne, ni meilleur départ', () => {
+test('records : une partie à 101 ou 201 compte comme les autres (0.28.1, demande du 09/12)', () => {
   const mk = (id, startedAt, start, darts) => ({ id, startedAt, endedAt: startedAt + 1, config: cfg(start, { players: ['A'] }), darts: ds(darts), validated: 9, abandoned: false });
   const long = mk('g1', 1000, 501, 'T20 T20 T20  T20 T20 T20  T20 T20 T20  T20 T20 S1  D20 D20 D20  S1 S1 S1  T1 T1 D1');
-  const g501 = mk('g2', 2000, 301, 'T20 T20 S20  T20 T20 D20');
+  const g301 = mk('g2', 2000, 301, 'T20 T20 S20  T20 T20 D20');
   const g101 = mk('g3', 3000, 101, 'T20 T11 D4');
-  const x = x01Indicators(x01Sources('p', { games: [long, g501, g101].filter(g => { try { computeState(g.config, g.darts); return true; } catch (e) { return false; } }) }, 'A'), 'A');
-  assert.notEqual(x.shortestLeg && x.shortestLeg.ref.id, 'g3');
-  assert.notEqual(x.bestAverage && x.bestAverage.ref.id, 'g3');
-  assert.notEqual(x.bestFirst9 && x.bestFirst9.ref.id, 'g3');
+  const x = x01Indicators(x01Sources('p', { games: [long, g301, g101] }, 'A'), 'A');
+  assert.equal(x.shortestLeg && x.shortestLeg.ref.id, 'g3', 'manche la plus courte : le 101 en 3 fléchettes');
+  assert.equal(x.shortestLeg.value, 3);
   const seul = x01Indicators(x01Sources('p', { games: [g101] }, 'A'), 'A');
-  assert.equal(seul.shortestLeg, null);
-  assert.equal(seul.bestAverage, null);
-  assert.equal(seul.bestFirst9, null);
-  assert.ok(seul.bestVisit, 'la meilleure volée compte toujours');
+  assert.ok(seul.shortestLeg, 'manche courte');
+  assert.ok(seul.bestAverage, 'moyenne');
+  assert.ok(seul.bestFirst9, 'meilleur départ');
   const hand = mk('g4', 4000, 501, 'T20 T11 D4');
   hand.config = { ...hand.config, starts: [101] };
-  assert.equal(x01Indicators(x01Sources('p', { games: [hand] }, 'A'), 'A').shortestLeg, null, 'handicap : départ du joueur à 101');
+  assert.equal(x01Indicators(x01Sources('p', { games: [hand] }, 'A'), 'A').shortestLeg.value, 3, 'handicap : départ du joueur à 101 compte aussi');
 });

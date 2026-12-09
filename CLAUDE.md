@@ -249,6 +249,12 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
+## État (version 0.28.1 : records sur toutes les parties)
+
+- **0.28.1** (09/12) : demande de Guillaume, la règle du lot F « records seulement sur départ ≥ 301 » est annulée : manche la
+  plus courte, meilleure moyenne et meilleur départ comptent toutes les parties (101, 201, handicap compris).
+  `countsForRecords` / `RECORD_MIN_START` retirés (x01.js, indicators.js, records.js, badges.js). Aucune migration.
+
 ## État (version 0.28.0 : lot C4a — la soirée alignée sur le glossaire)
 
 - **0.28.0** : tableau de bord, rapport et résumé de soirée lisent glossaire et indicateurs (`soireeModel` ← `x01Indicators` /
