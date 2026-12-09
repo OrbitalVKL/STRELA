@@ -252,6 +252,13 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
+## État (version 0.30.1 : retour dans les Stats)
+
+- **0.30.1** (09/12) : demande de Guillaume, le retour depuis Stats › Parties ou Stats › Entraînement ne ramène plus à l'accueil.
+  Toutes les Stats (`#/stats…`) forment une seule famille de nav.js avec leur arbre (`statsKey`, `statsParent`, `statsBack`, docs/interface.md « Version 0.30.1 ») :
+  l'écran d'entrée dans les Stats revient d'où on l'a ouvert (sauf l'accueil), sinon on remonte d'un cran (Exercices / Parties solo →
+  Stats › Entraînement → #/stats → d'où les Stats ont été ouvertes). Test : tests/retour-stats-parcours.test.js. Aucune migration.
+
 ## État (version 0.30.0 : Armurerie v2, la fléchette pièce par pièce)
 
 - **0.30.0** (09/12) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/armurerie/maquettes/). Spécification et
