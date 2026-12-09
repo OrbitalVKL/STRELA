@@ -8,8 +8,8 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
 | B Moteur unique | 0.27.0 | fait, publié | PR 57 |
 | F Départs 101/201 | 0.27.1 | fait, publié | PR 58 |
 | C1 Stats › Parties (entrée, filtres, écran joueur) | 0.27.2 | fait, publié | PR 59 |
-| C2 résumé de partie, séances d’amis | 0.27.3 | codé, revu | PR 60 |
-| C3 clôture auto + bandeau | 0.27.4 | codé (tests verts), à relire | |
+| C2 résumé de partie, séances d’amis | 0.27.3 | fait, publié | PR 60 |
+| C3 clôture auto + bandeau | 0.27.4 | fait, publié (3 revues) | PR 60 |
 | C4 soirée + ménage | 0.28.0 | à faire | |
 | D Stats › Entraînement | 0.29.0 | à faire | |
 
@@ -24,3 +24,5 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
   1. Finir les corrections de la revue C2 (agent codeur a195ef2… interrompu ; dernier constat : « X01 dartsToFinish utilise encore avg, passer à fin » dans src/engine/resume.js) : voir la liste dans le journal du 09/12 plus haut (double échappement Cricket, tuiles Cricket par manche/mode, doublons Fléchettes pour finir / blocs Joueurs-Classement / « n volées », tuile non liée si joueur hors statsPlayers, cache playerStats, titre « Tour par tour » unique, joueur par défaut du contexte, phrase 3e personne, abandon sans flèche, entiers sans décimale, étoile hors ellipse, date Cricket jj/mm).
   2. Finir les corrections de la revue C3 (agent codeur af0e9a0… interrompu) — BLOQUANT B1 : verres d'une partie en cours vide perdus à la clôture auto ; I1 verres hors partie sans partie hôte ; I2 relire la base avant de clore (deux onglets) ; I3/I4 retirer boutons « SOIRÉE/ENTRAÎNEMENT EN COURS » de home2 au profit du bandeau + pas de nombre de parties dans le bandeau sur Stats ; m1 resaveAll, m2 activeAt soirée, m3 Cricket d'ami, m4 redessin séance vide, m5 setChanges au ROUVRIR, m6 compte du bandeau, m8 REMPLACER TOUT vide autoNotices. Tests de reproduction : /tmp/.../scratchpad/head/tests-repro/repro.test.js (peut avoir disparu : les réécrire).
   3. `node --test` vert, push, PR (0.27.4, lots C2+C3), CI verte, fusion. Puis C4 (soirée alignée glossaire + ménage des anciens écrans + redirections + Profil = identité), puis lot D (0.29.0), puis message final.
+
+- 09/12 : C2 + C3 fusionnés (PR 60, 0.27.4) après 3 revues ; les points 23-26 ci-dessus sont soldés. C4 (0.28.0) démarre.
