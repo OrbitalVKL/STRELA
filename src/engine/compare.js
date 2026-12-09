@@ -213,15 +213,20 @@ function trainingsOf(trainings, pid, f, now) {
  * « tout » : de la première séance du joueur (toute période) à maintenant. Toujours au moins 1 semaine ; null sans séance.
  */
 export function sessionsPerWeek(trainings, pid, filters, now = Date.now()) {
-  const f = trainFilters(filters);
-  const n = dayGroups(trainingsOf(trainings, pid, f, now)).length;
+  const n = dayGroups(trainingsOf(trainings, pid, trainFilters(filters), now)).length;
   if (!n) return null;
+  return n / weeksOf(trainings, pid, filters, now);
+}
+
+/** Durée retenue en semaines (au moins 1) : 7 j = 1 ; 30 j ; plage ; « tout » = de la première séance du joueur à maintenant. */
+export function weeksOf(trainings, pid, filters, now = Date.now()) {
+  const f = trainFilters(filters);
   let span;
   if (f.period === '7j') span = WEEK;
   else if (f.period === '30j') span = 30 * 86400e3;
   else if (typeof f.period === 'object') span = f.period.to - f.period.from;
-  else { const all = trainingsOf(trainings, pid, { ...f, period: 'tout' }, now); span = now - all[0].startedAt; }
-  return n / Math.max(1, span / WEEK);
+  else { const all = trainingsOf(trainings, pid, { ...f, period: 'tout' }, now); span = all.length ? now - all[0].startedAt : 0; }
+  return Math.max(1, span / WEEK);
 }
 
 /** Nombre de séances (jours) du joueur sur la période : sert aux cases joueur et à la feuille de choix. */
@@ -244,18 +249,20 @@ export function compareTraining({ trainings = [], a, b, filters = {}, now = Date
   const mk = (defs, va, vb) => defs.map(d => makeRow(d, va[d.key], vb[d.key])).filter(r => r.a !== null || r.b !== null);
   const aimValues = x => ({ precision: cm(x.prec), hitRate: x.rate, spread: cm(x.spread) });
   const families = [];
-  const push = (key, title, rows) => {
+  const push = (key, title, rows, detail = false) => {
     if (!rows.length) return;
-    families.push({ key, title, rows, score: [rows.filter(r => r.winner === 'a').length, rows.filter(r => r.winner === 'b').length] });
+    families.push({ key, title, rows, ...(detail ? { detail: true } : {}), score: [rows.filter(r => r.winner === 'a').length, rows.filter(r => r.winner === 'b').length] });
   };
 
   // Exercices faits par les deux, du plus pratiqué à deux au moins pratiqué.
   const count = (r, k) => r.ex.filter(s => s.exercise === k).length;
   const common = EXERCISE_KEYS.filter(k => count(ra, k) && count(rb, k)).sort((p, q) => (count(ra, q) + count(rb, q)) - (count(ra, p) + count(rb, p)));
   const only = (r, keys) => r.ex.filter(s => keys.includes(s.exercise));
-  push('exercises', 'EXERCICES', mk(COMPARE_TRAINING.exercise, aimValues(aimOf(only(ra, common))), aimValues(aimOf(only(rb, common)))));
+  // Un seul exercice commun : pas d'agrégat (il répéterait la famille de l'exercice et doublerait le score).
+  // Plusieurs : l'agrégat compte dans le verdict, les familles par exercice sont du détail (`detail: true`, hors score).
+  if (common.length > 1) push('exercises', 'EXERCICES', mk(COMPARE_TRAINING.exercise, aimValues(aimOf(only(ra, common))), aimValues(aimOf(only(rb, common)))));
   for (const k of common.slice(0, MAX_EXERCISE_FAMILIES)) {
-    push(`ex-${k}`, String((EXERCISES[k] || EXERCISES.libre).name).toUpperCase(), mk(COMPARE_TRAINING.exercise, aimValues(aimOf(only(ra, [k]))), aimValues(aimOf(only(rb, [k])))));
+    push(`ex-${k}`, String((EXERCISES[k] || EXERCISES.libre).name).toUpperCase(), mk(COMPARE_TRAINING.exercise, aimValues(aimOf(only(ra, [k]))), aimValues(aimOf(only(rb, [k])))), common.length > 1);
   }
 
   // X01 solo : « fléchettes pour finir » seulement si toutes leurs parties ont le même départ.
@@ -265,14 +272,17 @@ export function compareTraining({ trainings = [], a, b, filters = {}, now = Date
   if (ra.x01.length || rb.x01.length) push('x01', 'X01 SOLO', mk(COMPARE_TRAINING.x01, xv(ra), xv(rb)));
   const cv = r => { const i = indicatorsOf(r.ck, 'cricket', r.pid); return { mpr: i.mpr, ckBestVisit: i.bestVisit ? i.bestVisit.value : null }; };
   if (ra.ck.length || rb.ck.length) push('cricket', 'CRICKET SOLO', mk(COMPARE_TRAINING.cricket, cv(ra), cv(rb)));
-  push('rhythm', 'RÉGULARITÉ', mk(COMPARE_TRAINING.rhythm,
-    { sessionsPerWeek: sessionsPerWeek(trainings, a, f, now) }, { sessionsPerWeek: sessionsPerWeek(trainings, b, f, now) }));
+  // Régularité : pas montrée quand la durée retenue est exactement une semaine (elle répéterait le nombre de séances).
+  if (weeksOf(trainings, a, f, now) !== 1 || weeksOf(trainings, b, f, now) !== 1) {
+    push('rhythm', 'RÉGULARITÉ', mk(COMPARE_TRAINING.rhythm,
+      { sessionsPerWeek: sessionsPerWeek(trainings, a, f, now) }, { sessionsPerWeek: sessionsPerWeek(trainings, b, f, now) }));
+  }
 
-  const score = families.reduce((s, x) => [s[0] + x.score[0], s[1] + x.score[1]], [0, 0]);
+  const score = families.filter(x => !x.detail).reduce((s, x) => [s[0] + x.score[0], s[1] + x.score[1]], [0, 0]);
 
   // Courbe : précision par séance (exercices) si les deux en ont, sinon la moyenne des parties X01 solo.
   const withHref = pts => pts.map(p => ({ at: p.at, v: p.v, href: `#/entrainement/seance/${p.id}` }));
-  const pa = dayCurve(ra.ex, 'prec').map(p => ({ ...p, v: p.v / 10 })), pb = dayCurve(rb.ex, 'prec').map(p => ({ ...p, v: p.v / 10 }));
+  const pa = dayCurve(only(ra, common), 'prec').map(p => ({ ...p, v: p.v / 10 })), pb = dayCurve(only(rb, common), 'prec').map(p => ({ ...p, v: p.v / 10 }));
   let curve;
   if (pa.length && pb.length) curve = { kind: 'prec', a: withHref(pa), b: withHref(pb) };
   else {
@@ -280,5 +290,5 @@ export function compareTraining({ trainings = [], a, b, filters = {}, now = Date
     curve = xa.length && xb.length ? { kind: 'avg', a: withHref(xa), b: withHref(xb) } : { kind: null, a: [], b: [] };
   }
   const summary = r => ({ sessions: r.sessions, exercises: r.ex.length, solo: r.x01.length + r.ck.length });
-  return { space: 'e', a: summary(ra), b: summary(rb), families, score, decided: score[0] + score[1], curve };
+  return { space: 'e', a: summary(ra), b: summary(rb), x01Start: starts.size === 1 ? [...starts][0] : null, families, score, decided: score[0] + score[1], curve };
 }

@@ -280,13 +280,12 @@ const cmpT = (over = {}) => compareTraining({ trainings: tt, a: 'A', b: 'B', fil
 
 test('entraînement : seuls les exercices faits par les deux sont comparés', () => {
   const r = cmpT();
-  const f = r.families.find(x => x.key === 'exercises');
-  assert.ok(f);
+  assert.ok(!r.families.some(x => x.key === 'exercises'), 'un seul exercice commun : pas d\'agrégat');
   // Bull (A seul) et Tour de l'horloge (B seul) n'entrent pas : seulement le groupement.
   const a = aimOf(exerciseSessions(tt, 'A', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
   const b = aimOf(exerciseSessions(tt, 'B', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
-  assert.equal(trow(r, 'exercises', 'hitRate').a, a.rate);
-  assert.equal(trow(r, 'exercises', 'hitRate').b, b.rate);
+  assert.equal(trow(r, 'ex-groupement', 'hitRate').a, a.rate);
+  assert.equal(trow(r, 'ex-groupement', 'hitRate').b, b.rate);
   assert.equal(b.n, 2, 'la séance de B mise de côté n\'est pas comptée');
   assert.deepEqual(r.families.filter(x => x.key.startsWith('ex-')).map(x => x.key), ['ex-groupement'], 'une famille par exercice commun');
   assert.equal(r.families.find(x => x.key === 'ex-groupement').title, 'GROUPEMENT');
@@ -294,14 +293,14 @@ test('entraînement : seuls les exercices faits par les deux sont comparés', ()
 
 test('entraînement : précision et groupement en cm, sens ↓ (le plus petit gagne)', () => {
   const r = cmpT();
-  const p = trow(r, 'exercises', 'precision');
+  const p = trow(r, 'ex-groupement', 'precision');
   const a = aimOf(exerciseSessions(tt, 'A', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
   const b = aimOf(exerciseSessions(tt, 'B', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
   assert.equal(p.fmt, 'cm');
   assert.equal(p.dir, -1);
   assert.ok(Math.abs(p.a - a.prec / 10) < 1e-9 && Math.abs(p.b - b.prec / 10) < 1e-9);
   assert.equal(p.winner, Math.round(p.a * 10) < Math.round(p.b * 10) ? 'a' : Math.round(p.a * 10) > Math.round(p.b * 10) ? 'b' : null);
-  assert.equal(trow(r, 'exercises', 'hitRate').winner, 'a', 'dans la cible : sens ↑');
+  assert.equal(trow(r, 'ex-groupement', 'hitRate').winner, 'a', 'dans la cible : sens ↑');
   assert.equal(gapText({ winner: 'a', gap: 1.5, fmt: 'cm' }, 'Alice', 'Bob'), 'A. +1,5 cm');
 });
 
@@ -324,7 +323,7 @@ test('entraînement : séances mises de côté exclues, période appliquée', ()
   const hr = exerciseSessions(tt, 'A', { period: '7j' }, { now: NOON }).filter(s => s.exercise === 'groupement');
   assert.equal(hr.length, 2, 'a1 (6 jours) reste dans les 7 jours');
   const narrow = cmpT({ filters: { period: { from: NOON - 4 * DAY, to: NOON } } });
-  assert.equal(trow(narrow, 'exercises', 'hitRate').a, 8 / 9, 'seule la séance du jour -3 de A reste');
+  assert.equal(trow(narrow, 'ex-groupement', 'hitRate').a, 8 / 9, 'seule la séance du jour -3 de A reste');
 });
 
 test('entraînement : séances par semaine (séances ÷ semaines de la période)', () => {
@@ -337,7 +336,7 @@ test('entraînement : séances par semaine (séances ÷ semaines de la période)
   const old = [trn('o1', NOON - 14 * DAY, 'A', 'bull', 3), trn('o2', NOON - 7 * DAY, 'A', 'bull', 3)];
   assert.equal(sessionsPerWeek(old, 'A', {}, NOON), 1);
   assert.equal(sessionsPerWeek(old, 'Z', {}, NOON), null, 'aucune séance : pas de valeur');
-  const r = cmpT();
+  const r = cmpT({ filters: { period: '30j' } });
   assert.equal(trow(r, 'rhythm', 'sessionsPerWeek').dir, 1);
   assert.equal(trow(r, 'rhythm', 'sessionsPerWeek').fmt, 'dec1');
 });
@@ -347,10 +346,55 @@ test('entraînement : un joueur sans séance, courbe, forme du résultat', () =>
   assert.equal(r.b.sessions, 0);
   assert.equal(r.curve.kind, null);
   const full = cmpT();
-  assert.deepEqual(Object.keys(full).sort(), ['a', 'b', 'curve', 'decided', 'families', 'score', 'space']);
+  assert.deepEqual(Object.keys(full).sort(), ['a', 'b', 'curve', 'decided', 'families', 'score', 'space', 'x01Start']);
   assert.equal(full.a.sessions, 3);
   assert.equal(full.b.sessions, 2);
   assert.equal(full.curve.kind, 'prec');
   assert.ok(full.curve.a.every(p => p.href.startsWith('#/entrainement/seance/')));
   assert.equal(full.decided, full.score[0] + full.score[1]);
+});
+
+// Corrections de relecture (0.32.0)
+test('entraînement : un seul exercice commun, pas de famille EXERCICES, score sans doublon', () => {
+  const t = [trn('a1', NOON - 3 * DAY, 'A', 'groupement', 8), trn('b1', NOON - 2 * DAY, 'B', 'groupement', 3)];
+  const r = compareTraining({ trainings: t, a: 'A', b: 'B', filters: {}, now: NOON });
+  assert.ok(!r.families.some(f => f.key === 'exercises'));
+  const f = r.families.find(x => x.key === 'ex-groupement');
+  assert.ok(f && !f.detail);
+  assert.deepEqual(r.score, [3, 0]);
+  assert.equal(r.decided, 3);
+});
+
+test('entraînement : plusieurs exercices communs, l\'agrégat compte, les exercices en détail non', () => {
+  const t = [trn('a1', NOON - 3 * DAY, 'A', 'groupement', 8), trn('b1', NOON - 2 * DAY, 'B', 'groupement', 3),
+    trn('a2', NOON - 3 * DAY, 'A', 'bull', 8), trn('b2', NOON - 2 * DAY, 'B', 'bull', 3)];
+  const r = compareTraining({ trainings: t, a: 'A', b: 'B', filters: {}, now: NOON });
+  const agg = r.families.find(f => f.key === 'exercises');
+  assert.ok(agg && !agg.detail);
+  const det = r.families.filter(f => f.key.startsWith('ex-'));
+  assert.equal(det.length, 2);
+  assert.ok(det.every(f => f.detail === true && f.score[0] + f.score[1] > 0), 'résumé « a – b » gardé');
+  assert.deepEqual(r.score, agg.score, 'seul l\'agrégat compte (ni X01 ni Cricket ici)');
+});
+
+test('entraînement : le départ unique du X01 solo est remonté (x01Start)', () => {
+  assert.equal(cmpT().x01Start, 301);
+  assert.equal(cmpT({ b: 'Z' }).x01Start, 301);
+  const t = [soloX01('s1', NOON - DAY, 'A', ds('S20 S20 S20')), { ...soloX01('s2', NOON - DAY, 'B', ds('S20 S20 S20')), game: { startScore: 501, outMode: 'double', legs: 1 } }];
+  assert.equal(compareTraining({ trainings: t, a: 'A', b: 'B', now: NOON }).x01Start, null, 'départs différents : rien');
+});
+
+test('entraînement : pas de régularité quand la durée retenue vaut une semaine', () => {
+  const has = r => r.families.some(f => f.key === 'rhythm');
+  assert.ok(!has(cmpT({ filters: { period: '7j' } })), '7 jours');
+  assert.ok(!has(cmpT({ filters: { period: { from: NOON - 5 * DAY, to: NOON } } })), 'plage de moins d\'une semaine');
+  assert.ok(!has(cmpT()), '« tout » depuis moins d\'une semaine');
+  assert.ok(has(cmpT({ filters: { period: '30j' } })), '30 jours : montrée');
+});
+
+test('entraînement : la courbe de précision ne compte que les exercices communs', () => {
+  const r = cmpT();
+  // A a fait groupement (a1, a2) et bull (a3) ; seul le groupement est commun : 2 points pour A, pas 3.
+  assert.equal(r.curve.kind, 'prec');
+  assert.equal(r.curve.a.length, 2);
 });

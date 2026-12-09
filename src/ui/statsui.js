@@ -7,6 +7,7 @@
 // État des filtres : réglage `statsFilters` (store.settings, dans « display » : aucune migration, valeurs par défaut).
 // Les écrans qui les utilisent mettent `statsFilterBar()` dans leur page et `filtersSheet()` + `playerSheet()` à la fin.
 import { store, saveSetting, profilePlayer, appModes } from './store.js';
+import { compareSpace } from './comparespace.js';
 import { esc, ico } from './dom.js';
 import { avatarHtml } from './avatars.js';
 import { refresh } from './nav.js';
@@ -31,7 +32,7 @@ const modeOf = ({ train = null, solo = null } = {}) => (train && train.periodOnl
 /** Remet à zéro les filtres visibles ; l'exercice et le jeu (propres à l'entraînement) restent tels quels (et, à l'entraînement, le départ et la source). */
 const cleared = (f, mode = 'parties') => (mode === 'period' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source, exercise: f.exercise, set: f.set } : mode === 'train' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : mode === 'solo' ? { ...DEFAULT_FILTERS, source: f.source, exercise: f.exercise, start: f.start === 'cricket' ? 'cricket' : 'tous' } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
 /** 0.32.0 : Stats › Comparer en mode Entraînement : seule la période se règle (comme à l'entraînement : ni départ ni source). */
-const inCompareTraining = () => { const sp = store.settings.compare && store.settings.compare.space; return here().startsWith('/stats/comparer') && (sp === 'e' || (sp !== 'p' && !appModes().soiree)); };
+const inCompareTraining = () => here().startsWith('/stats/comparer') && compareSpace() === 'e';
 /** Lot D1 : à l'entraînement (#/stats/entrainement…), les filtres sont la période, l'exercice et le jeu de fléchettes (ni départ ni source). */
 const inTrain = () => here().startsWith('/stats/entrainement');
 /** Lot D2 : sur Parties solo (#/stats/entrainement/parties), les filtres sont la période, le départ (X01, Cricket) et le jeu de fléchettes. */

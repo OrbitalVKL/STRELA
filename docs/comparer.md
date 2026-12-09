@@ -100,3 +100,11 @@ statssolo.js, indicators.js), jamais de totaux bruts.
 - **Réalisé (0.32.0)** : `compareTraining` dans engine/compare.js. `sessionsPerWeek` = séances (jours, dayGroups : exercices et parties solo) ÷ semaines de la période
   (7 j : 1 ; 30 j : 30 ÷ 7 ; plage : sa durée ; « tout » : de la première séance du joueur à aujourd'hui) ; au moins 1 semaine. « Fléchettes pour finir » n'est montrée que si toutes
   les parties X01 solo des deux ont le même départ (les filtres de départ n'existent pas ici). Sans réglage, l'espace est Entraînement si seul ce mode est allumé.
+
+### Corrections de relecture (0.32.0)
+
+- Un seul exercice commun : pas de famille EXERCICES (seulement celle de l'exercice). Plusieurs : l'agrégat compte dans le verdict, les familles `ex-*` portent `detail: true` et ne comptent pas (leur résumé « a – b » reste).
+- `compareTraining` remonte `x01Start` (départ unique des parties solo) : « Fléchettes pour finir (301) ».
+- RÉGULARITÉ absente quand la durée retenue vaut une semaine (`weeksOf`) : elle répéterait le nombre de séances.
+- Joueur b par défaut en Entraînement : le plus de séances. Sans deux joueurs en Entraînement : AJOUTER UN AMI (`#/amis`).
+- Courbe de précision limitée aux exercices communs. Espace : `compareSpace()` (src/ui/comparespace.js), bascule seulement si les deux modes sont allumés.

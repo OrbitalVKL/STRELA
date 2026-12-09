@@ -5,6 +5,7 @@
 // DUEL DIRECT (ex-écran Face-à-face), familles de critères en miroir (blocs repliés, l'écart sous chaque ligne), courbe.
 // Bascule PARTIES | ENTRAÎNEMENT (0.32.0, réglage `compare.space`) : en Entraînement, engine/compare.js › compareTraining, pas de duel ni d'ensemble.
 // Tous les chiffres viennent de engine/compare.js › comparePlayers / compareTraining ; ce fichier ne calcule rien d'autre que des longueurs de barre.
+import { compareSpace, bothSpaces } from '../comparespace.js';
 import { store, playerById, allGames, allCkGames, allTrainings, profilePlayer, saveSetting, appModes } from '../store.js';
 import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../dom.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
@@ -36,7 +37,16 @@ const together = (base, a, b) => [...base.games, ...base.ckGames].filter(g => g.
 const duelCount = (base, a, b) => { const d = duelOf(base.games, a, b, currentFilters().start); return d ? d.games.length : 0; };
 
 /** Le joueur avec qui `a` a le plus de parties communes (toutes parties, toute période), sinon le premier autre. */
-function bestPartner(a, ids) {
+function bestPartner(a, ids, space = 'p') {
+  if (space === 'e') { // Entraînement : celui qui a le plus de séances (toute période), sinon le premier autre
+    let best = null, bestN = -1;
+    for (const id of ids) {
+      if (id === a) continue;
+      const n = trainingSessionCount(allTrainings(), id, {});
+      if (n > bestN) { best = id; bestN = n; }
+    }
+    return best;
+  }
   const all = { games: allGames(), ckGames: allCkGames() };
   let best = null, bestN = -1;
   for (const id of ids) {
@@ -54,10 +64,10 @@ export function resolveCompare() {
   const me = profilePlayer();
   let a = ids.includes(raw.a) ? raw.a : (me && ids.includes(me.id) ? me.id : ids[0] || null);
   let b = ids.includes(raw.b) && raw.b !== a ? raw.b : null;
-  if (!b && a) b = bestPartner(a, ids);
+  // Espace : compareSpace() (dernier choix si les deux modes sont allumés, sinon le seul mode allumé).
+  const space = compareSpace();
+  if (!b && a) b = bestPartner(a, ids, space);
   if (!b || b === a) b = null;
-  // Espace : le dernier choisi ; sans choix, Parties — sauf si seul le mode Entraînement est allumé (la carte COMPARER ouvre alors l'entraînement).
-  const space = raw.space === 'e' || raw.space === 'p' ? raw.space : (appModes().soiree ? 'p' : 'e');
   return { a, b, together: raw.together === true, space };
 }
 /** Une comparaison a-t-elle déjà été enregistrée (et ses deux joueurs existent-ils encore) ? Pour la carte de l'entrée des Stats. */
@@ -113,7 +123,9 @@ function rowHtml(r, names, colors, startLabel) {
 function familyHtml(fam, names, colors, startLabel, pa, pb) {
   const key = `cmp-${fam.key}`;
   const defs = fam.rows.map(r => `<b>${esc(r.label)}</b> : ${esc(defOf(r.key))}`).join(' ');
-  const info = infoToggle(`cmp-i-${fam.key}`, `${defs} L'écart sous chaque ligne est celui du meilleur (« M. +6,1 »). Une égalité, ou un chiffre qui ne dit ni mieux ni moins bien, ne compte pas dans le verdict.`, { title: fam.title });
+  const extra = fam.key === 'exercises' ? ' Les chiffres mêlent les exercices communs, pondérés par les fléchettes de chacun.'
+    : fam.detail ? ' Détail d\'un exercice : il ne compte pas dans le verdict (l\'ensemble des exercices communs, lui, compte).' : '';
+  const info = infoToggle(`cmp-i-${fam.key}`, `${defs}${extra} L'écart sous chaque ligne est celui du meilleur (« M. +6,1 »). Une égalité, ou un chiffre qui ne dit ni mieux ni moins bien, ne compte pas dans le verdict.`, { title: fam.title });
   const head = info.wrap(`<div class="cmp-fhead"><span>Critères gagnés <b class="cmp-sq" style="--c:${colors.a}"></b> <b>${fam.score[0]}</b> – <b>${fam.score[1]}</b> <b class="cmp-sq cmp-sqb" style="--c:${colors.b}"></b></span>${info.btn}</div>`);
   const rows = fam.rows.map(r => rowHtml(r, names, colors, startLabel)).join('');
   return detailFold(key, fam.title, `${fam.score[0]} – ${fam.score[1]}`, `${head}${rows}`);
@@ -124,7 +136,7 @@ function verdictHtml(res, pa, pb, colors) {
   const [na, nb] = res.score;
   const lead = na > nb ? 'a' : nb > na ? 'b' : null;
   const head = lead ? `${esc((lead === 'a' ? pa : pb).name.toUpperCase())} DEVANT` : 'ÉGALITÉ';
-  const won = res.families.flatMap(f => f.rows.filter(r => r.winner === lead).map(r => shortLabel(r.key).toLowerCase()));
+  const won = res.families.filter(f => !f.detail).flatMap(f => f.rows.filter(r => r.winner === lead).map(r => shortLabel(r.key).toLowerCase()));
   const shown = won.slice(0, 6).join(', ') + (won.length > 6 ? ` et ${won.length - 6} autre${won.length - 6 > 1 ? 's' : ''}` : '');
   const text = res.decided
     ? `Sur ${res.decided} critères où l'un fait mieux que l'autre.${lead ? ` ${esc((lead === 'a' ? pa : pb).name)} devant : ${esc(shown)}.` : ' Autant de chaque côté.'}`
@@ -181,10 +193,10 @@ const abandonedFold = (f, pa, pb) => (f.abandoned.length ? detailFold('cmp-aband
 // ------------------------------------------------------------------ courbe à deux lignes
 const CURVE_PARTIES = { title: 'Moyenne / 3 fl. par séance', unit: 'moy. / séance', aria: 'Moyenne par séance', none: 'Il faut au moins deux séances au total avec du X01 pour tracer la courbe.', fmt: avg,
   info: 'Chaque point est une séance (une soirée, ou les parties d\'un même jour) : la moyenne / 3 fl. de ses parties de X01. Les 7 dernières séances de chacun, sur le même axe du temps. Carrés pour le premier joueur, ronds pour le second. Un appui ouvre la soirée, ou la première partie de la séance.' };
-const CURVE_PREC = { title: 'Précision par séance', unit: 'cm / séance', aria: 'Précision par séance', none: 'Il faut au moins deux séances au total, avec un exercice ou du X01 solo des deux côtés, pour tracer la courbe.', fmt: v => `${avg(v)} cm`,
-  info: 'Chaque point est une séance (les exercices d\'une même journée) : l\'écart moyen à la cible visée, en cm ; plus c\'est bas, plus c\'est précis. Les 7 dernières séances de chacun, sur le même axe du temps. Carrés pour le premier joueur, ronds pour le second. Un appui ouvre la séance.' };
+const CURVE_PREC = { title: 'Précision par séance', unit: 'cm / séance · moins = mieux', aria: 'Précision par séance', none: 'Il faut au moins deux séances au total, avec un exercice commun aux deux ou du X01 solo des deux côtés, pour tracer la courbe.', fmt: v => `${avg(v)} cm`,
+  info: 'Chaque point est une séance (les exercices communs aux deux, d\'une même journée) : l\'écart moyen à la cible visée, en cm ; moins = mieux. Les 7 dernières séances de chacun, sur le même axe du temps. Carrés pour le premier joueur, ronds pour le second. Un appui ouvre la séance.' };
 const CURVE_SOLO = { ...CURVE_PARTIES, title: 'Moyenne / 3 fl. par séance (X01 solo)', aria: 'Moyenne X01 solo par séance',
-  info: 'Aucun exercice commun aux deux : chaque point est une séance de parties X01 jouées seul, la moyenne / 3 fl. de ses parties. Les 7 dernières séances de chacun, sur le même axe du temps. Un appui ouvre la séance.' };
+  info: 'Pas d\'exercice commun à comparer (l\'un des deux n\'en a pas fait) : chaque point est une séance de parties X01 jouées seul, la moyenne / 3 fl. de ses parties. Les 7 dernières séances de chacun, sur le même axe du temps. Un appui ouvre la séance.' };
 function curveHtml(curve, pa, pb, colors, meta = CURVE_PARTIES) {
   const pts = { a: curve.a.slice(-7), b: curve.b.slice(-7) };
   if (pts.a.length + pts.b.length < 2) return `<p class="note spx-leg">${meta.none}</p>`;
@@ -238,20 +250,25 @@ function sheetHtml(cur) {
 }
 
 // ------------------------------------------------------------------ l'écran
-function emptyPlayers() {
-  return `<div class="screen cmps">${topBar('Comparer', statsBack())}<div class="empty"><div class="big">IL FAUT DEUX JOUEURS</div><p>Pour comparer, il faut au moins deux joueurs qui ont joué.</p>
-    <a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a></div></div>`;
+export function emptyPlayers(space = 'p') {
+  const train = space === 'e';
+  const what = train
+    ? `<p>L'entraînement appartient à ton profil et à tes amis : pour comparer, ajoute un ami qui s'entraîne.</p>
+    <a class="btn primary" href="#/amis">AJOUTER UN AMI</a>`
+    : `<p>Pour comparer, il faut au moins deux joueurs qui ont joué.</p>
+    <a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a>`;
+  return `<div class="screen cmps" data-space="${space}">${topBar('Comparer', statsBack())}<div class="empty" data-empty="joueurs"><div class="big">IL FAUT DEUX JOUEURS</div>${what}</div></div>`;
 }
 
 /** Bascule PARTIES | ENTRAÎNEMENT (réglage `compare.space`). */
-const spaceToggle = space => `<div class="seg sm cmp-seg cmp-space" role="group" aria-label="Quoi comparer">
+export const spaceToggle = space => !bothSpaces() ? '' : `<div class="seg sm cmp-seg cmp-space" role="group" aria-label="Quoi comparer">
       <button type="button" data-act="cmp-space" data-arg="p" aria-pressed="${space === 'p'}">PARTIES</button>
       <button type="button" data-act="cmp-space" data-arg="e" aria-pressed="${space === 'e'}">ENTRAÎNEMENT</button></div>`;
 
 /** Entraînement : verdict, familles en miroir, courbe ; écran vide propre si l'un des deux n'a aucune séance. */
 function trainingBody(cur, pa, pb, colors, f) {
   const res = compareTraining({ trainings: allTrainings(), a: cur.a, b: cur.b, filters: f });
-  if (!ui.seededE) { ui.seededE = true; openFold('cmp-exercises'); }
+  if (!ui.seededE && res.families.length) { ui.seededE = true; openFold(`cmp-${res.families[0].key}`); }
   const names = { a: pa.name, b: pb.name };
   const none = [[pa, res.a], [pb, res.b]].filter(([, r]) => !r.sessions).map(([p]) => p.name);
   let body;
@@ -266,7 +283,7 @@ function trainingBody(cur, pa, pb, colors, f) {
     const curve = { a: res.curve.a.map(p => ({ ...p, avg: p.v })), b: res.curve.b.map(p => ({ ...p, avg: p.v })) };
     body = `${verdictHtml(res, pa, pb, colors)}
       <div class="sec"><span>Critère par critère</span></div>
-      <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, '', pa, pb)).join('')}</div>
+      <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, res.x01Start ? String(res.x01Start) : '', pa, pb)).join('')}</div>
       <div class="sec"><span>Courbe</span></div>${res.curve.kind ? curveHtml(curve, pa, pb, colors, meta) : `<p class="note spx-leg">${CURVE_PREC.none}</p>`}`;
   }
   return { body, nA: res.a.sessions, nB: res.b.sessions };
@@ -275,7 +292,7 @@ function trainingBody(cur, pa, pb, colors, f) {
 /** #/stats/comparer. */
 export function compareScreen() {
   const cur = resolveCompare();
-  if (!cur.a || !cur.b) return emptyPlayers();
+  if (!cur.a || !cur.b) return emptyPlayers(cur.space);
   const pa = playerById(cur.a), pb = playerById(cur.b);
   if (!ui.seeded) { ui.seeded = true; openFold('cmp-score'); }
   const f = currentFilters();
