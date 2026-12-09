@@ -12,7 +12,8 @@ une séance autrement qu'en la supprimant).
 | `src/engine/training.js` | moteur pur : zones (dont simple intérieur / extérieur), cible visée, exercices, état d'une séance, analyse, messages du coach, exercice proposé, niveau, carte de chaleur |
 | `src/engine/dartsets.js` | jeux de fléchettes : listes de choix, bornes, modèles fournis, jeux de Guillaume (`SEED_SETS`), résumé |
 | `src/ui/screens/training.js` | écrans `#/entrainement` (choix), `#/entrainement/jeu` (saisie), `#/entrainement/fin`, `#/entrainement/seance/<id>` |
-| `src/ui/screens/trainstats.js` | `#/entrainement/stats` |
+| `src/ui/screens/statsentrainement.js` | Stats › Entraînement : `#/stats/entrainement`, `/exercices`, `/parties` (lots D1 et D2 ; remplace `trainstats.js` et `#/entrainement/stats`, supprimés au lot D3) |
+| `src/ui/trainexport.js` | exports FEUILLE À PARTAGER et EXPORT POUR UNE IA (bloc « Exporter » d'Exercices, lot D3) |
 | `src/ui/screens/arsenal.js` | armurerie `#/armurerie`, `#/armurerie/<id>`, `#/armurerie/nouveau[/<modèle>]` |
 | `src/ui/screens/advice.js` | conseils `#/conseils`, `#/conseils/<clé>` ; dessin de la fléchette décomposée (`dartDiagram`) |
 | `src/ui/boardinput.js` | saisie au doigt sur la cible (loupe), extraite de `screens/game.js`, commune au jeu et à l'entraînement |

@@ -114,8 +114,9 @@ test('fin de partie : comptée et envoyée dès la dernière fléchette, même l
     await page.waitForFunction(id => !!(window.__strelaCloud().sync.sent || {})[id], tr.id, { timeout: 10e3 });
     const fpt = (await sent(page))[tr.id];
     await reload(page);
-    await go(page, `#/joueur/${me.id}/entrainement`, '.trl > li.tcard');
-    assert.equal(await page.locator('.trl > li.tcard').count(), 1, 'la séance compte dans ses stats sans TERMINER');
+    // Lot D3 : Stats › Entraînement › Parties solo (l'onglet Entraînement du profil n'existe plus).
+    await go(page, '#/stats/entrainement/parties', '.sxe[data-space="parties-solo"] [data-block="derniere"] a.spx-r');
+    assert.equal(await page.locator('.sxe[data-space="parties-solo"] [data-block="derniere"] a.spx-r').count(), 1, 'la séance compte dans ses stats sans TERMINER');
     await go(page, '#/entrainement/fin', '[data-act="tr-finish"]');
     await page.click('[data-act="tr-finish"]');
     await page.waitForSelector('.trhub');

@@ -36,8 +36,8 @@ commence qu'après le choix de Guillaume.
 |---|---|---|---|
 | Accueil de l'entraînement | `#/entrainement`, training.js › trainingHub | Niveau et critères, exercice proposé, exercices (dernier score, objectif), tuiles Stats, Conseils, Armurerie, **8 dernières séances** | Séances : oui ; dernier score d'un exercice : non |
 | Fin de séance, détail | `#/entrainement/fin`, `#/entrainement/seance/<id>` | Exercices : valeur principale, dans la cible, groupement, coach, objectif, comparaison aux séances précédentes. X01 solo : moyenne, fléchettes, manches, finition, triples, doubles, meilleure volée, 100+, 9 premières, bust, défis, évolution, grille des volées. Cricket solo : MPR, marques, meilleure volée | Grille des volées : aucune volée ne s'ouvre |
-| Profil › Entraînement | `#/joueur/<id>/entrainement`, trainstats.js › trainStatsHtml | Niveau, période, source, jeu de fléchettes, exercice ; chiffres ; évolution du X01 solo ; courbe ; carte de chaleur ; tendances ; par jeu de fléchettes ; par exercice ; **liste des séances (au fond de la page)** | Séances : oui ; **points de courbe : non** (adresse calculée, jamais utilisée) ; meilleure valeur d'un exercice : non |
-| Feuille KPI | trainreport.js | Précision, groupement, dans la cible, séances, fléchettes, courbe, badges | — |
+| Profil › Entraînement (**supprimé au lot D3** : Stats › Entraînement) | `#/joueur/<id>/entrainement`, trainstats.js › trainStatsHtml | Niveau, période, source, jeu de fléchettes, exercice ; chiffres ; évolution du X01 solo ; courbe ; carte de chaleur ; tendances ; par jeu de fléchettes ; par exercice ; **liste des séances (au fond de la page)** | Séances : oui ; **points de courbe : non** (adresse calculée, jamais utilisée) ; meilleure valeur d'un exercice : non |
+| Feuille KPI | trainreport.js (bloc « Exporter » de Stats › Entraînement › Exercices depuis le lot D3) | Précision, groupement, dans la cible, séances, fléchettes, courbe, badges | — |
 | Badges d'entraînement | profil › Badges, trainhonours.js | Paliers, petits défis en séance | Palier : séance (haut) ; petit défi : séance (haut) |
 
 ### Ce qui gêne aujourd'hui
@@ -147,4 +147,4 @@ pictogramme et nom seulement, sans chiffre). Codé en 0.26.0 : docs/interface.md
   (`#/stats/parties`) ; anciennes adresses redirigées (docs/decisions-refonte-stats.md « Lot C4b »).
 - **Historique** n'est plus à l'accueil des Parties : bloc « Toutes les parties » de Stats › Parties → `#/historique` (conservé : regrouper
   en soirée, supprimer). Classement et face-à-face restent (écrans de détail, atteints depuis les blocs de Stats › Parties).
-- Séances (entraînement) et `#/tableau/e` : inchangés jusqu'au lot D.
+- Séances (entraînement) et `#/tableau/e` : inchangés jusqu'au lot D. **Lot D3 (0.29.0)** : `#/tableau/e`, `trainstats.js`, l'onglet Entraînement du profil et les Records d'entraînement sont supprimés et redirigés vers Stats › Entraînement ; `#/seances` est conservée (voir docs/decisions-refonte-stats.md « Lot D3 »).

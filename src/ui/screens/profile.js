@@ -1,11 +1,10 @@
 // Strela — profil d'un joueur (0.24.0, choix de Guillaume sur maquettes : profil A « quatre onglets » avec les records,
 // badges A « vitrine par familles » avec la chronologie de B). Une seule porte d'entrée par joueur : #/joueur/<id>
-// (onglet Résumé), /entrainement, /badges ; MODIFIER mène au formulaire (#/joueur/<id>/modifier).
+// (onglet Résumé), /badges ; MODIFIER mène au formulaire (#/joueur/<id>/modifier).
 // 0.28.0 (lot C4b) : le profil est l'IDENTITÉ du joueur — avatar, nom, statut (mon profil synchronisé, joueur local, ami,
 // adversaire en ligne), niveau, badges (vitrine, chronologie), jeux de fléchettes — et des raccourcis « Voir ses stats »
-// vers Stats › Parties (et Entraînement) sur ce joueur. L'onglet Parties n'existe plus (#/joueur/<id>/parties est renvoyé
-// vers Stats › Parties : redirects.js) ; l'onglet Entraînement reprend les stats d'avant (trainstats.js › trainStatsHtml)
-// jusqu'au lot D.
+// vers Stats › Parties (et Entraînement) sur ce joueur. Les onglets Parties et Entraînement n'existent plus
+// (#/joueur/<id>/parties et /entrainement sont renvoyés vers Stats › Parties et Stats › Entraînement : redirects.js, lots C4b et D3).
 import { store, profilePlayer, allGames, allCkGames, allTrainings, appModes, setsOfPlayer } from '../store.js';
 import { esc, ico, topBar, plural, shortDate, avg } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
@@ -23,13 +22,12 @@ import { allHonours, badgeOpen, tierHtml } from '../honours.js';
 import { honoursOf } from '../trainhonours.js';
 import { defisOf, statsPlayers } from './statsblocks.js';
 import { dartDiagram } from './advice.js';
-import { trainStatsHtml } from './trainstats.js';
 import { friendBlock, seenText, presenceDot } from './friends.js';
 import { playerForm } from './players.js';
 import { cloudSupport } from '../cloud.js';
 import { agoText } from '../../engine/cloud.js';
 
-const TABS = [['resume', 'Résumé'], ['entrainement', 'Entraîn.'], ['badges', 'Badges']];
+const TABS = [['resume', 'Résumé'], ['badges', 'Badges']];
 // État de l'écran (gardé d'une visite à l'autre) : vue des badges (vitrine ou chronologie), explications ouvertes.
 const pv = { badges: 'vitrine', info: new Set() };
 /** Sommaire de maquette, tests : état préparé. */
@@ -88,9 +86,7 @@ function profileScreen(p, tab) {
   const head = `<div class="phead"><span class="pav">${avatarHtml(p, 72)}${p.friend ? presenceDot(p) : ''}</span>
     <div class="who"><b class="nm">${esc(p.name)}</b><small>${esc(sub)}</small>${statusChip(p)}${p.archived ? '<span class="pst">archivé</span>' : ''}</div>${edit}</div>`;
   const tabs = `<nav class="ptabs" role="tablist">${TABS.map(([k, label]) => `<a role="tab" href="${profileHref(p.id, k)}" aria-selected="${k === tab}" data-tab="${k}">${label}</a>`).join('')}</nav>`;
-  const body = tab === 'entrainement' ? trainStatsHtml(p.id)
-      : tab === 'badges' ? badgesHtml(p)
-        : resumeHtml(p);
+  const body = tab === 'badges' ? badgesHtml(p) : resumeHtml(p);
   return `<div class="screen profile">${topBar('Profil', backFrom('#/joueurs'))}${head}${tabs}${body}</div>`;
 }
 
@@ -118,14 +114,14 @@ function resumeHtml(p) {
   cells.push(cell('badges', 'Badges', `${b.got}<small> / ${b.total}</small>`));
   const recent = recentRewards(p).slice(0, 3);
   const hasGames = allGames().some(g => g.config.players.includes(p.id)) || allCkGames().some(g => g.config.players.includes(p.id));
-  // Raccourcis vers les stats : Stats › Parties sur ce joueur ; Entraînement : le profil principal (l'entraînement est à son nom).
+  // Raccourcis vers les stats : Stats › Parties sur ce joueur ; Entraînement : le profil principal ou un ami (lecture seule ; l'entraînement est au nom du profil principal).
   // « Voir ses stats » seulement si le joueur est dans le sélecteur de Stats › Parties (pas un adversaire en ligne, un joueur archivé
   // sans partie ou supprimé) ; un adversaire en ligne garde ses stats ici, dans un bloc replié.
   const listed = statsPlayers().some(q => q.id === p.id);
   const link = (href, icon, title, sub) => `<a class="lrow" href="${href}">${ico(icon)}<span><b>${title}</b><small>${sub}</small></span>${ico('chev')}</a>`;
   const stats = [
     listed ? link(`#/stats/parties/${encodeURIComponent(p.id)}`, 'stats', 'Voir ses stats', 'Stats › Parties : séances, chiffres clés, courbe, records') : '',
-    isMe(p) && appModes().train ? link(`#/tableau/e/${encodeURIComponent(p.id)}`, 'sniper', 'Voir ses stats d\'entraînement', 'Exercices, jeux de cible, séances') : '',
+    (isMe(p) || p.friend) && appModes().train ? link(`#/stats/entrainement/${encodeURIComponent(p.id)}`, 'sniper', 'Voir ses stats d\'entraînement', 'Exercices, parties solo') : '',
   ].join('');
   return `<div class="pad presume">
     <div class="pmini">${cells.join('')}</div>

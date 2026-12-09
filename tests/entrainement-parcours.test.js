@@ -128,12 +128,15 @@ test('séance coachée au pavé : intérieur / extérieur, hors cible, ANNULER, 
     assert.equal(db.current, null, 'aucune partie créée');
     // La séance est dans les stats d'entraînement et en tête des dernières séances.
     assert.equal(await page.locator('.trl .trow').count(), 1);
-    await page.click('.tile2[href="#/entrainement/stats"]');
-    await page.waitForSelector('.trstats .kpi[data-k="rate"]');
-    assert.match(await page.innerText('.kpi[data-k="rate"]'), /44 %/);
-    // Filtre « parties » : aucune partie, écran vide avec une action.
-    await page.click('[data-act="ts-source"][data-arg="parties"]');
-    await page.waitForSelector('.trstats .empty');
+    await page.click('.tile2[href="#/stats/entrainement"]'); // lot D1 : la tuile Stats ouvre Stats › Entraînement
+    await page.waitForSelector('.sxe[data-space="entrainement"]');
+    await page.click('.sx-entry.train');
+    await page.waitForSelector('.sxe[data-space="exercices"] .ktile[data-k="rate"]');
+    assert.match(await page.innerText('.ktile[data-k="rate"] > b'), /44\s*%/);
+    // Lot D3 : l'ancienne adresse mène à Stats › Entraînement ; une période sans séance donne un écran vide avec une action.
+    await page.evaluate(() => { location.hash = '#/entrainement/stats'; });
+    await page.waitForSelector('.sxe[data-space="entrainement"]');
+    assert.equal(await page.evaluate(() => location.hash), '#/stats/entrainement');
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally {

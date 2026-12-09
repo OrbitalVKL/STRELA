@@ -103,8 +103,8 @@ test('couleurs, jeu changé en pleine séance, note, mise de côté, reprise', {
     assert.equal(t.setId, 'ds-torpedo-22');
     assert.equal(t.excluded, true);
     // Hors stats : la seule séance est mise de côté.
-    await page.evaluate(() => { location.hash = '#/entrainement/stats'; });
-    await page.waitForSelector('.trstats .empty');
+    await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; }); // lot D3 : Stats › Entraînement remplace l'ancien écran
+    await page.waitForSelector('.sxe[data-space="exercices"] .empty');
     await page.evaluate(id => { location.hash = `#/entrainement/seance/${id}`; }, id);
     await page.click(`[data-act="tr-exclude"][data-arg="${id}"]`); // remise dans les stats
     await settle(page);

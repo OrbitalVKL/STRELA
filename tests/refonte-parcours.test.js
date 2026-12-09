@@ -1,5 +1,5 @@
-// 0.26.0 : refonte des infos (proposition A « deux espaces ») dans la vraie appli : accueil (bascule, six tuiles),
-// stats en tuiles, fiche d'un indicateur, records, historique des séances, et d'une stat au déroulé ouvert sur la volée,
+// 0.26.0 : refonte des infos (proposition A « deux espaces ») dans la vraie appli : accueil (bascule, tuiles),
+// Stats › Parties et Stats › Entraînement (lot D3), fiche d'un indicateur, historique des séances, et d'une stat au déroulé ouvert sur la volée,
 // des deux côtés. Le cas de Patrick : un 501 en solo avec une volée de 135, laissé sur « SÉANCE FINIE ».
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,7 +62,11 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     // Entraînement : un 501 en solo, 135 à la 2e volée, laissé sur « SÉANCE FINIE ».
     await go(page, '#/', '.home2');
     await page.click('.space [data-act="space"][data-arg="e"]');
-    await page.waitForSelector('.tile3[href="#/seances"]');
+    await page.waitForSelector('.tile3[href="#/stats/entrainement"]');
+    // Lot D3 : l'accueil Entraînement ne garde que Stats, Badges, Armurerie, Conseils (plus de Séances ni de Records : tout est dans Stats › Entraînement).
+    assert.equal(await page.locator('.tile3').count(), 4);
+    assert.equal(await page.locator('.tile3[href="#/seances"], .tile3[href="#/records/e"], .tile3[href="#/stats"]').count(), 0);
+    for (const h of ['#/armurerie', '#/conseils']) assert.equal(await page.locator(`.tile3[href="${h}"]`).count(), 1, h);
     await go(page, '#/entrainement', '.trhub');
     await page.click('[data-act="tr-mode"][data-arg="jeu"]');
     await page.click('[data-act="tr-game"][data-arg="start|301"]');
@@ -73,15 +77,14 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     await page.waitForSelector('.trend');
     await settle(page);
 
-    // Records (Entraînement) : le 135, qui ouvre la séance sur sa volée.
+    // Stats › Entraînement › Parties solo (lot D3, ex-tableau en tuiles et Records d'entraînement) : la meilleure volée (140) ouvre sa fiche ;
+    // la 2e volée (135) est dans la fiche, parmi les meilleures volées.
     await go(page, '#/', '.home2');
-    await page.click('.tile3[href="#/records/e"]');
-    await page.waitForSelector('.kgrid.recs');
-    const rec = page.locator('.ktile.rec', { hasText: 'Meilleure volée' });
-    assert.match(await rec.innerText(), /140/, 'la meilleure volée de la séance (T20 T20 S20 = 140 à la 3e volée)');
-    // La 2e volée (135) est dans la fiche, parmi les meilleures volées.
-    await go(page, '#/tableau/e', '.dash .kgrid');
-    await page.click('.kfams a:text-is("VOLÉES")');
+    await page.click('.tile3[href="#/stats/entrainement"]');
+    await page.waitForSelector('.sx-entry.soiree');
+    await page.click('.sx-entry.soiree');
+    await page.waitForSelector('.sxe[data-space="parties-solo"] .ktile[data-k="bestVisit"]');
+    assert.match(await page.innerText('.ktile[data-k="bestVisit"] b'), /140/, 'la meilleure volée de la séance (T20 T20 S20 = 140 à la 3e volée)');
     await page.click('.ktile[data-k="bestVisit"]');
     await page.waitForSelector('.kfiche .klist');
     const v135 = page.locator('.klist a', { hasText: 'T5 T20 T20' });
@@ -91,12 +94,18 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     await go(page, '#/entrainement/fin', '[data-act="tr-finish"]');
     await page.click('[data-act="tr-finish"]');
     await page.waitForSelector('.trhub');
-    await go(page, '#/tableau/e/x/volees', '.ktile[data-k="bestVisit"]');
+    await go(page, '#/stats/entrainement/parties', '.ktile[data-k="bestVisit"]');
     await page.click('.ktile[data-k="bestVisit"]');
     await page.click('.klist a:has-text("T5 T20 T20")');
     await page.waitForSelector('.tvol li.sel');
     assert.match(page.url(), /#\/entrainement\/seance\/[^/]+\/v2$/);
     assert.match(await page.innerText('.trvsel'), /135/);
+    // Les anciennes adresses du tableau et des records d'entraînement mènent à Stats › Entraînement.
+    for (const old of ['#/tableau/e', '#/tableau/e/x/volees', '#/records/e']) {
+      await go(page, '#/', '.home2');
+      await go(page, old, '.sx-entry.train');
+      assert.equal(await page.evaluate(() => location.hash), '#/stats/entrainement', old);
+    }
 
     // En ligne (demande de Guillaume) : amis connectés, hors ligne, profils locaux.
     await go(page, '#/enligne', '.online');

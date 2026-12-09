@@ -36,19 +36,19 @@ export function presetStatsParties({ lastOpen = true, more = false } = {}) { sp.
 // ------------------------------------------------------------------ dates (un seul format dans l'écran : jj/mm, avec HH:MM quand l'heure compte)
 const DAYS = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
 const p2 = n => String(n).padStart(2, '0');
-const dm = ms => { const d = new Date(ms); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
-const day0 = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
-const hhmm = ms => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+export const dm = ms => { const d = new Date(ms); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`; };
+export const day0 = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+export const hhmm = ms => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 /** « Lun. 07/12 ». */
-const fullDay = ms => `${DAYS[new Date(ms).getDay()]} ${dm(ms)}`;
+export const fullDay = ms => `${DAYS[new Date(ms).getDay()]} ${dm(ms)}`;
 /** « 07/12 21:18 » : date d'une volée ou d'une partie. */
 const dmTime = ms => `${dm(ms)} ${hhmm(ms)}`;
 /** « aujourd'hui », « hier », « il y a 6 j ». */
-function ago(ms, now = Date.now()) {
+export function ago(ms, now = Date.now()) {
   const n = Math.round((day0(now) - day0(ms)) / 86400000);
   return n <= 0 ? 'aujourd\'hui' : n === 1 ? 'hier' : `il y a ${n} j`;
 }
-const sign = (d, txt) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${txt}`;
+export const sign = (d, txt) => `${d > 0 ? '+' : d < 0 ? '−' : '±'}${txt}`;
 
 // ------------------------------------------------------------------ étage 1 : séances
 const star = ico('starf');
@@ -144,7 +144,7 @@ function tile(f, pid) {
     ${lastLine(f)}<span class="kd">${hab}</span>${ab}<span class="ksrc">${ico('chev')}</span></a>`;
 }
 /** Bloc (i) replié : un bouton, son texte masqué qui s'ouvre sans redessiner l'écran. */
-function infoToggle(key, text, { row = false, title = '' } = {}) {
+export function infoToggle(key, text, { row = false, title = '' } = {}) {
   const open = isFoldOpen(key);
   const body = `<div class="fold-body spx-ibody"${open ? '' : ' hidden'}><p class="infobox" role="note">${text}</p></div>`;
   const btn = row

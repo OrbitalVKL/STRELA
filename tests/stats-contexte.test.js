@@ -20,16 +20,20 @@ test('stats contextuelles : X01 solo, exercice à cible, multijoueur', { skip, t
 
     // X01 en solo : fiche Évolution (flèches, résumé en clair, paliers), pas de précision ni de dérive.
     let t = await text('tr-seance-x01');
+    await page.click('[data-act="sx-fold"][data-arg="sd-plus"]'); // lot D2 : l'Évolution est dans un bloc replié
+    t = await page.innerText('#app');
     assert.match(t, /ÉVOLUTION/);
     assert.ok(await page.locator('.evl li .evd').count(), 'chiffres comparés (la moyenne est en tuile, plus dans l\'Évolution)');
     assert.match(t, /moins de 20[\s\S]*20 à 39[\s\S]*40 à 59[\s\S]*60 et plus/);
     assert.doesNotMatch(t, /DÉRIVE|Précision · écart/);
     assert.match(t, /MOYENNE DES 9 PREMIÈRES/);
-    // Stats du X01 en solo : résumé, Évolution sur la période, courbe d'un chiffre de la fiche.
-    t = await text('v96-stats-x01-busts');
-    assert.ok(await page.locator('.evsum').count(), 'résumé en clair');
-    assert.match(t, /ÉVOLUTION · X01 EN SOLO/);
-    assert.equal(await page.getAttribute('[data-act="ts-metric"][data-arg="ev_busts"]', 'aria-pressed'), 'true');
+    // Stats du X01 en solo (lot D3 : Stats › Entraînement › Parties solo remplace l'ancien écran) : Évolution séance à séance, chiffres comparés,
+    // et la fiche d'un chiffre (les busts) pour sa courbe.
+    t = await text('stats-parties-solo-ouvert');
+    assert.match(t, /évolution séance à séance/i);
+    assert.ok(await page.locator('.sxe .evl li').count(), 'chiffres de l\'Évolution');
+    assert.equal(await page.locator('.sxe [data-fold="ss-evo"]').count(), 1, 'bloc Évolution (son résumé en clair est sur sa ligne repliée)');
+    assert.match(await page.getAttribute('.sxe .ktile[data-k="busts"]', 'href'), /\/busts\/solo$/, 'la tuile des busts ouvre sa fiche (courbe)');
     // Exercice à cible : comparé, par secteur, dérive ; pas de stats X01.
     t = await text('v96-cible-comparee');
     assert.match(t, /COMPARÉ AUX SÉANCES PRÉCÉDENTES/);

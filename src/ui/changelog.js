@@ -2,6 +2,13 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.29.0', date: '2026-12-09', title: 'Stats › Entraînement : Exercices et Parties solo', items: [
+    'Stats › Entraînement : Exercices (précision, groupement, dans la cible, la dernière séance comparée à ton habitude, courbe, niveau, badges) avec tes filtres de période, d\'exercice et de jeu de fléchettes.',
+    'Parties solo : X01 (départ 101 à 701) ou Cricket, ta dernière séance, tes chiffres comparés à ton habitude, la courbe, la carte de chaleur, les jeux de cible et leurs badges. La carte de chaleur et les triples ne sont plus sur les exercices (la cible y est imposée).',
+    'Une partie solo s\'ouvre comme une partie : résumé en tuiles contre ton habitude, carte de chaleur, tour par tour replié, parties de la séance d\'un geste ; note, mise de côté et suppression sous « Note et autres actions ».',
+    'Tout l\'entraînement est dans Stats › Entraînement : plus d\'onglet Entraînement au profil, plus de tableau en tuiles ni de Records à part. Tes records y sont dans leurs blocs, avec leur date, et les exports (feuille à partager, export pour une IA) sont dans le bloc « Exporter ». Les anciennes adresses mènent au nouvel écran.',
+    'L\'accueil de l\'entraînement ne garde que S\'ENTRAÎNER, Stats, Badges, Armurerie et Conseils.',
+  ] },
   { v: '0.28.1', date: '2026-12-09', title: 'Records sur toutes les parties', items: [
     'Manche la plus courte, meilleure moyenne et meilleur départ comptent maintenant toutes les parties, 101 et 201 compris.',
   ] },

@@ -1,5 +1,5 @@
 // Stats : période (7 j / 30 j / tout), carte des segments touchés (sur une cible), face-à-face (#/face/…). L'écran
-// des stats d'un joueur est celui de la version 0.8.0 (screens/v2/stats2.js), qui reprend ces morceaux.
+// des stats d'un joueur est Stats › Parties (screens/statsparties.js), qui reprend ces morceaux (avec statsblocks.js).
 import { modeBand } from '../modeband.js';
 import { heatScale } from '../heat.js';
 import { store, playerById, allGames } from '../store.js';
@@ -10,8 +10,8 @@ import { boardSvg } from '../board.js';
 import { refresh, go, backFrom } from '../nav.js';
 import { isDeletedId } from '../../engine/players.js';
 
-let period = 'tout'; // lot B : période par défaut unique (comme infos.js, trainstats.js et le profil)
-/** Lot 7.8 : partagés avec la refonte (screens/v2/stats2.js). */
+let period = 'tout'; // lot B : période par défaut unique (comme infos.js et Stats › Entraînement)
+/** Partagés avec les écrans de Stats (statsblocks.js, statsparties.js). */
 export const currentPeriod = () => period;
 export const pickedBoard = () => picked.board;
 let picked = { board: null };
