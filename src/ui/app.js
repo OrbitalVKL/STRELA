@@ -4,7 +4,7 @@
 import { trainingState } from '../engine/training.js';
 import { store, loadSettings, animationsOn, openStorage, autoCloseSweep, watchAutoClose, requestPersistence, saving, setStorageListener, exportBackup } from './store.js';
 import { BUILD } from './build.js';
-import { setRenderer, noteRoute, keepAwake, go } from './nav.js';
+import { setRenderer, noteRoute, keepAwake, go, statsKey } from './nav.js';
 import { playersList, avatarBank, actions as playerActions, inputs as playerInputs } from './screens/players.js';
 import { profileRoute, actions as profileActions } from './screens/profile.js';
 import { newGame, actions as newGameActions } from './screens/newgame.js';
@@ -196,7 +196,10 @@ function draw() {
   html += trainSheetHtml(); // lot 8 du 23/11 : badge d'entraînement ou petit défi en séance
   html += voiceOverlayHtml(); // lot 9.3 : phrase entendue, explication du micro
   html += onlineToastHtml(); // lot 9.2 : message bref de la partie en ligne (demande refusée…)
-  const sameScreen = screenIdx === lastScreen;
+  // 0.30.1 : les pages des Stats passent par une même route ; chacune compte comme un écran à part (défilement repris en remontant,
+  // remis en haut en avançant).
+  const screenId = path.startsWith('/stats') ? `${screenIdx}:${statsKey(`#${path}`)}` : screenIdx;
+  const sameScreen = screenId === lastScreen;
   const y = window.scrollY;
   if (lastHash !== null) pageY.set(lastHash, y);
   const blocks = sameScreen ? scrollsOf(app) : new Map();
@@ -212,7 +215,7 @@ function draw() {
   const hash = location.hash || '#/';
   window.scrollTo(0, sameScreen ? y : returning ? (pageY.get(hash) || 0) : 0);
   lastPath = path;
-  lastScreen = screenIdx;
+  lastScreen = screenId;
   lastHash = hash;
   // Chiffres en rouleau (reste, total, autres joueurs) : animés depuis la valeur affichée au rendu précédent.
   rollScope(store.current ? store.current.id : null);

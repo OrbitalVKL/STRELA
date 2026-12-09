@@ -1,5 +1,5 @@
 // Strela — navigation et retours physiques, partagés par les écrans (évite les imports circulaires avec app.js).
-import { store } from './store.js';
+import { store, appModes } from './store.js';
 import { isApk, call, gameScreen } from './native.js';
 
 let renderer = () => {};
@@ -36,9 +36,8 @@ const NO_RETURN = new Set(['jeu', 'manche', 'fin', 'nouvelle', 'recadrage']);
 const SUB_FAMILY = new Set(['entrainement', 'conseils', 'armurerie']);
 const family = h => {
   const parts = String(h).replace(/^#\/?/, '').split(/[/?]/);
-  // Lot C1a : #/stats est l'entrée des Stats (sa propre famille) ; #/stats/parties et /entrainement mènent aux tableaux ;
-  // #/stats/<joueur> mène à Stats › Parties sur ce joueur (lot C1b : même famille que #/stats/parties).
-  if (parts[0] === 'stats' && parts[1]) return parts[1] === 'essai' ? 'stats' : 'tableau';
+  // 0.30.1 : toutes les Stats (#/stats, /parties, /entrainement et ses pages) forment une seule famille, avec leur propre
+  // arbre (statsBack) : le retour remonte d'un cran dans les Stats, jamais d'un coup à l'accueil.
   const f = SUB_FAMILY.has(parts[0]) && parts[1] ? `${parts[0]}/${parts[1]}` : parts[0];
   return FAMILY_ALIAS[f] || f;
 };
@@ -47,11 +46,56 @@ function trackFamily(hash) {
   const f = family(hash);
   if (f === '') { const back = stack.length > 1; stack.length = 0; stack.push({ f, hash }); return back; }
   const i = stack.findIndex(e => e.f === f);
-  if (i < 0) { stack.push({ f, hash }); return false; }
-  // Retour : on redescend dans la pile vers un écran ouvert plus tôt, à la même adresse.
-  const back = i < stack.length - 1 && stack[i].hash === hash;
+  // `entry` : l'écran par lequel on est entré dans la famille (les Stats ne reviennent à leur « d'où l'on vient » que depuis lui).
+  if (i < 0) { stack.push({ f, hash, entry: f === 'stats' ? statsKey(hash) : hash }); return false; }
+  // Retour : on redescend dans la pile vers un écran ouvert plus tôt, à la même adresse ; dans les Stats, remonter
+  // vers un écran parent (Parties → l'entrée) est aussi un retour.
+  const back = i < stack.length - 1 ? stack[i].hash === hash
+    : f === 'stats' && isStatsAncestor(statsKey(hash), statsKey(stack[i].hash));
   stack.length = i + 1; stack[i].hash = hash;
+  // Remonté au-dessus de l'écran d'entrée (Parties → entrée des Stats) : c'est désormais lui, l'entrée.
+  if (f === 'stats' && isStatsAncestor(statsKey(hash), stack[i].entry)) stack[i].entry = statsKey(hash);
   return back;
+}
+
+// ------------------------------------------------------------------ arbre des Stats (0.30.1)
+// #/stats (entrée) ─┬─ #/stats/parties (et #/stats/parties/<joueur>, lien vers un joueur)
+//                   ├─ #/stats/entrainement ─┬─ /exercices
+//                   │                        └─ /parties (parties solo)
+//                   ├─ #/stats/comparer (0.31.0, et #/stats/comparer/<a>/<b>)
+//                   └─ #/stats/essai (banc d'essai)
+/** Écran des Stats d'une adresse (sans le joueur d'un lien direct, sans paramètres). */
+export function statsKey(hash) {
+  const p = String(hash).replace(/^#\/?/, '').split('?')[0].split('/');
+  if (p[0] !== 'stats' || !p[1]) return '#/stats';
+  if (p[1] === 'parties' || p[1] === 'essai' || p[1] === 'comparer') return `#/stats/${p[1]}`;
+  if (p[1] === 'entrainement') return p[2] === 'exercices' || p[2] === 'parties' ? `#/stats/entrainement/${p[2]}` : '#/stats/entrainement';
+  return '#/stats';
+}
+/** Écran parent dans les Stats ; null pour l'entrée #/stats. */
+export function statsParent(hash) {
+  const k = statsKey(hash);
+  if (k === '#/stats') return null;
+  return k.startsWith('#/stats/entrainement/') ? '#/stats/entrainement' : '#/stats';
+}
+const isStatsAncestor = (a, b) => { for (let k = statsParent(b); k; k = statsParent(k)) if (k === a) return true; return false; };
+/**
+ * Lien Retour d'un écran des Stats (demande de Guillaume, 09/12) : l'écran par lequel on est entré dans les Stats revient
+ * d'où on l'a ouvert (tableau de bord d'une soirée, classement…), sauf l'accueil ; sinon on remonte d'un cran
+ * (Parties → entrée des Stats, Exercices → Stats › Entraînement), et l'entrée revient d'où les Stats ont été ouvertes.
+ */
+export function statsBack(hash = location.hash) {
+  const key = statsKey(hash);
+  const top = stack[stack.length - 1];
+  if (top && top.f === 'stats' && top.entry === key) {
+    const from = stack[stack.length - 2];
+    if (from && from.f !== '' && !NO_RETURN.has(from.f)) return from.hash;
+  }
+  const parent = statsParent(key);
+  // Un seul mode allumé : l'entrée des Stats n'aurait qu'une carte, on la saute.
+  const m = appModes();
+  if (parent === '#/stats' && !(m.soiree && m.train)) return backFrom('#/');
+  return parent || backFrom('#/');
 }
 /** Adresse du lien Retour d'un écran de détail : l'écran d'où sa famille a été ouverte, sinon `fallback`. */
 export function backFrom(fallback) {

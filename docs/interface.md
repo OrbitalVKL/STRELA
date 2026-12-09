@@ -1416,3 +1416,12 @@ Liste complète des routes redirigées, fichiers supprimés et informations dép
 duel direct, sept familles de critères en blocs repliés (Score ouvert d'office, résumé « a – b », barres en miroir, écart sous chaque ligne), courbe à deux lignes.
 Carte COMPARER sur `#/stats`. Spécification, critères et choix : docs/comparer.md. Remplace l'écran Face-à-face et le bloc « Face à mes amis » (supprimés ;
 `#/face/<a>/<b>` redirigé). Actions préfixées `cmp-` (et `face-play`, déplacée). Styles `.cmp-*` en fin d'assets/app.css. Aucune migration.
+## Version 0.30.1 (09/12 : retour dans les Stats)
+
+- Demande de Guillaume : depuis Stats › Parties ou Stats › Entraînement, le retour ne doit plus ramener à l'accueil.
+- nav.js : toutes les adresses `#/stats…` forment une seule famille, avec leur arbre (`statsKey`, `statsParent`) :
+  `#/stats` → `/parties`, `/entrainement` → `/exercices`, `/parties`. `statsBack()` donne le lien Retour : l'écran par lequel on
+  est entré dans les Stats revient d'où on l'a ouvert (classement, soirée, accueil de l'entraînement…), sauf depuis l'accueil ;
+  sinon on remonte d'un cran. Un seul mode allumé : l'entrée des Stats (une seule carte) est sautée.
+- app.js : chaque page des Stats compte comme un écran pour le défilement (avancer repart du haut, remonter reprend la position).
+- Test : tests/retour-stats-parcours.test.js. Aucune migration.

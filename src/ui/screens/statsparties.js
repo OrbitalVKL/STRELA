@@ -9,7 +9,7 @@
 import { store, playerById, allGames, allCkGames } from '../store.js';
 import { esc, ico, topBar, avg, pct, int, plural } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
-import { backFrom, refresh } from '../nav.js';
+import { statsBack, refresh } from '../nav.js';
 import { playerStats, isShell } from '../../engine/stats.js';
 import { cricketSoireeMap } from '../../engine/soiree.js';
 import { cricketPlayerStats } from '../../engine/cricket.js';
@@ -305,10 +305,10 @@ function emptyState(p, f, hasAny) {
 /** #/stats/parties : l'écran Stats › Parties du joueur choisi. */
 export function statsPartiesScreen() {
   const p = pickedPlayer();
-  if (!p) return `<div class="screen">${topBar('Stats · Parties', backFrom('#/stats'))}<div class="empty"><div class="big">AUCUN JOUEUR</div><a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a></div></div>`;
+  if (!p) return `<div class="screen">${topBar('Stats · Parties', statsBack())}<div class="empty"><div class="big">AUCUN JOUEUR</div><a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a></div></div>`;
   const pid = p.id;
   const f = currentFilters();
-  const top = topBar('Stats · Parties', backFrom('#/stats'), playerPicker());
+  const top = topBar('Stats · Parties', statsBack(), playerPicker());
   const note = p.friend ? `<p class="note spx-ro">${ico('players')} Ami · lecture seule : ses parties, tes filtres.</p>` : '';
   const mineAll = [...allGames(), ...allCkGames()].filter(g => g.config.players.includes(pid));
   const flt = applyFilters(allGames(), allCkGames(), f, pid);

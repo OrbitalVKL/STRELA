@@ -11,7 +11,7 @@
 //   #/stats/<joueur>        ancien lien : renvoyé vers #/stats/parties, ce joueur choisi (redirects.js)
 import { store, allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
-import { go, backFrom } from '../nav.js';
+import { go, statsBack } from '../nav.js';
 import { stateOf } from '../../engine/index.js';
 import { countedTrainings } from '../../engine/training.js';
 import { sessionTitle } from './training.js';
@@ -85,14 +85,14 @@ export function statsEntryScreen() {
     both ? entry('compare', '#/stats/comparer', 'compare', 'Comparer', 'Deux joueurs, chiffre par chiffre', cmp ? { line: `${cmp.a.name} ⇄ ${cmp.b.name}`, sub: '' } : null, 'Pas encore de comparaison', 'Dernière comparaison') : '',
     m.train ? entry('train', '#/stats/entrainement', 'sniper', 'Entraînement', 'Exercices, cibles', t, 'Aucune séance pour l\'instant') : '',
   ].join('');
-  return `<div class="screen sx-entries">${topBar('Stats', backFrom('#/'))}<div class="pad sx-cards">${sessionBannerHtml(Date.now(), { count: false })}${cards}</div></div>`;
+  return `<div class="screen sx-entries">${topBar('Stats', statsBack())}<div class="pad sx-cards">${sessionBannerHtml(Date.now(), { count: false })}${cards}</div></div>`;
 }
 
 // ------------------------------------------------------------------ banc d'essai du socle
 function sandboxScreen() {
   const p = pickedPlayer();
   const body = `<p class="note">Résumé d'exemple : ${p ? esc(p.name) : 'aucun joueur'}.</p>`;
-  return `<div class="screen sx-sandbox">${topBar('Stats', backFrom('#/stats'), playerPicker())}
+  return `<div class="screen sx-sandbox">${topBar('Stats', statsBack(), playerPicker())}
     <div class="pad">${statsFilterBar()}
       ${detailFold('essai-score', 'Score', '9 prem. 31,2 · 100+ ×6', body)}
       ${detailFold('essai-finition', 'Finition', 'meilleure 80 · plus courte 15 fl.', body)}

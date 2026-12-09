@@ -7,7 +7,7 @@
 import { store, playerById, allGames, allCkGames, profilePlayer, saveSetting } from '../store.js';
 import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../dom.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
-import { go, backFrom, refresh } from '../nav.js';
+import { go, refresh, statsBack } from '../nav.js';
 import { comparePlayers, gapText, duelOf, COMPARE_FAMILIES } from '../../engine/compare.js';
 import { applyFilters, activeCount } from '../../engine/statsfilter.js';
 import { faceToFace, isShell } from '../../engine/stats.js';
@@ -225,7 +225,7 @@ function sheetHtml(cur) {
 
 // ------------------------------------------------------------------ l'écran
 function emptyPlayers() {
-  return `<div class="screen cmps">${topBar('Comparer', backFrom('#/stats'))}<div class="empty"><div class="big">IL FAUT DEUX JOUEURS</div><p>Pour comparer, il faut au moins deux joueurs qui ont joué.</p>
+  return `<div class="screen cmps">${topBar('Comparer', statsBack())}<div class="empty"><div class="big">IL FAUT DEUX JOUEURS</div><p>Pour comparer, il faut au moins deux joueurs qui ont joué.</p>
     <a class="btn primary" href="#/joueur/nouveau">CRÉER UN JOUEUR</a></div></div>`;
 }
 
@@ -256,7 +256,7 @@ export function compareScreen() {
       <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, startLabel, pa, pb)).join('')}</div>
       <div class="sec"><span>Courbe</span></div>${curveHtml(res, pa, pb, colors)}`;
   }
-  return `<div class="screen cmps" data-a="${esc(cur.a)}" data-b="${esc(cur.b)}">${topBar('Comparer', backFrom('#/stats'))}
+  return `<div class="screen cmps" data-a="${esc(cur.a)}" data-b="${esc(cur.b)}">${topBar('Comparer', statsBack())}
     <div class="pad">${head}${statsFilterBar()}${toggle}${body}<div class="spx-foot"></div></div>${filtersSheet()}${sheetHtml(cur)}</div>`;
 }
 

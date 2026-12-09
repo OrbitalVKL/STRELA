@@ -8,6 +8,10 @@ export const CHANGELOG = Object.freeze([
     'TOUTES LEURS PARTIES ou ENSEMBLE SEULEMENT pour ne comparer que ce qu\'ils ont joué l\'un contre l\'autre. Le bouton ⇄ inverse les deux joueurs ; ta dernière comparaison est gardée.',
     'L\'écran Face-à-face est remplacé par Comparer (le duel direct y est), et le bloc « Face à mes amis » de Stats › Parties aussi ; le Face-à-face d\'un adversaire ouvre la comparaison avec lui.',
   ] },
+  { v: '0.30.1', date: '2026-12-09', title: 'Retour dans les Stats', items: [
+    'Le retour dans les Stats remonte d\'un cran au lieu de ramener à l\'accueil : Stats › Parties revient au choix Parties / Entraînement, Exercices et Parties solo reviennent à Stats › Entraînement, puis au choix.',
+    'Des Stats ouvertes depuis un autre écran (classement, soirée…) y reviennent toujours.',
+  ] },
   { v: '0.30.0', date: '2026-12-09', title: 'Nouvelle Armurerie : la fléchette pièce par pièce', items: [
     'Chaque jeu de fléchettes se décrit en quatre pièces : pointe (fixe ou interchangeable, profil, texture), fût (forme, matière, grip zone par zone, revêtement, centrage avant / milieu / arrière), tige et empennage, ou tige et empennage monobloc.',
     'La fiche d\'un jeu montre sa fléchette dessinée à l\'échelle, avec la longueur et le poids ; un appui sur une pièce l\'ouvre. Tes anciens jeux sont repris tels quels, rien à refaire.',

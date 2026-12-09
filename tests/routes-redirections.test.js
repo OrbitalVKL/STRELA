@@ -109,14 +109,14 @@ test('anciennes adresses dans la vraie appli : on arrive sur Stats › Parties, 
       assert.equal(await hash(page), '#/stats/entrainement', old);
       assert.equal(await page.locator('[data-entry="train"]').count(), 1, `${old} : l'entrée de Stats › Entraînement est affichée`);
     }
-    // Pas empilée dans « d'où l'on vient » : le retour ramène à l'accueil, pas à l'ancienne adresse (qui renverrait ici en boucle).
+    // Pas empilée dans « d'où l'on vient » : le retour ramène à l'entrée des Stats (0.30.1), pas à l'ancienne adresse (qui renverrait ici en boucle).
     await page.evaluate(() => { location.hash = '#/'; });
     await page.waitForSelector('.home2, .home');
     await page.evaluate(() => { location.hash = '#/entrainement/stats'; });
     await page.waitForSelector('[data-entry="train"]');
-    await page.evaluate(async () => { const n = await import('/src/ui/nav.js'); location.hash = n.backFrom('#/'); });
-    await page.waitForSelector('.home2, .home');
-    assert.equal(await hash(page), '#/', 'le retour de Stats › Entraînement ramène à l\'accueil');
+    await page.evaluate(async () => { const n = await import('/src/ui/nav.js'); location.hash = n.statsBack(); });
+    await page.waitForSelector('.sx-entries');
+    assert.equal(await hash(page), '#/stats', 'le retour de Stats › Entraînement ramène à l\'entrée des Stats');
     // Records des parties : l'écran reste (seul #/records/e est renvoyé).
     await page.evaluate(() => { location.hash = '#/records/p'; });
     await page.waitForSelector('.dash');
