@@ -7,6 +7,7 @@
 // Commandes qui ferment quelque chose, de la plus « au-dessus » à la plus « en dessous ».
 export const CLOSERS = [
   'sf-close',         // lot C1a : feuille FILTRES des stats
+  'cmp-close',        // 0.33.0 : feuilles de Comparer (choix du joueur, choix du jeu)
   'sp-close',         // lot C1a : liste des joueurs des stats
   'voice-explain-no', // lot 9.3 : explication du micro (saisie à la voix)
   'badge-close',      // fenêtre d'un badge (lot 7.8)

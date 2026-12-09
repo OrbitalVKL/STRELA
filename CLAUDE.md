@@ -261,7 +261,7 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   noms en tête de chaque famille ; blocs CARTE DE CHALEUR et ARMURERIE de Comparer (engine/compare.js : `partyHeat`, `trainingHeat`, `heatRows`, `defaultSetId`).
   Spécification : docs/comparer.md « Retours du 09/12 ». Aucune migration (champs facultatifs `setA`, `setB` du réglage `compare`). Tests : tests/comparer-033.test.js, comparer-parcours.
 - Choix faits sans Guillaume (à lui dire) : couleur d'une photo = teinte dominante (cases de 10°, pixels assez saturés) ; deux couleurs trop proches (< 45° ou deux gris) : le
-  joueur b prend la teinte la plus éloignée de [210, 0, 130, 280, 35, 180] ; jeu par défaut de l'armurerie = le plus de séances, sinon le plus récent ; séances et précision
+  joueur b prend la teinte la plus éloignée de [210, 130, 280, 35, 180] ; jeu par défaut de l'armurerie = le plus de séances, sinon le plus récent ; séances et précision
   de l'armurerie sans filtre de période ; tableau de chaleur = 8 secteurs les plus touchés à eux deux + bull.
 
 ## État (version 0.32.0 : entraînement comparé)

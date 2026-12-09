@@ -28,7 +28,7 @@ function readPhoto(url) {
         ctx.drawImage(img, 0, 0, 32, 32);
         cache.set(url, dominantColor(ctx.getImageData(0, 0, 32, 32).data));
       } catch (e) { cache.set(url, null); }
-      refresh();
+      if (location.hash.startsWith('#/stats/comparer')) refresh();
     };
     img.onerror = () => cache.set(url, null);
     img.src = url;

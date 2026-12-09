@@ -17,6 +17,7 @@ import { dartSvg } from '../dartdraw.js';
 import { boardSvg } from '../board.js';
 import { heatScale } from '../heat.js';
 import { countOf as segCount } from './stats.js';
+import { setsUsed } from '../../engine/training.js';
 import { pairColors } from '../playercolors.js';
 import { EXERCISE_KEYS } from '../../engine/statsentrainement.js';
 import { applyFilters, activeCount } from '../../engine/statsfilter.js';
@@ -75,7 +76,7 @@ export function resolveCompare() {
   const space = compareSpace();
   if (!b && a) b = bestPartner(a, ids, space);
   if (!b || b === a) b = null;
-  return { a, b, together: raw.together === true, space, setA: typeof raw.setA === 'string' ? raw.setA : null, setB: typeof raw.setB === 'string' ? raw.setB : null };
+  return { a, b, together: raw.together === true, space, setA: raw.a === a && typeof raw.setA === 'string' ? raw.setA : null, setB: raw.b === b && typeof raw.setB === 'string' ? raw.setB : null };
 }
 /** Une comparaison a-t-elle déjà été enregistrée (et ses deux joueurs existent-ils encore) ? Pour la carte de l'entrée des Stats. */
 export function lastComparison() {
@@ -239,7 +240,7 @@ function curveHtml(curve, pa, pb, colors, meta = CURVE_PARTIES) {
 /** Une grande cible : nom du joueur à sa couleur, nombre de fléchettes, puis la cible (touches par secteur) ou « Pas de fléchette ». */
 function heatBoard(seg, p, color) {
   const head = `<div class="cmp-hn"><b class="cmp-sq" style="--c:${color}"></b><span class="cmp-fnm">${esc(p.name)}</span><small>${seg.total ? plural(seg.total, 'fléchette', 'fléchettes') : ''}</small></div>`;
-  if (!seg.total) return `<figure class="cmp-hb" data-heat="vide">${head}<p class="note">Pas de fléchette sur cette période</p></figure>`;
+  if (!seg.total) return `<figure class="cmp-hb" data-heat="vide">${head}<p class="note">Pas de fléchette avec ces filtres</p></figure>`;
   let max = 1;
   for (let k = 1; k <= 20; k++) max = Math.max(max, ...seg[k]);
   max = Math.max(max, seg[25][0], seg[25][1]);
@@ -267,8 +268,17 @@ function heatHtml(cur, pa, pb, colors, f) {
 // ------------------------------------------------------------------ armurerie (0.33.0)
 const lc = t => String(t).toLowerCase();
 const frn = n => String(Math.round(n * 100) / 100).replace('.', ',');
-/** Jeux d'un joueur (ceux de son téléphone, ou reçus de lui pour un ami), sans les jeux mis de côté sauf ceux qu'il a utilisés. */
-const setsOf = pid => setsOfPlayer(pid).map(x => dartSetRecord(x) || x).filter(x => x && x.id);
+/** Jeux d'un joueur : ceux de l'ami (reçus) ou du profil principal (jeux du téléphone) ; pour un autre joueur local, seulement
+ *  les jeux notés dans ses propres séances (aucun s'il n'en a pas). Sans les jeux mis de côté sauf ceux qu'il a utilisés. */
+export function setsOf(pid) {
+  const p = playerById(pid), me = profilePlayer();
+  let list = setsOfPlayer(pid);
+  if (p && !p.friend && !(me && me.id === pid)) {
+    const used = new Set(allTrainings().filter(r => r.player === pid).flatMap(setsUsed).filter(Boolean));
+    list = list.filter(x => x && used.has(x.id));
+  }
+  return list.map(x => dartSetRecord(x) || x).filter(x => x && x.id);
+}
 /** Jeu choisi (réglage), sinon le plus utilisé, sinon le plus récent. */
 function chosenSet(sets, id, pid) {
   const found = id && sets.find(x => x.id === id);
@@ -442,7 +452,8 @@ export function compareRoute(sub) {
   const [a, b] = sub.split('/').map(x => decodeURIComponent(x));
   const ids = statsPlayers().map(p => p.id);
   if (a && b && a !== b && ids.includes(a) && ids.includes(b)) {
-    save({ ...resolveCompare(), a, b });
+    const c = resolveCompare();
+    save({ ...c, a, b, ...(a !== c.a ? { setA: null } : {}), ...(b !== c.b ? { setB: null } : {}) });
   }
   go('#/stats/comparer', { replace: true }); // joueur inconnu : la comparaison mémorisée
   return '';
@@ -471,7 +482,7 @@ export const actions = {
   },
   'cmp-choose'(id) {
     const cur = resolveCompare();
-    if ((ui.sheet === 'a' || ui.sheet === 'b') && id !== (ui.sheet === 'a' ? cur.b : cur.a)) save({ ...cur, [ui.sheet]: id, [ui.sheet === 'a' ? 'setA' : 'setB']: null });
+    if ((ui.sheet === 'a' || ui.sheet === 'b') && id !== (ui.sheet === 'a' ? cur.b : cur.a)) save({ ...cur, [ui.sheet]: id, ...(id !== cur[ui.sheet] ? { [ui.sheet === 'a' ? 'setA' : 'setB']: null } : {}) });
     ui.sheet = null;
     refresh();
   },

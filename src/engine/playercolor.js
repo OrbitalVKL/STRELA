@@ -3,8 +3,8 @@
 // dans le thème, et choix de deux couleurs assez différentes pour deux joueurs.
 // Une couleur HSL est { h: 0…360, s: 0…1, l: 0…1 } ; les fonctions qui rendent du CSS rendent « hsl(h, s%, l%) ».
 
-/** Teintes de repli (degrés) pour écarter deux joueurs trop proches : bleu, rouge, vert, violet, orange, cyan. */
-export const FALLBACK_HUES = Object.freeze([210, 0, 130, 280, 35, 180]);
+/** Teintes de repli (degrés) pour écarter deux joueurs trop proches : bleu, vert, violet, orange, cyan (pas de rouge : réservé dans la DA). */
+export const FALLBACK_HUES = Object.freeze([210, 130, 280, 35, 180]);
 /** Écart de teinte minimal (degrés) entre deux joueurs. */
 export const MIN_HUE_GAP = 45;
 /** Saturation en dessous de laquelle une couleur est un gris. */

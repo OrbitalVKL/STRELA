@@ -108,6 +108,19 @@ test('Comparer : entrée, joueurs, feuille, inverser, ensemble, blocs, chiffres,
     await page.waitForFunction(() => !document.querySelector('.sx-sheet'));
     assert.equal(typeof await page.evaluate(async () => (await import('/src/ui/store.js')).store.settings.compare.setA), 'string', 'le jeu choisi est gardé dans le réglage compare');
 
+    // Le retour d'Android ferme la feuille de choix de jeu et reste sur Comparer.
+    await page.click('[data-fold="cmp-armurerie"] .cmp-setbtn[data-arg="a"]');
+    await page.waitForSelector('.sx-sheet [data-act="cmp-setchoose"]');
+    assert.equal(await page.evaluate(() => window.strelaBack()), true);
+    await page.waitForFunction(() => !document.querySelector('.sx-sheet'));
+    assert.equal(await hash(page), '#/stats/comparer');
+    // Un joueur local qui n'est pas le profil principal et sans séance n'a pas de jeu (pas ceux du téléphone).
+    assert.deepEqual(await page.evaluate(async ([x, y]) => {
+      const st = await import('/src/ui/store.js'), cm = await import('/src/ui/screens/compare.js');
+      st.store.settings.profile = x;
+      return { me: cm.setsOf(x).length > 0 && st.store.dartSets.length > 0, other: cm.setsOf(y).length };
+    }, [A, C]), { me: true, other: 0 });
+
     // ENSEMBLE SEULEMENT : les parties comptées changent (2 → 1) et les chiffres suivent.
     await page.click('[data-act="cmp-together"][data-arg="1"]');
     await page.waitForFunction(() => /1\spartie\b/.test(document.querySelector('.cmp-case[data-side="a"]').innerText));
