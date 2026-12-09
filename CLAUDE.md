@@ -93,7 +93,8 @@ src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
 tools/animations.mjs      captures des animations de tour figées à plusieurs instants (lot 7.4)
 src/ui/sheet.js           fiche de score : modèle, dessin sur canvas (demi-page A5 paysage ou A4, lot 7.3), PDF (lot 7.1) ; screens/printsheet.js : boutons et envoi
-src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md ; entraînement 0.32.0) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face) ; src/ui/comparespace.js : espace Parties / Entraînement
+src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md ; entraînement 0.32.0) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face) ; src/ui/comparespace.js : espace Parties / Entraînement ;
+                          src/engine/playercolor.js (couleur d'un joueur, pur) + src/ui/playercolors.js (lecture d'une photo sur canvas, 0.33.0)
 src/engine/records.js     records personnels (lot 9) ; src/ui/autobackup.js : sauvegarde automatique (APK, lot 9)
 src/engine/defis.js       défis de soirée (lot 9, tirage déterministe) ; src/engine/badges.js : badges, tableau d'honneur
 src/ui/screens/cricket.js écrans du Cricket (lot 10) : jeu (face à face / grille), fin, détail d'une partie
@@ -252,6 +253,16 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.33.0 : retours sur Comparer et menu Stats)
+
+- **0.33.0** (09/12) : la tuile Stats de l'espace Entraînement ouvre le menu `#/stats` (jamais sauté : `statsBack`) ; menu Parties, Entraînement, Comparer
+  (jetons `--mode-compare`, `--mode-ex`, `--mode-solo`) ; couleur de chaque joueur = son avatar (src/engine/playercolor.js, src/ui/playercolors.js) ;
+  noms en tête de chaque famille ; blocs CARTE DE CHALEUR et ARMURERIE de Comparer (engine/compare.js : `partyHeat`, `trainingHeat`, `heatRows`, `defaultSetId`).
+  Spécification : docs/comparer.md « Retours du 09/12 ». Aucune migration (champs facultatifs `setA`, `setB` du réglage `compare`). Tests : tests/comparer-033.test.js, comparer-parcours.
+- Choix faits sans Guillaume (à lui dire) : couleur d'une photo = teinte dominante (cases de 10°, pixels assez saturés) ; deux couleurs trop proches (< 45° ou deux gris) : le
+  joueur b prend la teinte la plus éloignée de [210, 130, 280, 35, 180] ; jeu par défaut de l'armurerie = le plus de séances, sinon le plus récent ; séances et précision
+  de l'armurerie sans filtre de période ; tableau de chaleur = 8 secteurs les plus touchés à eux deux + bull.
 
 ## État (version 0.32.0 : entraînement comparé)
 

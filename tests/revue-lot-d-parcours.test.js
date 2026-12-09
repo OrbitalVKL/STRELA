@@ -252,7 +252,7 @@ test('Parties solo : X01 | CRICKET propre à l\'écran, jeu mémorisé inconnu, 
 
     // « Toutes les séances » : la liste s'ouvre sur le joueur affiché, pas sur tous.
     await page.evaluate(id => { location.hash = `#/stats/entrainement/${id}`; }, ami.id);
-    await page.waitForSelector('.sx-entry.train');
+    await page.waitForSelector('.sx-entry.ex');
     await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
     await page.waitForSelector('.sxe[data-space="exercices"]');
     await openAll(page);

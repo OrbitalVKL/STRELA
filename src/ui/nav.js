@@ -1,5 +1,5 @@
 // Strela — navigation et retours physiques, partagés par les écrans (évite les imports circulaires avec app.js).
-import { store, appModes } from './store.js';
+import { store } from './store.js';
 import { isApk, call, gameScreen } from './native.js';
 
 let renderer = () => {};
@@ -92,9 +92,7 @@ export function statsBack(hash = location.hash) {
     if (from && from.f !== '' && !NO_RETURN.has(from.f)) return from.hash;
   }
   const parent = statsParent(key);
-  // Un seul mode allumé : l'entrée des Stats n'aurait qu'une carte, on la saute.
-  const m = appModes();
-  if (parent === '#/stats' && !(m.soiree && m.train)) return backFrom('#/');
+  // 0.33.0 : le menu des Stats n'est plus jamais sauté (il a toujours au moins deux cartes, avec Comparer).
   return parent || backFrom('#/');
 }
 /** Adresse du lien Retour d'un écran de détail : l'écran d'où sa famille a été ouverte, sinon `fallback`. */

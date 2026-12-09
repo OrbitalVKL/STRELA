@@ -278,7 +278,7 @@ export function trainingHub() {
   }
   const mine = countedTrainings(allTrainings()).filter(r => r.player === su.player); // lot B : mises de côté non comptées
   const tiles = [
-    ['#/stats/entrainement', 'stats', 'Stats', mine.length ? plural(mine.length, 'séance', 'séances') : 'aucune séance'],
+    ['#/stats', 'stats', 'Stats', mine.length ? plural(mine.length, 'séance', 'séances') : 'aucune séance'],
     ['#/conseils', 'info', 'Conseils', '4 fiches'],
     ['#/armurerie', 'wrench', 'Armurerie', plural(store.dartSets.filter(x => !x.archived).length, 'jeu', 'jeux')],
   ];

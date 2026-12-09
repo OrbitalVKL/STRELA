@@ -43,6 +43,7 @@ test('Comparer : entrée, joueurs, feuille, inverser, ensemble, blocs, chiffres,
     // Entrée : troisième carte COMPARER, sans comparaison enregistrée.
     await page.evaluate(() => { location.hash = '#/stats'; });
     await page.waitForSelector('.sx-entry.compare');
+    assert.deepEqual(await page.$$eval('.sx-entry', a => a.map(e => e.dataset.entry)), ['soiree', 'train', 'compare'], '0.33.0 : Parties, Entraînement, puis Comparer en dessous');
     assert.match(await page.innerText('.sx-entry.compare'), /COMPARER[\s\S]*Pas encore de comparaison/i);
     await page.click('.sx-entry.compare');
     await page.waitForSelector('.cmps .cmp-verdict');
@@ -87,6 +88,38 @@ test('Comparer : entrée, joueurs, feuille, inverser, ensemble, blocs, chiffres,
     await page.click('[data-act="sx-fold"][data-arg="cmp-finish"]');
     assert.equal(await page.isVisible('[data-fold="cmp-finish"] .fold-body'), true);
     assert.equal(await page.isVisible('[data-fold="cmp-score"] .fold-body'), true);
+    // 0.33.0 : les deux noms en tête de chaque famille, avec un carré à la couleur de chaque joueur.
+    assert.deepEqual(await page.$$eval('[data-fold="cmp-finish"] .cmp-fhead .cmp-fnm', a => a.map(e => e.textContent)), ['Alpha', 'Charlie']);
+    assert.equal(await page.locator('[data-fold="cmp-finish"] .cmp-fhead .cmp-sq').count(), 2);
+    assert.match(await page.getAttribute('[data-fold="cmp-finish"] .cmp-fhead .cmp-sq', 'style'), /--c:hsl\(/);
+    // Carte de chaleur et armurerie : blocs repliés après les familles, deux cibles et un tableau, deux jeux et neuf lignes.
+    assert.equal(await page.locator('.cmp-fams > .sx-fold').evaluateAll(a => a.slice(-2).map(e => e.dataset.fold)).then(x => x.join()), 'cmp-chaleur,cmp-armurerie');
+    assert.equal(await page.isVisible('[data-fold="cmp-chaleur"] .fold-body'), false);
+    await page.click('[data-act="sx-fold"][data-arg="cmp-chaleur"]');
+    assert.equal(await page.locator('[data-fold="cmp-chaleur"] figure.cmp-hb').count(), 2);
+    assert.equal(await page.locator('[data-fold="cmp-chaleur"] .cmp-ht .cmp-hr[data-sector="25"]').count(), 1, 'le bull est toujours dans le tableau');
+    await page.click('[data-act="sx-fold"][data-arg="cmp-armurerie"]');
+    assert.equal(await page.locator('[data-fold="cmp-armurerie"] .cmp-set').count(), 2);
+    assert.equal(await page.locator('[data-fold="cmp-armurerie"] .cmp-ar').count(), 9);
+    assert.match(await page.innerText('[data-fold="cmp-armurerie"]'), /Pas de gagnant ici/);
+    await page.click('[data-fold="cmp-armurerie"] .cmp-setbtn[data-arg="a"]');
+    await page.waitForSelector('.sx-sheet [data-act="cmp-setchoose"]');
+    await page.click('.sx-sheet [data-act="cmp-setchoose"]:last-of-type');
+    await page.waitForFunction(() => !document.querySelector('.sx-sheet'));
+    assert.equal(typeof await page.evaluate(async () => (await import('/src/ui/store.js')).store.settings.compare.setA), 'string', 'le jeu choisi est gardé dans le réglage compare');
+
+    // Le retour d'Android ferme la feuille de choix de jeu et reste sur Comparer.
+    await page.click('[data-fold="cmp-armurerie"] .cmp-setbtn[data-arg="a"]');
+    await page.waitForSelector('.sx-sheet [data-act="cmp-setchoose"]');
+    assert.equal(await page.evaluate(() => window.strelaBack()), true);
+    await page.waitForFunction(() => !document.querySelector('.sx-sheet'));
+    assert.equal(await hash(page), '#/stats/comparer');
+    // Un joueur local qui n'est pas le profil principal et sans séance n'a pas de jeu (pas ceux du téléphone).
+    assert.deepEqual(await page.evaluate(async ([x, y]) => {
+      const st = await import('/src/ui/store.js'), cm = await import('/src/ui/screens/compare.js');
+      st.store.settings.profile = x;
+      return { me: cm.setsOf(x).length > 0 && st.store.dartSets.length > 0, other: cm.setsOf(y).length };
+    }, [A, C]), { me: true, other: 0 });
 
     // ENSEMBLE SEULEMENT : les parties comptées changent (2 → 1) et les chiffres suivent.
     await page.click('[data-act="cmp-together"][data-arg="1"]');
@@ -273,4 +306,34 @@ test('Comparer (relecture) : Entraînement, joueur b par défaut, départ 301, �
     await browser.close();
     await srv.close();
   }
+});
+
+test('Stats : la tuile Stats de l\'espace Entraînement ouvre le menu, retour au menu puis à l\'accueil', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 410, height: 914 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    await createPlayer(page, 'Alpha');
+    await settle(page);
+    await page.evaluate(async () => { const s = await import('/src/ui/store.js'); s.saveSetting('modes', { soiree: true, train: true }); s.saveSetting('statsMode', 'train'); });
+    await page.evaluate(() => { location.hash = '#/'; });
+    await page.waitForSelector('.home2 a.tile3[href="#/stats"]');
+    await page.click('.home2 a.tile3[href="#/stats"]');
+    await page.waitForSelector('.sx-entries');
+    assert.equal(await hash(page), '#/stats');
+    await page.click('.sx-entry.train');
+    await page.waitForSelector('[data-space="entrainement"]');
+    assert.equal(await page.getAttribute('header.top a.back', 'href'), '#/stats');
+    // Un seul mode allumé : le menu n'est plus sauté (Comparer y est toujours).
+    await page.evaluate(async () => { (await import('/src/ui/store.js')).saveSetting('modes', { soiree: false, train: true }); });
+    await page.evaluate(() => { location.hash = '#/stats'; });
+    await page.waitForSelector('.sx-entries');
+    await page.evaluate(() => { location.hash = '#/stats/entrainement'; });
+    await page.waitForSelector('[data-space="entrainement"]');
+    assert.equal(await page.getAttribute('header.top a.back', 'href'), '#/stats');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await srv.close(); }
 });

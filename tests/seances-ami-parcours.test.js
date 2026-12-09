@@ -48,7 +48,7 @@ async function session(page, { set = 'ds-torpedo-22', finish = true } = {}) {
 /** Lot D3 : nombre de séances d'un joueur dans Stats › Entraînement › Exercices (bloc « Toutes les séances »), qui remplace l'onglet Entraînement du profil. */
 async function trainingCount(page, id) {
   await page.evaluate(i => { location.hash = `#/stats/entrainement/${i}`; }, id); // choisit le joueur, ouvre l'entrée
-  await page.waitForSelector('.sx-entry.train');
+  await page.waitForSelector('.sx-entry.ex');
   await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
   await page.waitForSelector('.sxe[data-space="exercices"] [data-fold="se-toutes"] .fold');
   return Number(/(\d+)\s+exercices?/.exec(await page.textContent('[data-fold="se-toutes"] .fold'))[1]);

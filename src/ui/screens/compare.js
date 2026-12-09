@@ -6,11 +6,19 @@
 // Bascule PARTIES | ENTRAÎNEMENT (0.32.0, réglage `compare.space`) : en Entraînement, engine/compare.js › compareTraining, pas de duel ni d'ensemble.
 // Tous les chiffres viennent de engine/compare.js › comparePlayers / compareTraining ; ce fichier ne calcule rien d'autre que des longueurs de barre.
 import { compareSpace, bothSpaces } from '../comparespace.js';
-import { store, playerById, allGames, allCkGames, allTrainings, profilePlayer, saveSetting, appModes } from '../store.js';
+import { store, playerById, allGames, allCkGames, allTrainings, profilePlayer, saveSetting, appModes, setsOfPlayer } from '../store.js';
 import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../dom.js';
-import { avatarHtml, colorIndex } from '../avatars.js';
+import { avatarHtml } from '../avatars.js';
 import { go, refresh, statsBack } from '../nav.js';
-import { comparePlayers, compareTraining, trainingSessionCount, gapText, duelOf, COMPARE_FAMILIES } from '../../engine/compare.js';
+import { comparePlayers, compareTraining, trainingSessionCount, gapText, duelOf, COMPARE_FAMILIES, partyHeat, trainingHeat, heatRows, defaultSetId } from '../../engine/compare.js';
+import { setResults, countSessions } from '../../engine/armorycompare.js';
+import { BARREL_SHAPES, POINT_TYPES, POINT_MOUNTS, SHAFT_SIZES, FLIGHT_SHAPES, CHOICES, assembled, dartSetRecord, displayLength, fmtMm } from '../../engine/dartsets.js';
+import { dartSvg } from '../dartdraw.js';
+import { boardSvg } from '../board.js';
+import { heatScale } from '../heat.js';
+import { countOf as segCount } from './stats.js';
+import { setsUsed } from '../../engine/training.js';
+import { pairColors } from '../playercolors.js';
 import { EXERCISE_KEYS } from '../../engine/statsentrainement.js';
 import { applyFilters, activeCount } from '../../engine/statsfilter.js';
 import { faceToFace, isShell } from '../../engine/stats.js';
@@ -68,7 +76,7 @@ export function resolveCompare() {
   const space = compareSpace();
   if (!b && a) b = bestPartner(a, ids, space);
   if (!b || b === a) b = null;
-  return { a, b, together: raw.together === true, space };
+  return { a, b, together: raw.together === true, space, setA: raw.a === a && typeof raw.setA === 'string' ? raw.setA : null, setB: raw.b === b && typeof raw.setB === 'string' ? raw.setB : null };
 }
 /** Une comparaison a-t-elle déjà été enregistrée (et ses deux joueurs existent-ils encore) ? Pour la carte de l'entrée des Stats. */
 export function lastComparison() {
@@ -78,13 +86,13 @@ export function lastComparison() {
   if (!ids.includes(raw.a) || !ids.includes(raw.b) || raw.a === raw.b) return null;
   return { a: playerById(raw.a), b: playerById(raw.b) };
 }
-const save = s => saveSetting('compare', { a: s.a, b: s.b, together: !!s.together, space: s.space === 'e' ? 'e' : 'p' });
+// Réglage `compare` : setA / setB = jeux de fléchettes choisis pour l'armurerie (0.33.0, champs facultatifs : sans migration).
+const save = s => saveSetting('compare', { a: s.a, b: s.b, together: !!s.together, space: s.space === 'e' ? 'e' : 'p', ...(s.setA ? { setA: s.setA } : {}), ...(s.setB ? { setB: s.setB } : {}) });
 
 // ------------------------------------------------------------------ présentation
-const colorsOf = (pa, pb) => {
-  const ca = colorIndex(pa.avatar && pa.avatar.color), cb = colorIndex(pb.avatar && pb.avatar.color);
-  return { a: `var(--av-${ca})`, b: ca === cb ? 'var(--dim)' : `var(--av-${cb})` };
-};
+// 0.33.0 : couleur de chaque joueur = celle de son avatar (fond, ou teinte dominante de la photo), ramenée à une clarté lisible
+// dans le thème et écartée de l'autre si elle lui ressemble (engine/playercolor.js, ui/playercolors.js).
+const colorsOf = (pa, pb) => pairColors(pa, pb);
 const FMT = { dec1: avg, pct, int, cm: v => `${avg(v)} cm` };
 const show = (row, v) => (v === null || v === undefined ? '—' : FMT[row.fmt](v));
 /** Longueur d'une barre (0 à 1) : plus haut = mieux → valeur ÷ plus grande ; moins = mieux → plus petite ÷ valeur. */
@@ -126,7 +134,8 @@ function familyHtml(fam, names, colors, startLabel, pa, pb) {
   const extra = fam.key === 'exercises' ? ' Les chiffres mêlent les exercices communs, pondérés par les fléchettes de chacun.'
     : fam.detail ? ' Détail d\'un exercice : il ne compte pas dans le verdict (l\'ensemble des exercices communs, lui, compte).' : '';
   const info = infoToggle(`cmp-i-${fam.key}`, `${defs}${extra} L'écart sous chaque ligne est celui du meilleur (« M. +6,1 »). Une égalité, ou un chiffre qui ne dit ni mieux ni moins bien, ne compte pas dans le verdict.`, { title: fam.title });
-  const head = info.wrap(`<div class="cmp-fhead"><span>Critères gagnés <b class="cmp-sq" style="--c:${colors.a}"></b> <b>${fam.score[0]}</b> – <b>${fam.score[1]}</b> <b class="cmp-sq cmp-sqb" style="--c:${colors.b}"></b></span>${info.btn}</div>`);
+  // 0.33.0 : « ■ NOM A   a – b   NOM B ■ » (les noms sont mis en majuscules par le CSS)
+  const head = info.wrap(`<div class="cmp-fhead"><span class="cmp-fn a"><b class="cmp-sq" style="--c:${colors.a}"></b><span class="cmp-fnm">${esc(names.a)}</span></span><span class="cmp-fs"><b>${fam.score[0]}</b> – <b>${fam.score[1]}</b></span><span class="cmp-fn b"><span class="cmp-fnm">${esc(names.b)}</span><b class="cmp-sq" style="--c:${colors.b}"></b></span>${info.btn}</div>`);
   const rows = fam.rows.map(r => rowHtml(r, names, colors, startLabel)).join('');
   return detailFold(key, fam.title, `${fam.score[0]} – ${fam.score[1]}`, `${head}${rows}`);
 }
@@ -227,9 +236,122 @@ function curveHtml(curve, pa, pb, colors, meta = CURVE_PARTIES) {
     <p class="note spx-leg">Un point = une séance. Pas de point : pas joué ce jour-là. Un appui ouvre la séance.</p></section>`)}`;
 }
 
+// ------------------------------------------------------------------ carte de chaleur (0.33.0)
+/** Une grande cible : nom du joueur à sa couleur, nombre de fléchettes, puis la cible (touches par secteur) ou « Pas de fléchette ». */
+function heatBoard(seg, p, color) {
+  const head = `<div class="cmp-hn"><b class="cmp-sq" style="--c:${color}"></b><span class="cmp-fnm">${esc(p.name)}</span><small>${seg.total ? plural(seg.total, 'fléchette', 'fléchettes') : ''}</small></div>`;
+  if (!seg.total) return `<figure class="cmp-hb" data-heat="vide">${head}<p class="note">Pas de fléchette avec ces filtres</p></figure>`;
+  let max = 1;
+  for (let k = 1; k <= 20; k++) max = Math.max(max, ...seg[k]);
+  max = Math.max(max, seg[25][0], seg[25][1]);
+  const op = c => (c > 0 ? Math.pow(c / max, 0.6) : 0);
+  const svg = boardSvg({ size: 380, heat: key => op(segCount(seg, key)), heatScale: heatScale(), cls: 'board', label: `Carte de chaleur de ${p.name}`, counts: sct => seg[sct].reduce((a, b) => a + b, 0) });
+  return `<figure class="cmp-hb" data-heat="${seg.total}">${head}${svg}</figure>`;
+}
+/** Tableau miroir : NOM A | SECTEUR | NOM B, 8 secteurs les plus touchés à eux deux et le bull, barres à la couleur du joueur. */
+function heatTable(sa, sb, pa, pb, colors) {
+  const rows = heatRows(sa, sb, 8);
+  const max = Math.max(1, ...rows.flatMap(r => [r.a, r.b]));
+  const side = (s, n) => `<span class="cmp-hs ${s}"><b>${n}</b><span class="cmp-bar ${s}" style="--c:${colors[s]};--w:${Math.round((n / max) * 100)}%">${n ? '<i></i>' : ''}</span></span>`;
+  const lines = rows.map(r => `<div class="cmp-hr" data-sector="${r.sector}">${side('a', r.a)}<span class="cmp-hk">${r.sector === 25 ? 'BULL' : r.sector}</span>${side('b', r.b)}</div>`).join('');
+  return `<div class="cmp-ht" role="table" aria-label="Touches par secteur"><div class="cmp-hr cmp-hh" aria-hidden="true"><span class="cmp-fnm a">${esc(pa.name)}</span><span class="cmp-hk">SECTEUR</span><span class="cmp-fnm b">${esc(pb.name)}</span></div>${lines}</div>`;
+}
+function heatHtml(cur, pa, pb, colors, f) {
+  const seg = cur.space === 'e'
+    ? trainingHeat({ trainings: allTrainings(), a: cur.a, b: cur.b, filters: f })
+    : (() => { const base = baseGames(); return partyHeat({ games: base.games, ckGames: base.ckGames, a: cur.a, b: cur.b, together: cur.together, start: f.start }); })();
+  const body = `${heatBoard(seg.a, pa, colors.a)}${heatBoard(seg.b, pb, colors.b)}
+    ${seg.a.total || seg.b.total ? `${heatTable(seg.a, seg.b, pa, pb, colors)}<p class="note spx-leg">Chiffre sur chaque secteur : touches (simples, doubles et triples). Plus la case est foncée, plus elle a été touchée. Le tableau garde les 8 secteurs les plus touchés à eux deux, et le bull. Ne compte pas dans le verdict.</p>` : ''}`;
+  return detailFold('cmp-chaleur', 'CARTE DE CHALEUR', `${seg.a.total} fl. – ${seg.b.total} fl.`, body);
+}
+
+// ------------------------------------------------------------------ armurerie (0.33.0)
+const lc = t => String(t).toLowerCase();
+const frn = n => String(Math.round(n * 100) / 100).replace('.', ',');
+/** Jeux d'un joueur : ceux de l'ami (reçus) ou du profil principal (jeux du téléphone) ; pour un autre joueur local, seulement
+ *  les jeux notés dans ses propres séances (aucun s'il n'en a pas). Sans les jeux mis de côté sauf ceux qu'il a utilisés. */
+export function setsOf(pid) {
+  const p = playerById(pid), me = profilePlayer();
+  let list = setsOfPlayer(pid);
+  if (p && !p.friend && !(me && me.id === pid)) {
+    const used = new Set(allTrainings().filter(r => r.player === pid).flatMap(setsUsed).filter(Boolean));
+    list = list.filter(x => x && used.has(x.id));
+  }
+  return list.map(x => dartSetRecord(x) || x).filter(x => x && x.id);
+}
+/** Jeu choisi (réglage), sinon le plus utilisé, sinon le plus récent. */
+function chosenSet(sets, id, pid) {
+  const found = id && sets.find(x => x.id === id);
+  if (found) return found;
+  const d = defaultSetId(sets, allTrainings(), pid);
+  return sets.find(x => x.id === d) || null;
+}
+/** Pièces d'un jeu en texte, pour le tableau miroir (null = non renseigné). */
+function setFacts(set, pid) {
+  const r = dartSetRecord(set) || set;
+  const p = r.parts || {}; const b = p.barrel || {}; const pt = p.point || {}; const sh = p.shaft || {}; const fl = p.flight || {};
+  const a = assembled(r), dl = displayLength(r);
+  const weight = Number.isFinite(r.measuredWeight) ? r.measuredWeight : a.weight;
+  const mat = b.material && CHOICES.material && CHOICES.material[b.material] ? `${lc(CHOICES.material[b.material])}${b.material === 'tungstene' && b.tungsten ? ` ${frn(b.tungsten)} %` : ''}` : null;
+  const shape = b.shape && BARREL_SHAPES[b.shape] ? lc(BARREL_SHAPES[b.shape]) : null;
+  const flightShape = FLIGHT_SHAPES[fl.shape || 'standard'];
+  const res = setResults(allTrainings(), pid, r.id);
+  return {
+    weight: weight === null || weight === undefined ? null : `${frn(weight)} g`,
+    length: `${dl.estimated ? '≈ ' : ''}${fmtMm(dl.mm)} mm`,
+    barrel: [shape, mat].filter(Boolean).join(' · ') || null,
+    point: [pt.type && POINT_TYPES[pt.type], pt.mount && POINT_MOUNTS[pt.mount]].filter(Boolean).map(lc).join(' · ') || null,
+    shaft: sh.system === 'monobloc' ? 'monobloc' : sh.size && SHAFT_SIZES[sh.size] ? lc(SHAFT_SIZES[sh.size].label) : null,
+    flight: sh.system === 'monobloc' ? (flightShape ? `${lc(flightShape.label)} (monobloc)` : null) : [flightShape && lc(flightShape.label), fl.microns && `${fl.microns} µm`].filter(Boolean).join(' ') || null,
+    sessions: String(countSessions(allTrainings(), pid, r.id)),
+    precision: res.precision === null ? null : `${avg(res.precision / 10)} cm`,
+  };
+}
+/** Un jeu d'un joueur : bouton de choix (couleur du joueur, nom du jeu), puis le dessin à l'échelle commune. */
+function armoryHead(side, p, set, span, colors) {
+  const name = set ? set.name : 'Pas de jeu dans son armurerie';
+  const btn = `<button type="button" class="cmp-setbtn${set ? '' : ' none'}" data-act="cmp-setopen" data-arg="${side}"${set ? '' : ' disabled'} aria-label="${esc(p.name)} : ${esc(name)}${set ? '. Changer de jeu' : ''}">
+    <b class="cmp-sq" style="--c:${colors[side]}"></b><span class="cmp-setnm"><span class="cmp-fnm">${esc(p.name)}</span><span class="ell">${esc(name)}</span></span>${set ? '<span class="cmp-chg">CHANGER</span>' : ''}</button>`;
+  if (!set) return `<div class="cmp-set" data-set="${side}">${btn}</div>`;
+  const sc = Math.min(2.12, 300 / span);
+  return `<div class="cmp-set" data-set="${side}">${btn}<div class="cmp-dart" aria-hidden="true">${dartSvg(set, { s: sc, span })}</div></div>`;
+}
+function armoryHtml(cur, pa, pb, colors) {
+  const sa = setsOf(cur.a), sb = setsOf(cur.b);
+  const A = chosenSet(sa, cur.setA, cur.a), B = chosenSet(sb, cur.setB, cur.b);
+  const span = Math.max(1, ...[A, B].filter(Boolean).map(x => assembled(x).total));
+  const fa = A ? setFacts(A, cur.a) : null, fb = B ? setFacts(B, cur.b) : null;
+  const own = list => String(list.filter(x => !x.archived).length);
+  const defs = [['Poids', 'weight'], ['Longueur montée', 'length'], ['Fût', 'barrel'], ['Pointe', 'point'], ['Tige', 'shaft'], ['Empennage', 'flight'],
+    ['Jeux dans l\'armurerie', null], ['Séances avec ce jeu', 'sessions'], ['Précision avec ce jeu', 'precision']];
+  const rows = (A || B) ? defs.map(([lab, k]) => {
+    const va = k === null ? own(sa) : fa ? fa[k] : null;
+    const vb = k === null ? own(sb) : fb ? fb[k] : null;
+    const diff = (va || '—') !== (vb || '—');
+    const cell = (v, s) => `<span class="cmp-av ${s}">${v ? esc(v) : '—'}</span>`;
+    return `<div class="cmp-ar${diff ? ' diff' : ' same'}" data-k="${k || 'sets'}"><div class="cmp-lab">${esc(lab)}</div><div class="cmp-al">${cell(va, 'a')}<span class="cmp-mid" aria-hidden="true"></span>${cell(vb, 'b')}</div></div>`;
+  }).join('') : '';
+  const body = `${armoryHead('a', pa, A, span, colors)}${armoryHead('b', pb, B, span, colors)}${rows}
+    <p class="note spx-leg">Pas de gagnant ici : un jeu n'est pas meilleur qu'un autre. Ce qui diffère est en gras. Les deux fléchettes sont dessinées à la même échelle.${A || B ? ' Séances et précision : toutes les séances du joueur avec ce jeu, sans filtre.' : ''}</p>`;
+  return detailFold('cmp-armurerie', 'ARMURERIE', `${A ? A.name : '—'} – ${B ? B.name : '—'}`, body);
+}
+/** Feuille de choix du jeu d'un joueur. */
+function setSheetHtml(cur) {
+  if (ui.sheet !== 'set-a' && ui.sheet !== 'set-b') return '';
+  const side = ui.sheet.slice(4);
+  const pid = cur[side], p = playerById(pid);
+  const sets = setsOf(pid);
+  const now = chosenSet(sets, side === 'a' ? cur.setA : cur.setB, pid);
+  const rows = sets.map(x => `<button type="button" class="sx-prow cmp-prow" data-act="cmp-setchoose" data-arg="${esc(x.id)}" aria-pressed="${!!now && now.id === x.id}"><span class="sx-nm">${esc(x.name)}</span>
+      <span class="cmp-cnt">${plural(countSessions(allTrainings(), pid, x.id), 'séance', 'séances')}${x.archived ? ' · de côté' : ''}</span></button>`).join('');
+  return `<div class="sx-scrim" data-act="cmp-close" data-layer></div>
+    <div class="sx-sheet" role="dialog" aria-label="Choisir le jeu de fléchettes" data-layer><div class="sx-grip"></div>
+      <div class="sx-hd"><span>JEU DE ${esc(p.name.toUpperCase())}</span><button type="button" class="sx-x" data-act="cmp-close" aria-label="Fermer">${ico('close')}</button></div>${rows}</div>`;
+}
+
 // ------------------------------------------------------------------ feuille de choix du joueur
 function sheetHtml(cur) {
-  if (!ui.sheet) return '';
+  if (ui.sheet !== 'a' && ui.sheet !== 'b') return '';
   const side = ui.sheet;
   const other = playerById(side === 'a' ? cur.b : cur.a);
   const base = baseGames();
@@ -283,7 +405,7 @@ function trainingBody(cur, pa, pb, colors, f) {
     const curve = { a: res.curve.a.map(p => ({ ...p, avg: p.v })), b: res.curve.b.map(p => ({ ...p, avg: p.v })) };
     body = `${verdictHtml(res, pa, pb, colors)}
       <div class="sec"><span>Critère par critère</span></div>
-      <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, res.x01Start ? String(res.x01Start) : '', pa, pb)).join('')}</div>
+      <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, res.x01Start ? String(res.x01Start) : '', pa, pb)).join('')}${heatHtml(cur, pa, pb, colors, f)}${armoryHtml(cur, pa, pb, colors)}</div>
       <div class="sec"><span>Courbe</span></div>${res.curve.kind ? curveHtml(curve, pa, pb, colors, meta) : `<p class="note spx-leg">${CURVE_PREC.none}</p>`}`;
   }
   return { body, nA: res.a.sessions, nB: res.b.sessions };
@@ -312,7 +434,7 @@ export function compareScreen() {
     } else {
       body = `${verdictHtml(res, pa, pb, colors)}${duelHtml(res, pa, pb, colors, f)}
         <div class="sec"><span>Critère par critère</span></div>
-        <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, startLabel, pa, pb)).join('')}</div>
+        <div class="cmp-fams">${res.families.map(fam => familyHtml(fam, names, colors, startLabel, pa, pb)).join('')}${heatHtml(cur, pa, pb, colors, f)}${armoryHtml(cur, pa, pb, colors)}</div>
         <div class="sec"><span>Courbe</span></div>${curveHtml(res.curve, pa, pb, colors)}`;
     }
   }
@@ -321,7 +443,7 @@ export function compareScreen() {
       <button type="button" data-act="cmp-together" data-arg="1" aria-pressed="${cur.together}">ENSEMBLE SEULEMENT</button></div>`;
   const head = `<div class="cmp-cases">${caseHtml('a', pa, nA, cur.space)}<button type="button" class="cmp-swap" data-act="cmp-swap" aria-label="Inverser les deux joueurs">${ico('swap')}</button>${caseHtml('b', pb, nB, cur.space)}</div>`;
   return `<div class="screen cmps" data-a="${esc(cur.a)}" data-b="${esc(cur.b)}" data-space="${cur.space}">${topBar('Comparer', statsBack())}
-    <div class="pad">${head}${spaceToggle(cur.space)}${statsFilterBar(train ? { train: { periodOnly: true } } : {})}${toggle}${body}<div class="spx-foot"></div></div>${filtersSheet(train ? { train: { periodOnly: true } } : {})}${sheetHtml(cur)}</div>`;
+    <div class="pad">${head}${spaceToggle(cur.space)}${statsFilterBar(train ? { train: { periodOnly: true } } : {})}${toggle}${body}<div class="spx-foot"></div></div>${filtersSheet(train ? { train: { periodOnly: true } } : {})}${sheetHtml(cur)}${setSheetHtml(cur)}</div>`;
 }
 
 /** Route #/stats/comparer[/<a>/<b>] (appelée par statsentry.js › statsRoute avec ce qui suit « comparer »). */
@@ -330,7 +452,8 @@ export function compareRoute(sub) {
   const [a, b] = sub.split('/').map(x => decodeURIComponent(x));
   const ids = statsPlayers().map(p => p.id);
   if (a && b && a !== b && ids.includes(a) && ids.includes(b)) {
-    save({ ...resolveCompare(), a, b });
+    const c = resolveCompare();
+    save({ ...c, a, b, ...(a !== c.a ? { setA: null } : {}), ...(b !== c.b ? { setB: null } : {}) });
   }
   go('#/stats/comparer', { replace: true }); // joueur inconnu : la comparaison mémorisée
   return '';
@@ -339,22 +462,31 @@ export function compareRoute(sub) {
 /** Ferme la feuille de choix en changeant d'écran (appelée par app.js). */
 export function closeCompare(path) { if (path !== '/stats/comparer') ui.sheet = null; }
 /** Sommaire de maquette et tests : feuille de choix ouverte pour a ou b, blocs dans leur état de départ. */
-export function presetCompare({ sheet = null, seeded = false, open = false, openTraining = false } = {}) {
+export function presetCompare({ sheet = null, seeded = false, open = false, openTraining = false, heat = false, armory = false } = {}) {
   ui.sheet = sheet; ui.seeded = seeded; ui.seededE = seeded;
   if (open) for (const fam of COMPARE_FAMILIES) openFold(`cmp-${fam.key}`);
+  if (heat) openFold('cmp-chaleur');
+  if (armory) openFold('cmp-armurerie');
   if (openTraining) for (const k of ['exercises', 'x01', 'cricket', 'rhythm', ...EXERCISE_KEYS.map(x => `ex-${x}`)]) openFold(`cmp-${k}`);
 }
 
 export const actions = {
   'cmp-open'(side) { ui.sheet = side === 'b' ? 'b' : 'a'; refresh(); },
   'cmp-close'() { ui.sheet = null; refresh(); },
-  'cmp-choose'(id) {
+  'cmp-setopen'(side) { ui.sheet = side === 'b' ? 'set-b' : 'set-a'; refresh(); },
+  'cmp-setchoose'(id) {
     const cur = resolveCompare();
-    if (ui.sheet && id !== (ui.sheet === 'a' ? cur.b : cur.a)) save({ ...cur, [ui.sheet]: id });
+    if (ui.sheet === 'set-a' || ui.sheet === 'set-b') save({ ...cur, [ui.sheet === 'set-a' ? 'setA' : 'setB']: id });
     ui.sheet = null;
     refresh();
   },
-  'cmp-swap'() { const c = resolveCompare(); save({ ...c, a: c.b, b: c.a }); refresh(); },
+  'cmp-choose'(id) {
+    const cur = resolveCompare();
+    if ((ui.sheet === 'a' || ui.sheet === 'b') && id !== (ui.sheet === 'a' ? cur.b : cur.a)) save({ ...cur, [ui.sheet]: id, ...(id !== cur[ui.sheet] ? { [ui.sheet === 'a' ? 'setA' : 'setB']: null } : {}) });
+    ui.sheet = null;
+    refresh();
+  },
+  'cmp-swap'() { const c = resolveCompare(); save({ ...c, a: c.b, b: c.a, setA: c.setB, setB: c.setA }); refresh(); },
   'cmp-space'(v) { save({ ...resolveCompare(), space: v === 'e' ? 'e' : 'p' }); refresh(); },
   'cmp-together'(v) { save({ ...resolveCompare(), together: v === '1' }); refresh(); },
   // Nouvelle partie préparée avec les deux joueurs (derniers réglages de départ et de sortie).

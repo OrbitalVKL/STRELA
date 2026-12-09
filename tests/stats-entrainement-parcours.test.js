@@ -57,7 +57,7 @@ test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fi
     assert.deepEqual(kinds, ['#/stats/entrainement/exercices', '#/stats/entrainement/parties']);
 
     // Exercices : tuiles = calculs de l'engine sur les mêmes séances (la mise de côté et la partie solo n'y sont pas).
-    await page.click('.sx-entry.train');
+    await page.click('.sx-entry.ex');
     await page.waitForSelector('.sxe[data-space="exercices"] [data-block="derniere"]');
     assert.equal(await hash(page), '#/stats/entrainement/exercices');
     const list = exerciseSessions(recs, pid, {});
@@ -120,7 +120,7 @@ test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fi
     assert.equal(await hash(page), '#/stats/entrainement');
     assert.equal(await page.getAttribute('.sxe', 'data-player'), ami.id);
     assert.match(await page.innerText('.spx-ro'), /lecture seule/);
-    await page.click('.sx-entry.train');
+    await page.click('.sx-entry.ex');
     await page.waitForSelector('[data-block="derniere"]');
     assert.equal(await page.locator('[data-block="derniere"] .sxe-r').count(), 1);
     assert.equal(await tileText('sessions'), '1');

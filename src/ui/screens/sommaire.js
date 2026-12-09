@@ -827,6 +827,8 @@ export const SCENES = {
   // Comparer (0.31.0) : feuille de choix ouverte ; toutes les familles ouvertes.
   'comparer-feuille': () => { store.settings.compare = { a: 'p1', b: 'p2', together: false }; presetCompare({ sheet: 'b', seeded: true }); return '#/stats/comparer'; },
   'comparer-ouvert': () => { store.settings.compare = { a: 'p1', b: 'p2', together: false }; presetCompare({ seeded: true, open: true }); return '#/stats/comparer'; },
+  'comparer-chaleur': () => { store.settings.compare = { a: 'p1', b: 'p2', together: false }; presetCompare({ seeded: true, heat: true }); return '#/stats/comparer'; },
+  'comparer-armurerie': () => { store.settings.compare = { a: 'p1', b: 'p2', together: false }; presetCompare({ seeded: true, armory: true }); return '#/stats/comparer'; },
   'comparer-entrainement': () => { store.trainings = [...store.trainings, ...mockTrainingsP2()]; store.settings.compare = { a: 'p1', b: 'p2', together: false, space: 'e' }; presetCompare({ seeded: true, openTraining: true }); return '#/stats/comparer'; },
   'nouvelle-archives': () => { store.current = null; store.setupDraft = null; store.players.forEach(p => { p.archived = true; }); return '#/nouvelle'; },
   'base-inaccessible': () => { mockIssue({ openCode: 'OPEN', error: 'base indisponible (UnknownError)' }); return '#/'; },
@@ -1058,6 +1060,8 @@ export function sommaire() {
       ${L('comparer-feuille', '9 · Comparer : choisir le joueur', 'feuille ouverte')}
       ${L('comparer-ouvert', '9 · Comparer : toutes les familles', 'blocs ouverts')}
       ${L('comparer-entrainement', '0.32 · Comparer : entraînement', 'familles ouvertes')}
+      ${L('comparer-chaleur', '0.33 · Comparer : carte de chaleur', 'bloc ouvert')}
+      ${L('comparer-armurerie', '0.33 · Comparer : armurerie', 'bloc ouvert')}
       ${H('#/reglages', '10 · Réglages')}
       ${L('reglages-apk', '10 · Réglages de l\'appli Android', 'mise à jour, désinstallation')}
       ${L('maj-disponible', '1 · Accueil : mise à jour disponible', 'repère discret')}

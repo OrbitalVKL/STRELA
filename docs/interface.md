@@ -1410,6 +1410,13 @@ Liste complète des routes redirigées, fichiers supprimés et informations dép
 - Tests : `routes-redirections` (table, retour, pas de boucle), `indicateur-unique` (accueil Entraînement, profil, Exercices avec Exporter, Parties solo avec
   Records), `stats-entrainement-parties-parcours` et `stats-entrainement-parcours` (blocs, exports) ; anciens parcours de l'onglet réécrits sur Stats › Entraînement.
 
+## Version 0.33.0 (09/12 : menu Stats, couleurs, carte de chaleur et armurerie comparées)
+
+Détail : docs/comparer.md « Retours du 09/12 ». La tuile Stats de l'espace Entraînement (home2.js, training.js) ouvre `#/stats` ; `statsBack` ne saute plus le menu.
+Menu Stats : Parties (or), Entraînement (vert), Comparer (violet) ; Stats › Entraînement : Exercices (bleu, classe `ex`), Parties solo (cuivre, classe `solo`).
+Comparer : couleur d'un joueur = avatar (photo : teinte dominante, asynchrone, `refresh()` à la lecture), en-tête de famille « ■ NOM A a – b NOM B ■ »,
+blocs CARTE DE CHALEUR (`cmp-chaleur`) et ARMURERIE (`cmp-armurerie`, feuille de choix du jeu, réglage `compare.setA` / `setB`).
+
 ## Version 0.32.0 (09/12 : entraînement comparé)
 
 Stats › Comparer : bascule PARTIES | ENTRAÎNEMENT sous les cases joueur (`compare.space`), filtre de période seul, familles en miroir (docs/comparer.md « Entraînement comparé »).

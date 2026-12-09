@@ -142,8 +142,8 @@ export function statsEntrainementScreen() {
   const exFigs = aim.n ? `${kp(label('precision'), aim.prec === null ? '—' : `${cm(aim.prec)}<small> cm</small>`)}${kp(label('hitRate'), aim.rate === null ? '—' : `${Math.round(aim.rate * 100)}<small> %</small>`)}` : '';
   const soloFigs = sf.n01 ? `${kp(label('average'), dec1(sf.x01))}${sf.nCk ? kp(label('mpr'), dec2(sf.cricket)) : kp(label('sessions'), String(dayGroups(solo).length))}`
     : sf.nCk ? `${kp(label('mpr'), dec2(sf.cricket))}${kp(label('sessions'), String(dayGroups(solo).length))}` : '';
-  const cards = `${entryCard('train', '#/stats/entrainement/exercices', 'sniper', 'EXERCICES', 'Secteurs, horloge, groupement… gestuelle', exercisesLast(c), 'Aucun exercice avec ces filtres', exFigs)}
-    ${entryCard('soiree', '#/stats/entrainement/parties', 'target', 'PARTIES SOLO', 'X01 et Cricket joués comme face à de vrais joueurs', soloLast(solo), 'Aucune partie solo avec ces filtres', soloFigs)}`;
+  const cards = `${entryCard('ex', '#/stats/entrainement/exercices', 'sniper', 'EXERCICES', 'Secteurs, horloge, groupement… gestuelle', exercisesLast(c), 'Aucun exercice avec ces filtres', exFigs)}
+    ${entryCard('solo', '#/stats/entrainement/parties', 'target', 'PARTIES SOLO', 'X01 et Cricket joués comme face à de vrais joueurs', soloLast(solo), 'Aucune partie solo avec ces filtres', soloFigs)}`;
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="entrainement">${h.top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${h.bar}${h.note}<div class="sx-cards sxe-cards">${cards}</div></div>${h.sheets}</div>`;
 }
