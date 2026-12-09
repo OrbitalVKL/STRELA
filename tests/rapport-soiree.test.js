@@ -33,10 +33,9 @@ test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu
     await page.click('.dash2 [data-act="info"] >> nth=0');
     assert.equal(await page.locator('.dash2 .infobox').count(), 1);
     await page.click('.podium a >> nth=0');
-    await page.waitForSelector('.stats2');
+    await page.waitForSelector('.spx'); // lot C1b : Stats › Parties sur ce joueur
     assert.equal(await page.getAttribute('header.top a.back', 'href'), '#/soiree/s1');
-    await page.click('.ptabs a[data-tab="resume"]'); // 0.24.0 : un autre onglet du profil
-    await page.waitForSelector('.presume');
+    await page.click('.sx-fbtn'); await page.click('.sx-sheet .sx-x'); // un rendu de plus : le retour reste le tableau de bord
     assert.equal(await page.getAttribute('header.top a.back', 'href'), '#/soiree/s1', 'toujours le tableau de bord');
     await page.click('header.top a.back');
     await page.waitForSelector('.dash2');

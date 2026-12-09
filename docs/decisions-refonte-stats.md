@@ -40,3 +40,34 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   jusqu'à `CLOUD_FORMAT_MAX = 2`. Un ancien client répond « trop récent » et relit tout après sa mise à jour (`cloudSync.tooNew`).
 - **En ligne** : `PROTO` passe à 2 (invité ancien refusé « mettez l'appli à jour »).
 - **filterByStart** : au handicap, filtre sur le départ du joueur demandé (3e paramètre) sinon sur `config.startScore`.
+
+## Lot C1 (Stats › Parties) — décisions de la revue (09/12/2026)
+
+- **Flèche mieux / moins bien** : on compare la valeur de la **dernière séance affichée** à l'**habitude** (toutes les
+  parties ou séances précédentes, hors celle-ci, mêmes filtres de départ et de source, sans filtre de période), jamais la
+  valeur de la période (une « meilleure volée » de période dépasse toujours la moyenne des meilleures volées : toujours
+  « mieux »). La tuile garde la valeur de la période en grand et écrit dessous « dernière séance ▲ +1,8 » puis
+  « habitude 36,6 ». Habitude par partie pour les taux et la moyenne ; **par séance** pour les totaux et les meilleures
+  valeurs (meilleure volée = valeur de la dernière séance contre la moyenne des meilleures volées par séance d'avant ;
+  marques, fléchettes, parties : somme de la séance contre moyenne des sommes). Fléchettes et Parties n'ont pas de
+  sens : pas de flèche. Test : `tests/stats-parties.test.js` (100 séances à 40, dernière à 60 → « mieux »).
+- **Habitude et filtres** : l'habitude garde le départ et la source de l'écran (un 301 se compare aux 301), jamais la période.
+- **Filtre de départ Cricket** : les six tuiles deviennent celles du Cricket (MPR, Victoires, Marques, Fléchettes, Parties,
+  Meilleure volée de marques), la courbe porte sur le MPR par séance, le bloc Cricket des détails n'est pas répété (tout est
+  en tuiles) et les blocs X01 disparaissent. Sans filtre de départ, la tuile Victoires compte X01 + Cricket (comme la carte
+  d'entrée et le Classement) et sa fiche le dit ; avec un départ numérique : le X01 seul.
+- **Filtres visibles seulement** : le jeu de fléchettes (et l'exercice) n'existent pas dans les filtres des parties ; la
+  pastille, le compte de la feuille et RÉINITIALISER ne s'allument que pour période, départ et source (RÉINITIALISER laisse
+  exercice et jeu intacts, ils sont à l'entraînement).
+- **Un chiffre une seule fois par écran** : le résumé d'un bloc replié disparaît quand le bloc est ouvert ; Records ne
+  garde que meilleure moyenne et meilleur départ (meilleure volée = tuile, plus grosse finition et manche la plus courte =
+  bloc Finition, liens « voir SCORE / FINITION ») ; la liste « Meilleures volées » du bloc Score commence à la 2e ; le
+  Face-à-face ne montre que le bilan contre chaque adversaire. Un seul comptage « Volées à 100+ » (`tons`, résumé et corps).
+  Test : tous les blocs ouverts, aucune paire (libellé, valeur) en double.
+- **Finition** : plus grosse finition et manche la plus courte viennent de `x01Indicators` (comme les Records et les fiches),
+  jamais de `playerStats.shortestLeg` (qui comptait aussi les 101 et 201).
+- **Séance** : l'entrée Stats regroupe comme l'écran (soirée, ou jour décalé de 6 h : `groupSessions`). Point de courbe :
+  une soirée ouvre la soirée (un ami : la première partie, sa soirée n'est pas chez moi), un jour hors soirée ouvre la
+  première partie de la séance.
+- **Un seul format de date** dans l'écran : « jj/mm » (« 07/12 21:18 » quand l'heure compte, « Lun. 07/12 » pour une séance).
+- Onglets des écrans de stats : « Stats · Classement · Honneur » (l'onglet « Profil » et « Joueur » devient « Stats »).

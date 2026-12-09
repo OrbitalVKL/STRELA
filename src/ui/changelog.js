@@ -2,6 +2,11 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.27.2', date: '2026-12-09', title: 'Stats : une entrée, un écran par joueur', items: [
+    'Stats s\'ouvre sur deux entrées, Parties et Entraînement, avec le dernier événement de chacune.',
+    'Stats › Parties : le joueur se choisit en haut (toi par défaut, amis en lecture seule), la dernière séance est dépliée avec ses parties, six chiffres clés avec flèche et « habitude », une courbe par séance, puis des blocs repliés (score, finition, défis, verres, Cricket, carte de chaleur, face-à-face, classement, records, badges).',
+    'Période, départ (101 à 701, Cricket) et source se règlent dans FILTRES et sont gardés d\'un écran à l\'autre ; la ligne d\'état les rappelle, avec RÉINITIALISER.',
+  ] },
   { v: '0.27.1', date: '2026-12-08', title: 'Départs 101 et 201', items: [
     'Nouvelle partie, partie en ligne et entraînement X01 solo : deux départs de plus, 101 et 201, pour des parties courtes. Le handicap fait le tour des cinq départs.',
     'Ces parties comptent dans les stats X01 comme les autres ; les anciennes parties ne changent pas.',

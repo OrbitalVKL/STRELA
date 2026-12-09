@@ -79,9 +79,9 @@ export function home2() {
   const me = profilePlayer();
   const badges = me ? `#/joueur/${esc(me.id)}/badges` : '#/honneur';
   const items = sp === 'p'
-    ? [['#/historique', 'history', 'Historique'], ['#/tableau/p', 'stats', 'Stats'], ['#/records/p', 'trophy', 'Records'],
+    ? [['#/historique', 'history', 'Historique'], ['#/stats', 'stats', 'Stats'], ['#/records/p', 'trophy', 'Records'],
       [badges, 'star', 'Badges'], ['#/joueurs', 'players', 'Joueurs'], ['#/classement', 'glass', 'Classement']]
-    : [['#/seances', 'history', 'Séances'], ['#/tableau/e', 'stats', 'Stats'], ['#/records/e', 'trophy', 'Records'],
+    : [['#/seances', 'history', 'Séances'], ['#/stats', 'stats', 'Stats'], ['#/records/e', 'trophy', 'Records'],
       [badges, 'star', 'Badges'], ['#/armurerie', 'wrench', 'Armurerie'], ['#/conseils', 'info', 'Conseils']];
   const tiles = items.map(([href, icon, label]) => `<a class="tile3" href="${href}">${ico(icon)}<b data-shrink>${label}</b></a>`).join('');
   // Version en bas de page (demande de Guillaume), un appui ouvre les nouveautés.

@@ -189,7 +189,7 @@ function allBadgesOf(pid) {
 }
 
 /** Badges gagnés / existants (parties et entraînement), et rangs or · argent · bronze. */
-function badgeCounts(pid) {
+export function badgeCounts(pid) {
   const list = allBadgesOf(pid);
   const tiers = [1, 2, 3].map(t => list.filter(x => x.tiers && x.tier === t).length);
   return { got: list.filter(x => x.earned).length, total: list.length, bronze: tiers[0], argent: tiers[1], or: tiers[2] };
@@ -218,14 +218,14 @@ function rewardsOf(p) {
   return out.sort((a, c) => c.at - a.at);
 }
 /** Les derniers badges gagnés (sans les records), pour le résumé. */
-function recentRewards(p) {
+export function recentRewards(p) {
   const all = allBadgesOf(p.id);
   return rewardsOf(p).filter(r => r.kind !== 'record').map(r => {
     const x = all.find(y => y.key === r.key && y.src === (r.kind === 'entr' ? 'entr' : 'partie'));
     return x ? { ...x, tier: r.tier || x.tier, at: r.at, sub: shortDate(r.at), earned: true, prog: null, pid: p.id } : null;
   }).filter(Boolean).filter((x, i, arr) => arr.findIndex(y => y.key === x.key && y.src === x.src) === i);
 }
-const rewardTile = x => tile(x.pid, x);
+export const rewardTile = x => tile(x.pid, x);
 
 // ------------------------------------------------------------------ Badges
 function badgesHtml(p) {

@@ -16,6 +16,8 @@ import { x01Sources, cricketSources, x01Indicators, cricketIndicators, exerciseB
 import { label, defOf } from '../../engine/glossary.js';
 import { levelOf, LEVELS, sessionValue, isGameSession, countedTrainings, EXERCISES } from '../../engine/training.js';
 import { statsPlayers } from './v2/stats2.js';
+import { applyFilters, describeFilters, normalizeFilters } from '../../engine/statsfilter.js';
+import { currentFilters } from '../statsui.js';
 import { aimKpis, trainPlayers } from './trainstats.js';
 import { fmtValue, sessionTitle, sessionFlags } from './training.js';
 
@@ -73,16 +75,22 @@ function pickPlayer(sp, id) {
 }
 
 /** Tous les chiffres d'un joueur dans un espace, sur la période choisie (`period` : '7j', '30j', 'tout'). */
-function dataOf(sp, pid, period = ui.period) {
+function dataOf(sp, pid, period = ui.period, filters = null) {
   const trs = inPeriod(allTrainings(), period);
-  const src = { games: inPeriod(allGames(), period), ckGames: inPeriod(allCkGames(), period), trainings: trs };
+  // Lot C1b : depuis Stats › Parties, la fiche porte sur les filtres de l'écran (période, départ, source), pas sur sa propre période.
+  const f = filters && sp === 'p' ? applyFilters(allGames(), allCkGames(), filters, pid) : null;
+  const src = { games: f ? f.games : inPeriod(allGames(), period), ckGames: f ? f.ckGames : inPeriod(allCkGames(), period), trainings: trs };
   const x = x01Indicators(x01Sources(sp, src, pid), pid);
   const c = cricketIndicators(cricketSources(sp, src, pid), pid);
   const mine = countedTrainings(trs).filter(r => r.player === pid);
-  return { sp, pid, x, c, ex: sp === 'e' ? exerciseBests(mine, pid) : [], aim: sp === 'e' ? aimKpis(mine) : null, sessions: mine.length };
+  return { sp, pid, x, c, mixed: !!f && normalizeFilters(filters).start === 'tous', ex: sp === 'e' ? exerciseBests(mine, pid) : [], aim: sp === 'e' ? aimKpis(mine) : null, sessions: mine.length };
 }
 
 // ------------------------------------------------------------------ indicateurs
+/** Victoires d'un tableau de données : X01 seul, ou X01 + Cricket (`d.mixed`). */
+const wonTally = d => (d.mixed
+  ? { won: d.x.won + d.c.won, finished: d.x.finished + d.c.finished, abandoned: d.x.abandoned + d.c.abandoned }
+  : { won: d.x.won, finished: d.x.finished, abandoned: d.x.abandoned });
 const n1 = v => avg(v);
 const n0 = v => (v === null || v === undefined ? '—' : String(Math.round(v)));
 const dist = v => (v === null || v === undefined ? '—' : `${avg(v / 10)}<small> cm</small>`);
@@ -108,7 +116,14 @@ const IND = {
   mpr: { fam: 'cricket', label: `${label('mpr')} (marques / volée)`, v: d => (d.c.mpr === null ? '—' : d.c.mpr.toFixed(2).replace('.', ',')), sub: d => plural(d.c.played, d.sp === 'e' ? 'séance' : 'partie', d.sp === 'e' ? 'séances' : 'parties'), ser: 'mpr', cser: true, dir: 1, fmt: v => (v === null ? '—' : v.toFixed(2).replace('.', ',')), info: 'Marques par volée de 3 fléchettes au Cricket.' },
   ckBest: { fam: 'cricket', label: 'Meilleure volée', v: d => (d.c.bestVisit ? `${d.c.bestVisit.value}<small> marq.</small>` : '—'), rec: d => d.c.bestVisit, ser: 'best', cser: true, dir: 1, fmt: n0, list: 'ck', info: 'La volée de Cricket qui a donné le plus de marques.' },
   ckWon: { fam: 'cricket', sp: 'p', label: 'Victoires au Cricket', v: d => (d.c.finished ? pct(d.c.won / d.c.finished) : '—'), sub: d => `${d.c.won} sur ${d.c.finished}${d.c.abandoned ? ` (${plural(d.c.abandoned, 'abandon', 'abandons')} à part)` : ''}`, info: 'Parties de Cricket gagnées.' },
-  won: { fam: 'resultats', sp: 'p', label: label('won'), v: d => (d.x.finished ? pct(d.x.won / d.x.finished) : '—'), sub: d => `${d.x.won} sur ${plural(d.x.finished, 'partie', 'parties')} X01${d.x.abandoned ? ` (${plural(d.x.abandoned, 'abandon', 'abandons')} à part)` : ''}`, info: 'Parties X01 gagnées.' },
+  // Depuis Stats › Parties sans filtre de départ (`d.mixed`), les victoires comptent le X01 et le Cricket, comme la carte d'entrée et le classement.
+  won: { fam: 'resultats', sp: 'p', label: label('won'), v: d => { const t = wonTally(d); return t.finished ? pct(t.won / t.finished) : '—'; },
+    sub: d => { const t = wonTally(d); return `${t.won} sur ${plural(t.finished, 'partie', 'parties')} ${d.mixed ? 'X01 + Cricket' : 'X01'}${t.abandoned ? ` (${plural(t.abandoned, 'abandon', 'abandons')} à part)` : ''}`; },
+    info: 'Parties X01 gagnées.', infoMixed: 'Parties gagnées, X01 + Cricket, sur les parties terminées.' },
+  // Tuiles du filtre Cricket de Stats › Parties : leurs fiches, hors des tableaux de bord (hidden).
+  ckMarks: { fam: 'cricket', hidden: true, label: label('marks'), v: d => String(d.c.marks), sub: d => plural(d.c.played, 'partie', 'parties'), dir: 1, info: defOf('marks') },
+  ckDarts: { fam: 'cricket', hidden: true, label: label('darts'), v: d => String(d.c.darts), sub: d => plural(d.c.played, 'partie', 'parties'), info: defOf('darts') },
+  ckPlayed: { fam: 'cricket', hidden: true, label: `${label('played')} de Cricket`, v: d => String(d.c.played), sub: d => `${d.c.finished} terminées${d.c.abandoned ? ` · ${plural(d.c.abandoned, 'abandon', 'abandons')}` : ''}`, info: 'Parties de Cricket jouées, abandonnées comprises.' },
   played: { fam: 'resultats', sp: 'p', label: label('played'), v: d => String(d.x.played + d.c.played), sub: d => `${d.x.played} X01 · ${d.c.played} Cricket` },
   level: { fam: 'exercices', sp: 'e', label: 'Niveau', v: d => `<span class="lvw">${LEVELS[levelOf(allTrainings(), d.pid).level]}</span>`, sub: d => plural(d.sessions, 'séance', 'séances'), href: () => '#/entrainement', info: 'Le niveau de l\'entraînement coaché.' },
   prec: { fam: 'exercices', sp: 'e', label: 'Précision', v: d => dist(d.aim.prec), sub: () => 'écart moyen à la cible', dir: -1 },
@@ -119,7 +134,7 @@ const FAMS = {
   p: [['score', 'Score'], ['volees', 'Volées'], ['finition', 'Finition'], ['precision', 'Précision'], ['cricket', 'Cricket'], ['resultats', 'Résultats']],
   e: [['score', 'Score'], ['volees', 'Volées'], ['finition', 'Finition'], ['precision', 'Précision'], ['cricket', 'Cricket'], ['exercices', 'Exercices']],
 };
-const keysOf = (sp, fam) => Object.keys(IND).filter(k => IND[k].fam === fam && (!IND[k].sp || IND[k].sp === sp));
+const keysOf = (sp, fam) => Object.keys(IND).filter(k => IND[k].fam === fam && !IND[k].hidden && (!IND[k].sp || IND[k].sp === sp));
 
 /** Série d'un indicateur (une valeur par partie ou séance, de la plus ancienne à la plus récente). */
 function seriesOf(d, k) {
@@ -184,7 +199,7 @@ export function dashboardScreen(arg = '') {
   const empty = fam === 'cricket' && !d.c.played ? `Aucun Cricket ${sp === 'e' ? 'en solo' : ''} sur la période.`
     : fam === 'exercices' && !d.sessions ? 'Aucune séance sur la période.'
       : !['cricket', 'exercices', 'resultats'].includes(fam) && !d.x.played ? `Aucun X01 ${sp === 'e' ? 'en solo' : ''} sur la période.` : '';
-  const detail = sp === 'e' ? `#/joueur/${encodeURIComponent(pid)}/entrainement` : `#/joueur/${encodeURIComponent(pid)}/parties`;
+  const detail = sp === 'e' ? `#/joueur/${encodeURIComponent(pid)}/entrainement` : `#/stats/${encodeURIComponent(pid)}`; // lot C1b : Stats › Parties sur ce joueur
   return `<div class="screen dash">${topBar('Stats', backFrom('#/'), `<a class="act" href="#/records/${sp}/${encodeURIComponent(pid)}">${ico('trophy')}</a>`)}
     <div class="dhead">${spaceSwitch(sp, k => `#/tableau/${k}/${encodeURIComponent(pid)}/${fam}`, 'sm')}${playerChips(sp, pid, base)}${periodSeg()}</div>
     ${tabs}
@@ -222,12 +237,14 @@ function dartText(d) {
 
 /** Fiche d'un indicateur : « p|e/joueur/clé ». */
 export function indicatorScreen(arg = '') {
-  const [sp0, pid0, key] = String(arg || '').split('/').map(decodeURIComponent);
+  const [sp0, pid0, key, via] = String(arg || '').split('/').map(decodeURIComponent);
   const sp = sp0 === 'e' ? 'e' : 'p';
   const pid = pickPlayer(sp, pid0);
   if (!pid) return noPlayer('Stats');
-  const d = dataOf(sp, pid);
-  const back = backFrom(`#/tableau/${sp}/${encodeURIComponent(pid)}`);
+  const fromStats = via === 'filtres' && sp === 'p'; // adresse …/<clé>/filtres : ouverte depuis une tuile de Stats › Parties
+  const flt = fromStats ? currentFilters() : null;
+  const d = dataOf(sp, pid, ui.period, flt);
+  const back = backFrom(fromStats ? '#/stats/parties' : `#/tableau/${sp}/${encodeURIComponent(pid)}`);
   const who = `${esc(playerById(pid).name).toUpperCase()} · ${SPACE[sp].toUpperCase()}`;
   if (key && key.startsWith('ex-')) return exerciseScreen(d, key.slice(3), back, who);
   const def = IND[key];
@@ -255,9 +272,9 @@ export function indicatorScreen(arg = '') {
   } else if (r) {
     lists = '';
   }
-  return `<div class="screen kfiche">${topBar(def.label, back, `<span class="act dim">${PERIODS.find(p => p[0] === ui.period)[1]}</span>`)}
-    <div class="pad">${hero}${chartSvg(ser, def.fmt || n1, def.dir || 1)}
-      ${def.info ? `<p class="note">${def.info}</p>` : ''}${lists}</div></div>`;
+  return `<div class="screen kfiche">${topBar(def.label, back, fromStats ? '' : `<span class="act dim">${PERIODS.find(p => p[0] === ui.period)[1]}</span>`)}
+    <div class="pad">${fromStats ? `<p class="note">${esc(describeFilters(flt).join(' · ') || 'Toutes les parties')}</p>` : ''}${hero}${chartSvg(ser, def.fmt || n1, def.dir || 1)}
+      ${def.info ? `<p class="note">${d.mixed && def.infoMixed ? def.infoMixed : def.info}</p>` : ''}${lists}</div></div>`;
 }
 function exerciseScreen(d, key, back, who) {
   const row = d.ex.find(x => x.key === key);

@@ -46,7 +46,8 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     assert.equal(await page.locator('.tile3[href="#/historique"]').count(), 1);
 
     // Stats en tuiles (Parties) → Volées → Meilleure volée → fiche → la partie ouverte sur le tour de 140.
-    await page.click('.tile3[href="#/tableau/p"]');
+    await page.click('.tile3[href="#/stats"]'); // lot C1a : l'entrée des Stats, puis la carte PARTIES
+    await page.evaluate(() => { location.hash = '#/tableau/p'; }); // l'écran en tuiles (retiré au lot C4)
     await page.waitForSelector('.dash .kgrid');
     await page.click('.kfams a:text-is("VOLÉES")');
     await page.waitForSelector('.ktile[data-k="bestVisit"]');

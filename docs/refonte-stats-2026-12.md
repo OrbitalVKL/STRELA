@@ -1,6 +1,6 @@
 # Refonte des stats — cahier du 08/12/2026 (lots A → B → F → C → D)
 
-Prompt maître donné par Guillaume (via l'architecte). Maquettes : `captures/maquettes-strela/` (hors dépôt, refaites au
+Prompt maître donné par Guillaume (via l'architecte). Maquettes : `docs/maquettes-refonte-stats/` (html + png ; refaites au
 besoin ; 01 entrée Stats, 02 Parties › joueur, 03 filtres, 04 résumé de partie, 05 / 05a / 05b / 05c entraînement,
 06 tri des séances, 07 séance en cours). Journal : `avancement-refonte-stats.md`. Décisions : `decisions-refonte-stats.md`.
 

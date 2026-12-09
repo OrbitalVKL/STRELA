@@ -6,10 +6,14 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
 |---|---|---|---|
 | A Identité | 0.26.1 | fait, publié | PR 56 |
 | B Moteur unique | 0.27.0 | fait, publié | PR 57 |
-| F Départs 101/201 | 0.27.1 | codé, en revue | PR 58 |
-| C Stats › Parties | 0.28.0 | à faire | |
+| F Départs 101/201 | 0.27.1 | fait, publié | PR 58 |
+| C1 Stats › Parties (entrée, filtres, écran joueur) | 0.27.2 | codé, en revue | PR 59 |
+| C2 résumé de partie, séances d’amis | 0.27.3 | à faire | |
+| C3 clôture auto + bandeau | 0.27.4 | à faire | |
+| C4 soirée + ménage | 0.28.0 | à faire | |
 | D Stats › Entraînement | 0.29.0 | à faire | |
 
 ## Journal
 - 08/12 : démarrage ; agents et règle CLAUDE.md en place (lot A) ; docs de la refonte créés.
 - 08/12 : lot B fusionné (PR 57, revue traitée). Prochain : lot F (101 et 201), puis C, D.
+- 08/12 : lot F fusionné (PR 58 ; sync fmt 2, PROTO 2, records ≥ 301). Prochain : lot C (Stats › Parties) — gros lot, à découper en C1 (entrée + joueur + filtres), C2 (résumé de partie + séances d'amis), C3 (clôture auto + bandeau), C4 (soirée + ménage).

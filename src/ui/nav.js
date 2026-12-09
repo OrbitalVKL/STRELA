@@ -28,7 +28,7 @@ export function noteRoute(hash) { if (hash !== cur) { prev = cur; cur = hash; } 
 // l'accueil. Jamais vers le jeu (on n'y revient que par REPRENDRE).
 // 0.24.0 : #/stats et #/entrainement/stats mènent au profil (#/joueur/…) : même famille, sinon le retour du profil
 // ramènerait à l'ancienne adresse, qui renvoie au profil. Classement et tableau d'honneur : écrans de groupe à part.
-const FAMILY_ALIAS = { classement: 'groupe', honneur: 'groupe', stats: 'joueur', 'entrainement/stats': 'joueur' };
+const FAMILY_ALIAS = { classement: 'groupe', honneur: 'groupe', 'entrainement/stats': 'joueur' };
 const NO_RETURN = new Set(['jeu', 'manche', 'fin', 'nouvelle', 'recadrage']);
 // Lot 8 : les écrans de l'entraînement, des conseils et de l'armurerie forment chacun leur famille (stats, séance, une
 // fiche, un jeu), pour revenir à celui d'où l'on vient (une fiche ouverte depuis l'analyse d'une séance y revient).
@@ -36,6 +36,9 @@ const NO_RETURN = new Set(['jeu', 'manche', 'fin', 'nouvelle', 'recadrage']);
 const SUB_FAMILY = new Set(['entrainement', 'conseils', 'armurerie']);
 const family = h => {
   const parts = String(h).replace(/^#\/?/, '').split(/[/?]/);
+  // Lot C1a : #/stats est l'entrée des Stats (sa propre famille) ; #/stats/parties et /entrainement mènent aux tableaux ;
+  // #/stats/<joueur> mène à Stats › Parties sur ce joueur (lot C1b : même famille que #/stats/parties).
+  if (parts[0] === 'stats' && parts[1]) return parts[1] === 'essai' ? 'stats' : 'tableau';
   const f = SUB_FAMILY.has(parts[0]) && parts[1] ? `${parts[0]}/${parts[1]}` : parts[0];
   return FAMILY_ALIAS[f] || f;
 };

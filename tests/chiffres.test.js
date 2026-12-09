@@ -123,8 +123,8 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     assert.match(await page.innerText('.leg-h'), /ALPHA en 9 fl\./i);
 
     // Stats d'Alpha, toutes périodes.
-    await page.evaluate(i => { location.hash = `#/stats/${i}`; }, id.Alpha);
-    await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, id.Alpha); // 0.24.0 : profil, onglet Parties
+    await page.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, id.Alpha); // 0.24.0 : profil, onglet Parties
+    await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, id.Alpha);
     await page.click('[data-act="period"][data-arg="tout"]');
     await openFolds(page);
     assert.deepEqual(await kpis(page), {
@@ -166,7 +166,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     assert.match(lines[1], /ABANDONNÉE MANCHES 0 – 0 MOY\. ALPHA 171,0 BRAVO 180,0/);
 
     // Stats de Bravo.
-    await page.evaluate(i => { location.hash = `#/stats/${i}`; }, id.Bravo);
+    await page.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, id.Bravo);
     await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, id.Bravo);
     await openFolds(page);
     assert.deepEqual(await kpis(page), {

@@ -104,7 +104,7 @@ export function honourScreen() {
   const events = h.events.filter(e => known(e.id) && (ui.kind === 'tout' || e.kind === ui.kind));
   const b = (v, l) => `<button type="button" data-act="honour-kind" data-arg="${v}" aria-pressed="${ui.kind === v}">${l}</button>`;
   const head = `${topBar('Tableau d\'honneur', backFrom('#/'))}${modeBand('soiree')}<div class="pad tabs2"><div class="seg">
-    <a href="#/stats" role="button" aria-pressed="false">Joueur</a>
+    <a href="#/stats" role="button" aria-pressed="false">Stats</a>
     <a href="#/classement" role="button" aria-pressed="false">Classement</a>
     <a href="#/honneur" role="button" aria-pressed="true">Honneur</a></div></div>
     <div class="pad" style="margin-top:10px"><div class="seg">${b('tout', 'Tout')}${b('badge', 'Badges')}${b('record', 'Records')}</div></div>`;
