@@ -98,6 +98,7 @@ test('armurerie v2 : fiche, fût, mesure tapée, monobloc, rechargement, anciens
     assert.equal(s.shape, 'bombe');
     assert.equal(s.grip, 'rainures');
     assert.equal(s.barrelWeight, 23.5);
+    assert.equal(s.weightGuess, undefined, 'poids du fût revu : plus « à vérifier »');
     assert.equal(s.point, 'acier');
     assert.ok(s.log.length >= 3, 'une ligne par changement');
     assert.equal(db.trainings.length, sessions, 'aucune séance perdue');
@@ -183,6 +184,7 @@ test('armurerie v2 : comparer deux jeux, pièces de rechange, montage, sauvegard
     await page.click('.pitem a.pmain');
     await page.waitForSelector('.dsfiche');
     await page.click('[data-act="sp-mount-open"]');
+    assert.match(await page.innerText('.dsfiche'), /1 retirée du stock/, 'le décompte du stock est dit à l\'écran');
     await page.click('[data-act="sp-mount"][data-arg$="|ds-torpedo-22"]');
     await page.waitForSelector('.dsfiche .journal');
     assert.match(page.url(), /#\/armurerie\/ds-torpedo-22$/);
@@ -197,6 +199,7 @@ test('armurerie v2 : comparer deux jeux, pièces de rechange, montage, sauvegard
     await go('#/armurerie/pieces');
     await page.waitForSelector('.pitem');
     assert.match(await page.innerText('.pitem'), /MONTÉ : 22 g torpedo/i);
+    assert.equal(await page.locator('.pitem .qty b').innerText(), '1', 'une pièce retirée du stock, la pièce démontée n\'y est pas remise');
 
     // Sauvegarde : le fichier porte armory ; supprimée, puis REMPLACER TOUT la rend ; FUSIONNER ajoute ce qui manque.
     await go('#/reglages');
@@ -205,7 +208,7 @@ test('armurerie v2 : comparer deux jeux, pièces de rechange, montage, sauvegard
     await dl.saveAs(file);
     const json = JSON.parse(readFileSync(file, 'utf8'));
     assert.equal(json.settings.armory.parts.length, 1);
-    assert.equal(json.settings.armory.parts[0].qty, 2);
+    assert.equal(json.settings.armory.parts[0].qty, 1, 'monter la pièce en a décompté une (2 → 1)');
     await go('#/armurerie/pieces');
     await page.click('.pitem a.pmain');
     await page.click('[data-act="sp-del"]');
@@ -236,9 +239,105 @@ test('armurerie v2 : comparer deux jeux, pièces de rechange, montage, sauvegard
     await page.click('[data-act="backup-yes"]');
     await settle(page);
     db = await readDb(page);
-    assert.deepEqual(db.settings.armory.parts.map(x => [x.kind, x.qty]), [['flight', 2]]);
+    assert.deepEqual(db.settings.armory.parts.map(x => [x.kind, x.qty]), [['flight', 1]]);
     await reload(page);
     assert.equal((await readDb(page)).settings.armory.parts.length, 1);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
+
+const putTraining = (page, t) => page.evaluate(t => new Promise((res, rej) => {
+  const r = indexedDB.open('strela');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const tx = r.result.transaction(['trainings'], 'readwrite'); tx.objectStore('trainings').put(t); tx.oncomplete = () => { r.result.close(); res(); }; };
+}), t);
+
+test('armurerie v2 : ANNULER n\'écrit rien, valeur hors bornes refusée, archiver un jeu utilisé, supprimer un jeu jamais utilisé', { skip, timeout: 150e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 410, height: 914 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    const go = async h => { await page.evaluate(x => { location.hash = x; }, h); };
+    await settle(page);
+    const before = (await readDb(page)).dartSets;
+
+    // ANNULER : plusieurs changements, puis ANNULER → la base relue est identique
+    await go('#/armurerie/ds-droit-22/fut');
+    await page.waitForSelector('.dspiece');
+    await page.click('[data-act="ds-set"][data-arg="barrel.shape|bombe"]');
+    await page.click('[data-act="ds-step"][data-arg="barrel.weight|1"]');
+    await page.click('[data-act="ds-cancel"]');
+    await page.waitForSelector('.dsfiche');
+    await settle(page);
+    assert.deepEqual((await readDb(page)).dartSets, before, 'ANNULER : rien d\'écrit');
+    await reload(page);
+    assert.deepEqual((await readDb(page)).dartSets, before);
+
+    // M7 : valeur tapée hors bornes → message sous le champ, VALIDER refusé tant que c'est faux
+    await go('#/armurerie/ds-droit-22/pointe');
+    await page.waitForSelector('.dspiece');
+    await page.click('[data-act="ds-edit"][data-arg="point.len"]');
+    await page.fill('#dsedit', '99');
+    assert.match(await page.innerText('[data-err="point.len"]'), /entre 15 et 50/);
+    await page.click('[data-act="ds-valid"]');
+    await page.waitForSelector('[data-err="point.len"]');
+    assert.match(page.url(), /\/pointe$/, 'VALIDER refusé : on reste sur l\'écran');
+    await settle(page);
+    assert.deepEqual((await readDb(page)).dartSets, before, 'rien d\'écrit avec un champ faux');
+    await page.fill('#dsedit', '35');
+    assert.equal(await page.locator('[data-err]').count(), 0, 'message retiré une fois corrigé');
+    await page.click('[data-act="ds-valid"]');
+    await page.waitForSelector('.dsfiche');
+    await settle(page);
+    assert.equal((await readDb(page)).dartSets.find(x => x.id === 'ds-droit-22').parts.point.len, 35);
+
+    // jeu utilisé (une séance l'a noté) : se range, ne se supprime pas ; RÉACTIVER n'a pas le style danger
+    await putTraining(page, { id: 'tr-1', startedAt: Date.now() - 3600e3, endedAt: Date.now() - 3000e3, player: 'zz', setId: 'ds-torpedo-22', mode: 'coach', exercise: 'groupement', darts: [{ segment: 20, multiplier: 1 }] });
+    await reload(page);
+    await go('#/armurerie');
+    await page.waitForSelector('.dscard');
+    assert.match(await page.innerText('.dscard >> nth=0'), /aucune séance comptée/, 'séance d\'un autre profil : pas une séance du profil principal');
+    await go('#/armurerie/ds-torpedo-22');
+    await page.waitForSelector('.dsfiche');
+    assert.equal(await page.locator('[data-act="ds-del"]').count(), 0, 'pas de SUPPRIMER');
+    assert.ok(await page.locator('button.btn.danger[data-act="ds-archive"]').count());
+    assert.match(await page.innerText('[data-act="ds-archive"]'), /ARCHIVER/);
+    await page.click('[data-act="ds-archive"]');
+    await page.waitForSelector('.arsenal');
+    await settle(page);
+    let sets = (await readDb(page)).dartSets;
+    assert.equal(sets.find(x => x.id === 'ds-torpedo-22').archived, true, 'archivé');
+    await go('#/armurerie/ds-torpedo-22');
+    await page.waitForSelector('.dsfiche');
+    assert.match(await page.innerText('[data-act="ds-archive"]'), /RÉACTIVER/);
+    assert.equal(await page.locator('[data-act="ds-archive"].danger').count(), 0, 'RÉACTIVER : pas de style danger');
+    await page.click('[data-act="ds-archive"]');
+    await page.waitForSelector('.arsenal');
+    await settle(page);
+    assert.equal((await readDb(page)).dartSets.find(x => x.id === 'ds-torpedo-22').archived, false);
+    assert.ok((await readDb(page)).trainings.some(t => t.id === 'tr-1'), 'la séance est intacte');
+
+    // jeu jamais utilisé : suppression en deux appuis
+    await go('#/armurerie/ds-droit-22');
+    await page.waitForSelector('.dsfiche');
+    await page.click('[data-act="ds-del"]');
+    assert.match(await page.innerText('.confirm'), /SUPPRIMER CE JEU/);
+    await page.click('[data-act="ds-del-no"]');
+    assert.equal(await page.locator('.confirm').count(), 0);
+    assert.ok((await readDb(page)).dartSets.some(x => x.id === 'ds-droit-22'), 'NON : rien supprimé');
+    await page.click('[data-act="ds-del"]');
+    await page.click('[data-act="ds-del-yes"]');
+    await page.waitForSelector('.arsenal');
+    await settle(page);
+    assert.deepEqual((await readDb(page)).dartSets.map(x => x.id), ['ds-torpedo-22']);
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally {

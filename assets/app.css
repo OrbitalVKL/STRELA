@@ -2842,6 +2842,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .dsform .step .sb:active { background: var(--fg); color: var(--bg); }
 .dsform .step .sv { text-align: center; font-size: 11px; color: var(--dim); min-width: 0; }
 .dsform .step .svb { background: none; border: 0; color: var(--dim); font: inherit; font-size: 11px; min-height: 44px; width: 100%; }
+.dsform .steps > .note { margin: 0; padding: 4px 0 6px; border-bottom: var(--rule); font-size: 10.5px; }
 .dsform .step .svb b { font-size: 18px; color: var(--fg); font-weight: 700; }
 .dsform .step .svb.est b { color: var(--dim); }
 .dsform .step .stin { min-height: 44px; padding: 0 6px; text-align: center; font-size: 16px; }

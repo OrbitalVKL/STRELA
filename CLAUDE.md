@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -100,7 +100,9 @@ src/ui/honours.js         vitrine (Stats), tableau d'honneur #/honneur, badges d
                           résumé de soirée à partager (image 1080 × 1920)
 src/engine/ranking.js     classement, joueur en tête, derniers (tournée), célébrations des nuls (lot 7), roi des uns (0.11)
 src/engine/training.js    entraînement solo (lot 8, docs/entrainement.md) : exercices, analyse, coach, niveau ;
-                          engine/dartsets.js : jeux de fléchettes (modèles, jeux de Guillaume)
+                          engine/dartsets.js : jeux de fléchettes (v2 en 4 pièces sous `parts`, traduction fromLegacy / toLegacy,
+                          modèles, jeux de Guillaume, pièces de rechange ; docs/armurerie-v2.md) ; engine/armorycompare.js : Comparer ;
+                          src/ui/dartdraw.js : fléchette dessinée à l'échelle (SVG) et tuiles des écrans de pièces
 src/ui/screens/training.js entraînement : choix, saisie (pavé S INT./S EXT., cible au doigt), fin, détail ;
                           arsenal.js (armurerie), advice.js (conseils illustrés) ; screens/statsentrainement.js : Stats › Entraînement
                           (#/stats/entrainement, /exercices, /parties ; engine/statsentrainement.js, engine/statssolo.js), trainexport.js : exports ;
@@ -249,6 +251,17 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.30.0 : Armurerie v2, la fléchette pièce par pièce)
+
+- **0.30.0** (09/12) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/armurerie/maquettes/). Spécification et
+  décisions : docs/armurerie-v2.md. Jeu v2 (`v: 2`, `parts` {point, barrel, shaft, flight}, marque, mesures, `log` 200 lignes) ;
+  anciens jeux traduits à la lecture (`fromLegacy`), anciens champs plats toujours écrits (`toLegacy`, vieux téléphones et amis) :
+  **aucune migration**, ids inchangés. Monobloc tige + empennage. Écrans : liste + râtelier, fiche « plan technique », pointe, fût,
+  tige, empennage, identité, COMPARER, PIÈCES (réglage `armory`, dans la sauvegarde et l'écran de secours). Ancien formulaire supprimé.
+- Choix faits sans Guillaume (à lui dire) : MONTER SUR UN JEU retire 1 du stock, la pièce démontée ne revient pas en stock ;
+  longueur affichée = mesurée si saisie, sinon celle des pièces avec « ≈ » ; le journal n'est pas envoyé aux amis.
+- Tests : tests/armurerie-v2*.test.js. À vérifier sur le Pixel : dessin lisible, saisie des pièces, ses deux jeux (Unicorn, Canaveral).
 
 ## État (version 0.28.1 : records sur toutes les parties)
 

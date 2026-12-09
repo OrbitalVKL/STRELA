@@ -1,13 +1,22 @@
 // Strela — comparaison de deux jeux de fléchettes (armurerie AR4, docs/armurerie-v2.md). JS pur, sans DOM.
 // Aucun calcul nouveau : les chiffres « RÉSULTATS » sont ceux de Stats › Entraînement (statsentrainement.js : aimOf,
-// soloFigures, dayGroups), filtrés par jeu de fléchettes (training.js › setsUsed). Séances mises de côté exclues.
-import { exerciseSessions, soloSessions, aimOf, soloFigures, dayGroups, dartsOfSet } from './statsentrainement.js';
+// soloFigures), filtrés par jeu de fléchettes (training.js › setsUsed). Séances mises de côté exclues.
+import { exerciseSessions, soloSessions, aimOf, soloFigures, dartsOfSet } from './statsentrainement.js';
 
 /** Séances de plus que ce nombre : l'écart n'a plus besoin d'être « à confirmer ». */
 export const MIN_SESSIONS = 5;
 
 /**
- * Résultats d'un jeu pour le joueur `pid` : { sessions (séances au sens des Stats : journées), darts, average (moyenne sur 3 fl. des parties solo
+ * Nombre de séances (exercices et parties solo, une séance = un enregistrement) du joueur `pid` avec ce jeu, séances mises de côté
+ * exclues : la définition unique de « séances » de l'armurerie (carte, fiche, Comparer).
+ */
+export function countSessions(trainings, pid, setId) {
+  const f = { set: setId, period: 'tout' };
+  return exerciseSessions(trainings, pid, f, { period: false }).length + soloSessions(trainings, pid, f, { period: false }).length;
+}
+
+/**
+ * Résultats d'un jeu pour le joueur `pid` : { sessions (voir countSessions), darts, average (moyenne sur 3 fl. des parties solo
  * X01, ou null), precision (mm), spread (mm), hitRate (0 à 1) } ; un chiffre sans donnée vaut null.
  */
 export function setResults(trainings, pid, setId) {
@@ -18,7 +27,7 @@ export function setResults(trainings, pid, setId) {
   const fig = soloFigures(solo, setId);
   const darts = [...ex, ...solo].reduce((n, r) => n + dartsOfSet(r, setId).length, 0);
   return {
-    sessions: dayGroups([...ex, ...solo]).length, darts,
+    sessions: ex.length + solo.length, darts,
     average: fig.n01 ? fig.x01 : null,
     precision: aim.n ? aim.prec : null, spread: aim.n ? aim.spread : null, hitRate: aim.n ? aim.rate : null,
   };

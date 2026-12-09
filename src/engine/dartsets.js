@@ -17,7 +17,8 @@
 //    avec données : SHAFT_SIZES (clé → { label, mm }), FLIGHT_SHAPES (clé → { label, code, L, H } en mm), SHAFT_GRAMS_PER_MM
 //  - BOUNDS : bornes numériques v2 ([min, max]) ; TYPICAL : valeurs types (mm) ; OVERLAP_MM (emboîtement 10 mm)
 //  - fromLegacy, toLegacy, assembled, logChanges, partsEqual
-//  - pièces de rechange (AR5) : ARMORY_KINDS, armoryRecord, armoryMerge, pieceOfSet, mountPiece, SPARE_DEFAULTS
+//  - pièces de rechange (AR5) : ARMORY_KINDS, armoryRecord, armoryMerge, pieceOfSet, mountPiece, mountOnSet, SPARE_DEFAULTS
+//  - displayLength, fmtMm (longueur affichée : mesurée sinon montée), sharedSet (jeu envoyé à un ami, sans journal)
 // Le dessin et les écrans lisent les pièces sous `parts` (jamais sous point / shaft / flight : déjà pris par les anciens
 // champs texte).
 
@@ -82,7 +83,7 @@ export const FLIGHT_FITS = L({ classique: 'Classique', bloque: 'Bloqué' });
 
 /** Bornes numériques v2 : [min, max] (au-delà : retiré). */
 export const BOUNDS = L({
-  pointLen: [15, 50], pointDia: [1.8, 3.2], barrelWeight: [5, 60], barrelLen: [20, 80], barrelDia: [4, 12],
+  pointLen: [15, 50], pointDia: [1.8, 3.2], barrelWeight: [1, 60], microns: [10, 500], barrelLen: [20, 80], barrelDia: [4, 12],
   tungsten: [1, 100], gripLevel: [1, 5], shaftLen: [10, 70], measuredLength: [40, 250], measuredWeight: [5, 60],
 });
 /** Valeurs types (mm) quand une longueur manque : le calcul les marque « estimées ». */
@@ -92,9 +93,10 @@ const FLIGHT_GRAMS = L({ 75: 0.25, 100: 0.33, 150: 0.5, 180: 0.6 });
 const STEEL_G_PER_CM3 = 7.85;
 const LOG_MAX = 200;
 
-const num = (v, [lo, hi]) => {
+const num = (v, [lo, hi], dec = 2) => {
   const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v;
-  return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * 100) / 100 : null;
+  const k = 10 ** dec;
+  return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n * k) / k : null;
 };
 const pick = (v, list) => (typeof v === 'string' && Object.hasOwn(list, v) ? v : null);
 const text = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
@@ -126,7 +128,7 @@ function cleanPiece(kind, raw) {
     else if (r.t === 'n') c = num(v, r.range);
     else if (r.t === 'c') c = pick(v, DART_COLOR_NAMES);
     else if (r.t === 't') c = text(v, r.n);
-    else if (r.t === 'm') { const n = typeof v === 'string' ? Number(v) : v; c = FLIGHT_MICRONS.includes(n) ? n : null; }
+    else if (r.t === 'm') { const n = typeof v === 'string' ? Number(v.replace(',', '.')) : v; c = Number.isFinite(n) && n >= BOUNDS.microns[0] && n <= BOUNDS.microns[1] ? Math.round(n * 10) / 10 : null; } // les 4 épaisseurs types ou une valeur libre
     else if (r.t === 'half') { const n = num(v, r.range); c = n === null ? null : Math.round(n * 2) / 2; }
     if (c !== null) out[k] = c;
   }
@@ -173,7 +175,7 @@ export function fromLegacy(x) {
   const out = { id: o.id, name: o.name, archived: !!o.archived, createdAt: o.createdAt, v: 2 };
   if (typeof o.model === 'string') out.model = o.model;
   const n = {};
-  for (const [k, range] of Object.entries(NUMBERS)) { const v = num(o[k], range); if (v !== null) n[k] = v; }
+  for (const [k, range] of Object.entries(NUMBERS)) { const v = num(o[k], range, k === 'flightMm' ? 4 : 2); if (v !== null) n[k] = v; } // flightMm : 0,075 mm reste 0,075
   const c = {};
   for (const [k, list] of Object.entries(CHOICES)) { const v = pick(o[k], list); if (v) c[k] = v; }
   const col = {};
@@ -198,7 +200,11 @@ export function fromLegacy(x) {
   if (Object.keys(shaft).length) { shaft.system = 'separe'; parts.shaft = shaft; }
   const flight = {};
   if (c.flight) flight.shape = c.flight;
-  if (n.flightMm) flight.microns = FLIGHT_MICRONS.reduce((best, m) => (Math.abs(m - n.flightMm * 1000) < Math.abs(best - n.flightMm * 1000) ? m : best));
+  if (n.flightMm) {
+    const um = Math.round(n.flightMm * 10000) / 10; // microns, sans arrondir à l'une des quatre épaisseurs types
+    flight.microns = um >= BOUNDS.microns[0] && um <= BOUNDS.microns[1] ? um
+      : FLIGHT_MICRONS.reduce((best, m) => (Math.abs(m - um) < Math.abs(best - um) ? m : best));
+  }
   if (col.flight) flight.color = col.flight;
   if (Object.keys(flight).length) parts.flight = flight;
   if (n.length) out.measuredLength = n.length;
@@ -234,10 +240,26 @@ export function assembled(set) {
     const shaftG = lengths.shaft.len * (SHAFT_GRAMS_PER_MM[(p.shaft && p.shaft.material) || 'nylon']);
     const fl = FLIGHT_SHAPES[(p.flight && p.flight.shape) || 'standard'];
     const area = (fl.L * fl.H) / (FLIGHT_SHAPES.standard.L * FLIGHT_SHAPES.standard.H);
-    const flightG = FLIGHT_GRAMS[(p.flight && p.flight.microns) || 100] * area;
+    const mic = (p.flight && p.flight.microns) || 100;
+    const flightG = (FLIGHT_GRAMS[mic] ?? mic * 0.0033) * area; // épaisseur libre : même masse par micron que les types
     weight = round2(p.barrel.weight + pointG + shaftG + flightG);
   }
   return { lengths, total, totalEstimated, weight, x: { point: 0, barrel: xBarrel, shaft: xShaft, flight: xFlight } };
+}
+
+/** Nombre de millimètres affiché (une seule règle d'arrondi, une décimale au plus : « 161 », « 140,5 »). */
+export const fmtMm = n => String(Math.round(n * 10) / 10).replace('.', ',');
+
+/**
+ * Longueur à afficher d'un jeu, partout : la longueur mesurée si elle existe, sinon la longueur montée (pièces).
+ * { mm, estimated (≈ : calculée avec des valeurs types), measured, built (longueur montée), builtEstimated }.
+ */
+export function displayLength(set) {
+  const s = isObj(set) ? set : {};
+  const src = isObj(s.parts) ? s : fromLegacy(s);
+  const ml = num(src.measuredLength, BOUNDS.measuredLength);
+  const a = assembled(s);
+  return { mm: ml !== null ? ml : a.total, estimated: ml !== null ? false : a.totalEstimated, measured: ml !== null, built: a.total, builtEstimated: a.totalEstimated };
 }
 
 // ---- traduction nouveau → ancien ----
@@ -269,10 +291,12 @@ export function toLegacy(set) {
   else if (sh.material) out.shaftMat = SHAFT_MAT_TO_LEGACY[sh.material];
   const f = p.flight || {};
   if (f.shape) out.flight = FLIGHT_TO_LEGACY[f.shape];
-  if (f.microns) out.flightMm = f.microns / 1000;
+  if (f.microns) out.flightMm = Math.round(f.microns * 10) / 10000; // valeur exacte (0,12 mm reste 0,12)
   if (p.point && p.point.type) out.point = p.point.type;
   const colors = {};
   for (const k of Object.keys(PARTS)) if (p[k] && p[k].color) colors[k] = p[k].color;
+  // monobloc : l'empennage prend la couleur de la tige (comme le dessin)
+  if (sh.system === 'monobloc') { if (sh.color) colors.flight = sh.color; else delete colors.flight; }
   if (Object.keys(colors).length) out.colors = colors;
   return out;
 }
@@ -372,8 +396,8 @@ const pt = { type: 'acier', mount: 'fixe' };
 
 /** Modèles fournis dans l'appli (cahier des charges du lot 8), en v2 : point de départ d'un nouveau jeu. */
 export const MODELS = Object.freeze({
-  'torpedo-22': fix('22 g torpedo', { measuredLength: 161, parts: { point: pt, barrel: { shape: 'torpedo', balance: 'avant', weight: 22, material: 'tungstene', tungsten: 90, grip: grip3('anneaux') }, shaft: { system: 'separe', size: 'i', len: 41, material: 'nylon', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
-  'droit-22': fix('22 g fût droit', { measuredLength: 135, parts: { point: pt, barrel: { shape: 'droit', balance: 'milieu', weight: 22, material: 'tungstene', tungsten: 90, grip: grip3('molete') }, shaft: { system: 'separe', size: 'c', len: 34, material: 'nylon', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
+  'torpedo-22': fix('22 g torpedo', { parts: { point: { ...pt, len: 38 }, barrel: { shape: 'torpedo', balance: 'avant', weight: 22, len: 54, material: 'tungstene', tungsten: 90, grip: grip3('anneaux') }, shaft: { system: 'separe', size: 'i', len: 41, material: 'nylon', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
+  'droit-22': fix('22 g fût droit', { parts: { point: { ...pt, len: 30 }, barrel: { shape: 'droit', balance: 'milieu', weight: 22, len: 43, material: 'tungstene', tungsten: 90, grip: grip3('molete') }, shaft: { system: 'separe', size: 'c', len: 34, material: 'nylon', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
   'droit-18': fix('18 g fût droit léger', { parts: { point: pt, barrel: { shape: 'droit', balance: 'milieu', weight: 18, material: 'tungstene', tungsten: 80, grip: grip3('lisse') }, shaft: { system: 'separe', size: 'm', len: 48, material: 'nylon', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
   'droit-24': fix('24 g fût droit', { parts: { point: pt, barrel: { shape: 'droit', balance: 'milieu', weight: 24, material: 'tungstene', tungsten: 90, grip: grip3('molete') }, shaft: { system: 'separe', size: 'c', len: 34, material: 'alu', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
   'bombe-26': fix('26 g bombé (avant lourd)', { parts: { point: pt, barrel: { shape: 'bombe', balance: 'avant', weight: 26, material: 'laiton', grip: grip3('anneaux') }, shaft: { system: 'separe', size: 'c', len: 34, material: 'nylon', type: 'fixe' }, flight: { shape: 'standard', microns: 100 } } }),
@@ -395,13 +419,14 @@ export function dartSetSummary(s) {
   const b = r.parts.barrel || {};
   if (r.weight) parts.push(`${fr(r.weight)} g`);
   if (b.shape) parts.push(lc(BARREL_SHAPES[b.shape]));
-  if (r.length) parts.push(`${fr(r.length)} mm`);
+  if (Object.keys(r.parts).length) { const dl = displayLength(r); parts.push(`${dl.estimated ? '≈ ' : ''}${fmtMm(dl.mm)} mm`); }
   if (b.material) parts.push(`${lc(CHOICES.material[b.material])}${b.material === 'tungstene' && b.tungsten ? ` ${fr(b.tungsten)} %` : ''}`);
   const sh = r.parts.shaft || {};
   if (sh.system === 'monobloc') parts.push('tige monobloc');
   else if (sh.size) parts.push(`tige ${lc(SHAFT_SIZES[sh.size].label)}`);
   const f = r.parts.flight || {};
-  if (f.shape) parts.push(FLIGHT_SHAPES[f.shape].label);
+  if (sh.system !== 'monobloc' && (f.shape || f.microns)) parts.push(`empennage ${f.shape ? lc(FLIGHT_SHAPES[f.shape].label) : ''}${f.shape && f.microns ? ' ' : ''}${f.microns ? `${fr(f.microns)} µm` : ''}`);
+  else if (f.shape) parts.push(`empennage ${lc(FLIGHT_SHAPES[f.shape].label)}`);
   return parts.join(' · ');
 }
 
@@ -471,4 +496,27 @@ export function mountPiece(set, kind, data) {
   if (!d) return parts;
   if (kind === 'mono') { parts.shaft = d.shaft; parts.flight = d.flight; } else parts[kind] = d;
   return cleanParts(parts);
+}
+
+/** Jeu tel qu'envoyé à un ami : jeu nettoyé sans journal ni indicateur interne (il garde nom, marque, pièces et anciens champs), ou null. */
+export function sharedSet(x) {
+  const r = dartSetRecord(x);
+  if (!r) return null;
+  const { log, weightGuess, ...rest } = r; // eslint-disable-line no-unused-vars
+  return rest;
+}
+
+/**
+ * Jeu à enregistrer une fois la pièce de rechange (`kind`, `data`) montée, avec ses lignes de journal ; null si la pièce est déjà
+ * montée (rien à écrire). Monter un fût remet le poids du fût à « vérifié » (weightGuess retiré).
+ */
+export function mountOnSet(set, kind, data, at) {
+  const prev = dartSetRecord(set);
+  if (!prev) return null;
+  const cur = pieceOfSet(prev, kind);
+  if (cur && partsEqual(kind, cur, data)) return null;
+  const next = { ...prev, parts: mountPiece(prev, kind, data), v: 2 };
+  if (kind === 'barrel') next.weightGuess = false;
+  const first = { at, part: kind === 'mono' ? 'shaft' : kind, text: `${ARMORY_KINDS[kind]} : pièce de rechange montée` };
+  return { ...next, log: [...(prev.log || []), first, ...logChanges(prev, next, at)] };
 }

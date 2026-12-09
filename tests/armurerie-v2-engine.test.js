@@ -17,10 +17,10 @@ test('armoryRecord : nettoyage, quantité bornée, doublons et natures inconnues
     { id: 'vide', kind: 'point', data: { type: 'inconnu' }, qty: 1 },
     { id: 'm', kind: 'mono', qty: 1, data: { shaft: { size: 'c', material: 'poly', len: 30 }, flight: { shape: 'no6' } } },
     { id: 'm2', kind: 'mono', qty: 1, data: { shaft: { size: 'c' } } },
-    flight('c', { data: { shape: 'slim', bidon: 1, microns: 77, color: 'rose' } }),
+    flight('c', { data: { shape: 'slim', bidon: 1, microns: 5, color: 'rose' } }),
   ] });
   assert.deepEqual(r.parts.map(x => [x.id, x.qty]), [['a', 99], ['n', 0], ['f', 3], ['m', 1], ['c', 2]]);
-  assert.deepEqual(r.parts.find(x => x.id === 'c').data, { shape: 'slim', color: 'rose' }, 'champ inconnu et micron hors liste retirés');
+  assert.deepEqual(r.parts.find(x => x.id === 'c').data, { shape: 'slim', color: 'rose' }, 'champ inconnu et épaisseur hors bornes (10 à 500 µm) retirés');
   const m = r.parts.find(x => x.id === 'm').data;
   assert.equal(m.shaft.system, 'monobloc', 'un monobloc a toujours une tige monobloc');
   assert.equal(m.shaft.type, 'fixe');
@@ -67,8 +67,9 @@ test('sauvegarde : armory exportée, relue, remplacée, fusionnée ; une sauvega
   const arm = armoryRecord({ parts: [flight('a'), flight('b', { qty: 4 })] });
   const bk = parseBackup(JSON.stringify(makeBackup(state(arm))));
   assert.deepEqual(bk.settings.armory, arm);
-  // sans pièce : rien d'écrit dans le fichier
-  assert.equal(JSON.parse(JSON.stringify(makeBackup(state({ parts: [] })))).settings.armory, undefined);
+  // sans pièce : la clé est quand même écrite (vide), pour qu'un REMPLACER TOUT vide celle du téléphone
+  assert.deepEqual(JSON.parse(JSON.stringify(makeBackup(state({ parts: [] })))).settings.armory, { parts: [] });
+  assert.equal(JSON.parse(JSON.stringify(makeBackup(state(null)))).settings.armory, undefined, 'armurerie non fournie : pas de clé');
   assert.equal(parseBackup(JSON.stringify(makeBackup(state(null)))).settings.armory, null);
   // REMPLACER TOUT
   const mine = armoryRecord({ parts: [flight('x')] });
@@ -104,7 +105,7 @@ const trs = [
 test('setResults : mêmes chiffres que Stats › Entraînement, séances mises de côté et autres joueurs exclus', () => {
   const a = setResults(trs, 'me', 'sa');
   const b = setResults(trs, 'me', 'sb');
-  assert.equal(a.sessions, 5, 'cinq journées (le groupement et la partie solo du même jour ne font qu\'une séance)');
+  assert.equal(a.sessions, 6, 'six séances (cinq exercices et une partie solo : des séances, pas des journées)');
   assert.equal(b.sessions, 1, 'la séance mise de côté et celle d\'un ami ne comptent pas');
   assert.equal(a.darts, 5 * 9 + 6);
   const aim = aimOf(exerciseSessions(trs, 'me', { set: 'sa' }, { period: false }), 'sa');

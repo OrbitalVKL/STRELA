@@ -59,7 +59,7 @@ export function makeBackup({ players, games, current, display, lastSetup, traini
     games: [...games.map(g => gameOut({ ...g, endedAt: g.endedAt ?? g.startedAt })), ...(current ? [gameOut({ ...current, endedAt: null })] : [])],
     // Lot 8 du 23/11 (8.1) : aussi la soirée en cours et les derniers choix de l'entraînement (facultatifs).
     settings: { display: display ? { ...display } : null, lastSetup: lastSetup ? { ...lastSetup } : null,
-      ...(soiree ? { soiree: { ...soiree } } : {}), ...(armory && armoryRecord(armory).parts.length ? { armory: armoryRecord(armory) } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
+      ...(soiree ? { soiree: { ...soiree } } : {}), ...(armory ? { armory: armoryRecord(armory) } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
     ...tr,
     ...sets,
   };
@@ -192,7 +192,8 @@ function trainingPlan(local, backup, mode) {
       for (const x of dartSets) ops.push({ store: 'dartsets', put: x });
       setsAdded = dartSets.length;
     }
-    if (backup.settings.armory) { armory = backup.settings.armory; ops.push({ store: 'settings', key: 'armory', put: armory }); }
+    // la clé est présente (même vide) : l'armurerie de la sauvegarde remplace celle d'ici ; une sauvegarde sans la clé (ancienne) la laisse
+    if (backup.settings.armory) { armory = backup.settings.armory; ops.push(armory.parts.length ? { store: 'settings', key: 'armory', put: armory } : { store: 'settings', del: 'armory' }); }
   } else {
     const have = new Set([...lt.map(r => r.id), ...(lc ? [lc.id] : [])]);
     const fresh = (backup.trainings || []).filter(r => !have.has(r.id));

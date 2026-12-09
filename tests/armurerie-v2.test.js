@@ -114,7 +114,7 @@ describe('armurerie v2 : nettoyage', () => {
     const r = dartSetRecord({ id: 'x', name: 'x', v: 2, zzz: 1, brand: ' Target ', ref: 'a'.repeat(60), measuredLength: 9999, measuredWeight: '24,5', parts: {
       point: { type: 'laser', len: 5, dia: 2.5, texture: 'diamant', inconnu: 1 },
       barrel: { weight: 200, len: '51,5', material: 'laiton', tungsten: 90, gripLevel: 2.7, grip: { milieu: 'fraise', avant: 'zz' } },
-      shaft: { size: 'q', len: 30 }, flight: { microns: 120, shape: 'kite', color: 'fuchsia' }, autre: {},
+      shaft: { size: 'q', len: 30 }, flight: { microns: 700, shape: 'kite', color: 'fuchsia' }, autre: {},
     } });
     assert.equal(r.brand, 'Target');
     assert.equal(r.ref.length, 40);
@@ -156,7 +156,11 @@ describe('armurerie v2 : nettoyage', () => {
       assert.equal(r.name, m.name);
       assert.ok(r.parts.barrel.weight && r.parts.shaft.size && r.parts.flight.shape, k);
     }
-    assert.equal(MODELS['torpedo-22'].length, 161);
+    // M3 : les modèles portent des pièces cohérentes avec les longueurs de Guillaume, pas une longueur mesurée
+    assert.equal(MODELS['torpedo-22'].measuredLength, undefined);
+    assert.equal(MODELS['droit-22'].measuredLength, undefined);
+    assert.equal(assembled(MODELS['torpedo-22']).total, 161);
+    assert.equal(assembled(MODELS['droit-22']).total, 135);
     assert.equal(MODELS['fusele-20'].shape, 'fusele');
   });
 });
@@ -184,11 +188,11 @@ describe('armurerie v2 : calculs et journal', () => {
 
   test('summary : v2, ancien jeu, jeu d’ami reçu tel quel', () => {
     const s = { ...SPEC, parts: { ...SPEC.parts, flight: { shape: 'standard' } } };
-    assert.equal(dartSetSummary(s), '23 g · droit · tungstène 90 % · tige courte · Standard');
-    assert.equal(dartSetSummary({ ...s, measuredLength: 134 }), '23 g · droit · 134 mm · tungstène 90 % · tige courte · Standard');
-    assert.equal(dartSetSummary(SEED_SETS[0]), '22 g · torpedo · 161 mm · Standard');
+    assert.equal(dartSetSummary(s), '23 g · droit · ≈ 142,5 mm · tungstène 90 % · tige courte · empennage standard');
+    assert.equal(dartSetSummary({ ...s, measuredLength: 134 }), '23 g · droit · 134 mm · tungstène 90 % · tige courte · empennage standard');
+    assert.equal(dartSetSummary(SEED_SETS[0]), '22 g · torpedo · 161 mm · empennage standard 100 µm');
     assert.equal(dartSetSummary(dartSetRecord(OLD)), dartSetSummary(OLD));
-    assert.equal(dartSetSummary(MODELS['droit-22']), '22 g · droit · 135 mm · tungstène 90 % · tige courte · Standard');
+    assert.equal(dartSetSummary(MODELS['droit-22']), '22 g · droit · ≈ 135 mm · tungstène 90 % · tige courte · empennage standard 100 µm');
     assert.equal(dartSetSummary(null), '');
   });
 

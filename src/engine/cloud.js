@@ -7,6 +7,8 @@
 // dans Réglages › Compte et amis contient l'identifiant et le secret : le retaper sur un autre téléphone y ramène le
 // compte.
 
+import { sharedSet } from './dartsets.js';
+
 /** Format des données envoyées en ligne (colonne fmt) : à augmenter quand leur forme change, sans casser l'ancienne. */
 export const CLOUD_FORMAT = 1;
 /** Plus haut format que ce client sait lire (0.27.x : 2 = départs 101 et 201). Un client plus ancien répond « trop récent ». */
@@ -163,7 +165,7 @@ export function friendFromServer(x) {
     name: (typeof x.pseudo === 'string' && x.pseudo.trim() ? x.pseudo.trim() : 'Joueur sans nom').slice(0, 40),
     avatar: cleanAvatar(x.avatar),
     anim: typeof x.anim === 'string' ? x.anim.slice(0, 40) : null,
-    sets: Array.isArray(x.jeux) ? x.jeux.filter(s => s && typeof s === 'object').slice(0, 30) : [],
+    sets: Array.isArray(x.jeux) ? x.jeux.slice(0, 30).map(sharedSet).filter(Boolean) : [], // jeux nettoyés à la réception (jamais de texte brut dans un dessin)
     seen: ms(x.vu_le),
     state,
     dir: x.sens === 'envoyee' ? 'envoyee' : 'recue',

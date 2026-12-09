@@ -16,12 +16,13 @@ import {
   CHOICES, MODELS, DART_COLOR_NAMES, POINT_TYPES, POINT_MOUNTS, POINT_SYSTEMS, POINT_PROFILES, POINT_GRIPS, POINT_TEXTURES,
   BARREL_SHAPES, BALANCE, GRIPS, GRIP_ZONES, COATINGS, THREADS, SHAFT_SYSTEMS, SHAFT_SIZES, SHAFT_MATERIALS, SHAFT_TYPES,
   SHAFT_GRAMS_PER_MM, FLIGHT_SHAPES, FLIGHT_MICRONS, FLIGHT_MATERIALS, FLIGHT_FITS, BOUNDS, TYPICAL,
-  assembled, dartSetRecord, dartSetSummary, logChanges, ARMORY_KINDS, SPARE_DEFAULTS, pieceOfSet, mountPiece, partsEqual,
+  assembled, dartSetRecord, dartSetSummary, logChanges, ARMORY_KINDS, SPARE_DEFAULTS, pieceOfSet, mountOnSet, partsEqual,
+  displayLength, fmtMm,
 } from '../../engine/dartsets.js';
 import { go, refresh, backFrom } from '../nav.js';
 import { dartSvg, dartLayout, ruler, barrelTile, balanceTile, gripTile, flightTile, pointTile, textureTile, shaftBar, spareSvg } from '../dartdraw.js';
 import { label } from '../../engine/glossary.js';
-import { setResults, gap, better, MIN_SESSIONS } from '../../engine/armorycompare.js';
+import { setResults, countSessions, gap, better, MIN_SESSIONS } from '../../engine/armorycompare.js';
 import { infoBtn, infoBox } from '../info.js';
 
 /** Onglets de l'armurerie (clé, libellé, nombre affiché, adresse) : un onglet de plus = une entrée. */
@@ -63,6 +64,10 @@ const rec = s => dartSetRecord(s) || s;
 const inHand = x => !!(store.trSetup && store.trSetup.setId === x.id);
 const sec = (t, extra = '') => `<div class="sec">${t}${extra ? `<span class="r">${extra}</span>` : ''}</div>`;
 const colorName = c => (c ? DART_COLOR_NAMES[c] : null);
+/** Longueur affichée en grand (mesurée si elle existe, sinon montée, « ≈ » si estimée), une seule règle d'arrondi. */
+const lenText = dl => `${dl.estimated ? '≈ ' : ''}${fmtMm(dl.mm)}`;
+/** Séances d'un jeu : la définition unique (séances du profil principal, mises de côté exclues) ; setUses ne sert qu'à la règle archiver / supprimer. */
+const sessionsOf = id => { const me = profilePlayer(); return countSessions(store.trainings, me ? me.id : null, id); };
 
 /** Texte du grip : « nano avant, fraisé milieu, nano arrière », ou « fraisé » si les trois zones sont pareilles. */
 function gripText(b) {
@@ -80,10 +85,10 @@ function mini(x, w = 96) { return dartSvg(x, { mini: w }); }
 function card(x) {
   const r = rec(x);
   const p = r.parts || {};
-  const a = assembled(r);
+  const dl = displayLength(r);
   const b = p.barrel || {};
   const sh = p.shaft || {};
-  const n = setUses(x.id);
+  const n = sessionsOf(x.id);
   const hand = inHand(x);
   const line = [matText(b), b.shape && lc(BARREL_SHAPES[b.shape]), b.grip ? gripText(b) : null,
     sh.system === 'monobloc' ? 'tige et empennage monobloc' : sh.size ? `tige ${lc(SHAFT_SIZES[sh.size].label)}` : null,
@@ -94,12 +99,12 @@ function card(x) {
     <span class="ctitle"><b class="ell">${esc(x.name)}</b>${brand ? `<span class="dim">${esc(brand)}</span>` : ''}</span>
     <span class="dskpis">
       <span><b>${b.weight !== undefined ? fr(b.weight) : '—'}<small> g</small></b><i>FÛT</i></span>
-      <span><b>${a.totalEstimated ? '≈ ' : ''}${Math.round(a.total)}<small> mm</small></b><i>LONGUEUR</i></span>
+      <span><b>${lenText(dl)}<small> mm</small></b><i>LONGUEUR</i></span>
       <span><b>${b.dia !== undefined ? fr(b.dia) : '—'}<small> mm</small></b><i>Ø FÛT</i></span>
       <span><b>${b.balance ? esc(BALANCE[b.balance].toUpperCase()) : '—'}</b><i>CENTRAGE</i></span>
     </span>
     <span class="line">${esc(line) || 'caractéristiques à compléter'}</span>
-    <span class="line dim">${n ? plural(n, 'séance', 'séances') : 'jamais utilisé'}</span></a>`;
+    <span class="line dim">${n ? plural(n, 'séance', 'séances') : setUses(x.id) ? 'aucune séance comptée' : 'jamais utilisé'}</span></a>`;
 }
 
 function miniRow(x, href, right) {
@@ -229,7 +234,9 @@ export function arsenalSheet(id) {
   const p = r.parts || {};
   const a = assembled(r);
   const mono = !!(p.shaft && p.shaft.system === 'monobloc');
-  const uses = setUses(id);
+  const uses = setUses(id); // règle archiver / supprimer (tous les enregistrements, mis de côté et en cours compris)
+  const sessions = sessionsOf(id);
+  const dl = displayLength(r);
   const lay = dartLayout(r, { s: 2.62, dims: true, balance: true });
   const base = `#/armurerie/${esc(id)}`;
   const pc = (x0, x1, h, v, sub, to) => `<a class="pc" href="${base}/${to}" style="left:${(lay.X(x0) / lay.W * 100).toFixed(2)}%;width:${((x1 - x0) * lay.s / lay.W * 100).toFixed(2)}%"><span class="h">${h}</span><b>${esc(v)}</b><span class="sub">${esc(sub)}</span></a>`;
@@ -248,10 +255,12 @@ export function arsenalSheet(id) {
   if (guess) todo.push('le poids du fût reprend l\'ancien poids total du jeu : à vérifier');
   if (a.totalEstimated) todo.push('certaines longueurs sont des valeurs types (marquées ≈) : à mesurer');
   const wDetail = a.weight !== null && b.weight !== undefined ? `fût ${fr(b.weight)} g + pièces ≈ ${fr(Math.round((a.weight - b.weight) * 10) / 10)} g` : 'poids du fût à renseigner';
+  const arch = r.archived ? '<button type="button" class="btn" data-act="ds-archive">RÉACTIVER CE JEU</button>'
+    : uses ? '<button type="button" class="btn danger" data-act="ds-archive">ARCHIVER CE JEU</button>' : '';
   const del = uses
-    ? `<button type="button" class="btn danger" data-act="ds-archive">${r.archived ? 'RÉACTIVER CE JEU' : 'ARCHIVER CE JEU'}</button><p class="note">Utilisé par ${plural(uses, 'séance', 'séances')} : il ne se supprime pas, il s'archive (il n'est plus proposé, ses séances le gardent).</p>`
-    : delAsk ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER CE JEU ?</p><div class="btns two"><button type="button" class="btn" data-act="ds-del-no">NON</button><button type="button" class="btn alert" data-act="ds-del-yes">SUPPRIMER</button></div></div>`
-      : `<button type="button" class="btn danger" data-act="ds-del">SUPPRIMER CE JEU</button>`;
+    ? `${arch}<p class="note">Ce jeu est noté dans ${plural(uses, 'enregistrement', 'enregistrements')} d'entraînement (séances mises de côté et en cours comprises) : il ne se supprime pas, il s'archive (il n'est plus proposé, ses séances le gardent).</p>`
+    : arch + (delAsk ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER CE JEU ?</p><div class="btns two"><button type="button" class="btn" data-act="ds-del-no">NON</button><button type="button" class="btn alert" data-act="ds-del-yes">SUPPRIMER</button></div></div>`
+      : `<button type="button" class="btn danger" data-act="ds-del"${arch ? ' style="margin-top:8px"' : ''}>SUPPRIMER CE JEU</button>`);
   return `<div class="screen dsform dsfiche">${topBar('Jeu de fléchettes', '#/armurerie')}
     <div class="hero">
       <div class="htitle"><b class="ell">${esc(set.name)}</b>${inHand(set) ? '<span class="dstag">EN MAIN</span>' : ''}</div>
@@ -267,7 +276,7 @@ export function arsenalSheet(id) {
       ${sec('Mesures')}
       <div class="dskpis k3">
         <span><b>${a.weight !== null ? fr(a.weight) : '—'}<small> g</small></b><i>POIDS MONTÉ</i><em>${esc(r.measuredWeight ? `pesé ${fr(r.measuredWeight)} g · ${wDetail}` : wDetail)}</em></span>
-        <span><b>${a.totalEstimated ? '≈ ' : ''}${fr(Math.round(a.total))}<small> mm</small></b><i>LONGUEUR</i><em>${r.measuredLength ? `mesurée ${fr(r.measuredLength)} mm` : 'non mesurée'}</em></span>
+        <span><b>${lenText(dl)}<small> mm</small></b><i>LONGUEUR</i><em>${dl.measured ? `mesurée${Math.abs(dl.built - dl.mm) >= 0.05 ? ` · pièces ${dl.builtEstimated ? '≈ ' : ''}${fmtMm(dl.built)} mm` : ''}` : 'non mesurée'}</em></span>
         <span><b>${b.balance ? esc(BALANCE[b.balance].toUpperCase()) : '—'}</b><i>CENTRAGE</i><em>choisi par toi</em></span>
       </div>
       ${todo.length ? `<p class="note todo"><b>À COMPLÉTER</b> : ${esc(todo.join(' ; '))}.</p>` : ''}
@@ -277,7 +286,7 @@ export function arsenalSheet(id) {
     <div class="pad">
       ${sec('Journal du jeu')}${journal(r)}
       ${sec('Avec ce jeu')}
-      <div class="dskpis k3"><span><b>${uses}</b><i>${uses > 1 ? 'SÉANCES' : 'SÉANCE'}</i></span></div>
+      <div class="dskpis k3"><span><b>${sessions}</b><i>${sessions > 1 ? 'SÉANCES' : 'SÉANCE'}</i></span></div>
       ${sec('Ce jeu')}
       <a class="btn ghost" href="#/armurerie/comparer/${esc(id)}${otherSet(id) ? `/${esc(otherSet(id))}` : ''}">COMPARER AVEC UN AUTRE JEU</a>
       <a class="btn ghost" href="${base}/identite" style="margin-top:8px">IDENTITÉ ET MESURES</a>
@@ -339,14 +348,16 @@ function stepRow(d, set, label, note, path, unit, opts = {}) {
   const val = cur !== undefined && cur !== null ? cur : null;
   const typ = val === null && TYPICAL_PATHS.has(path) ? startValue(d, set, path) : null;
   const shown = val !== null ? fr(val) : typ !== null ? fr(typ) : '—';
+  const bad = d.bad && d.bad[path]; // valeur tapée refusée (hors bornes) : elle reste affichée, avec son message
   const mid = d.editing === path
-    ? `<input class="input stin" id="dsedit" type="text" inputmode="decimal" data-input="ds-val" data-path="${path}" value="${val !== null ? esc(fr(val)) : ''}" placeholder="${STEPS[path][1][0]} à ${STEPS[path][1][1]}" autocomplete="off" aria-label="${esc(label)}">`
-    : opts.display || `<button type="button" class="svb${val === null ? ' est' : ''}" data-act="ds-edit" data-arg="${path}" aria-label="${esc(label)} : saisir la valeur"><b>${shown}</b> ${unit}</button>`;
+    ? `<input class="input stin" id="dsedit" type="text" inputmode="decimal" data-input="ds-val" data-path="${path}" value="${bad ? esc(bad.text) : val !== null ? esc(fr(val)) : ''}" placeholder="${STEPS[path][1][0]} à ${STEPS[path][1][1]}" autocomplete="off" aria-label="${esc(label)}"${bad ? ' aria-invalid="true"' : ''}>`
+    : opts.display || `<button type="button" class="svb${val === null && !bad ? ' est' : ''}" data-act="ds-edit" data-arg="${path}" aria-label="${esc(label)} : saisir la valeur"><b>${bad ? esc(bad.text) : shown}</b> ${unit}</button>`;
   const hint = val === null && typ !== null ? 'valeur type, estimée' : note;
   return `<div class="step"><span class="sl">${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span>
     <button type="button" class="sb" data-act="ds-step" data-arg="${path}|-1" aria-label="Moins">${ico('minus')}</button><span class="sv">${mid}</span>
-    <button type="button" class="sb" data-act="ds-step" data-arg="${path}|1" aria-label="Plus">${ico('plus')}</button></div>`;
+    <button type="button" class="sb" data-act="ds-step" data-arg="${path}|1" aria-label="Plus">${ico('plus')}</button></div>${bad ? errNote(path, bad) : ''}`;
 }
+const errNote = (path, bad) => `<p class="note red" data-err="${path}" role="alert">${esc(bad.msg)}</p>`;
 const dots = v => `<span class="dots">${[1, 2, 3, 4, 5].map(i => `<i class="${v >= i ? 'f' : v >= i - 0.5 ? 'h' : ''}"></i>`).join('')}<b>${v ? fr(v) : '—'}</b></span>`;
 
 const dock = id => `<div class="dock btns two" data-layer><button type="button" class="btn ghost" data-act="ds-cancel" data-arg="${esc(id || '')}">ANNULER</button><button type="button" class="btn primary" data-act="ds-valid">VALIDER</button></div>`;
@@ -439,7 +450,7 @@ function flightScreen(d, set) {
     <div class="pad">
     ${sec('Forme')}${tiles(4, Object.entries(FLIGHT_SHAPES).map(([k, v]) => [k, `${flightTile(k)}<span>${esc(v.label.toUpperCase())}</span><small>${v.code || '&nbsp;'}</small>`]), fl.shape || 'standard', 'flight.shape', ' ft')}
     ${sec('Épaisseur')}
-    <div class="thick">${FLIGHT_MICRONS.map(n => `<button type="button" data-act="ds-set" data-arg="flight.microns|${n}" aria-pressed="${m === n}"><i style="height:${4 + n / 12}px"></i><b>${n}</b> µm<small>${feel[n]}</small></button>`).join('')}</div>
+    <div class="thick">${(FLIGHT_MICRONS.includes(m) ? FLIGHT_MICRONS : [...FLIGHT_MICRONS, m].sort((x, y) => x - y)).map(n => `<button type="button" data-act="ds-set" data-arg="flight.microns|${n}" aria-pressed="${m === n}"><i style="height:${4 + n / 12}px"></i><b>${fr(n)}</b> µm<small>${feel[n] || 'valeur libre'}</small></button>`).join('')}</div>
     ${sec('Matière et montage')}
     ${chips(FLIGHT_MATERIALS, fl.material, 'flight.material')}
     ${chips({ classique: 'Classique', bloque: 'Bloqué (anneau)' }, fl.fit, 'flight.fit')}
@@ -482,6 +493,18 @@ export function arsenalPiece(id, piece) {
 const draftOf = () => (store.trDraft && store.trDraft.kind === 'piece' ? store.trDraft : null);
 const parseNum = v => { const n = Number(String(v).trim().replace(',', '.')); return String(v).trim() !== '' && Number.isFinite(n) ? n : null; };
 
+/** Note (ou retire) la valeur tapée refusée d'un champ et met son message à jour sous la ligne, sans redessiner (le clavier reste ouvert). */
+function setBad(d, path, bad, el) {
+  d.bad = d.bad || {};
+  if (bad) d.bad[path] = bad; else delete d.bad[path];
+  const row = el && el.closest ? el.closest('.step') : null;
+  if (!row) return;
+  const nx = row.nextElementSibling;
+  if (nx && nx.matches('[data-err]')) nx.remove();
+  if (bad) row.insertAdjacentHTML('afterend', errNote(path, bad));
+}
+const clearBad = (d, path) => { if (d.bad) delete d.bad[path]; };
+
 export const inputs = {
   'ds-name'(value) {
     const d = store.trDraft;
@@ -499,10 +522,12 @@ export const inputs = {
     const d = draftOf();
     if (!d || !STEPS[el.dataset.path]) return;
     const path = el.dataset.path;
-    if (!value.trim() && path.startsWith('set.')) { write(d, path, null); return; }
+    if (!value.trim() && path.startsWith('set.')) { write(d, path, null); setBad(d, path, null, el); return; }
+    if (!value.trim()) { setBad(d, path, null, el); return; }
     const n = parseNum(value);
     const [, [lo, hi]] = STEPS[path];
-    if (n === null || n < lo || n > hi) return;
+    if (n === null || n < lo || n > hi) { setBad(d, path, { text: value.trim(), msg: `entre ${fr(lo)} et ${fr(hi)}` }, el); return; }
+    setBad(d, path, null, el);
     write(d, path, Math.round(n * 100) / 100);
     if (path === 'barrel.weight') d.weightTouched = true;
   },
@@ -514,7 +539,7 @@ function setField(d, path, raw) {
   const val = field === 'tungsten' || field === 'microns' ? Number(raw) : raw;
   write(d, path, val);
   const o = d.x.parts[kind] || (d.x.parts[kind] = {});
-  if (kind === 'shaft' && field === 'size' && SHAFT_SIZES[val]) o.len = SHAFT_SIZES[val].mm;
+  if (kind === 'shaft' && field === 'size' && SHAFT_SIZES[val]) { o.len = SHAFT_SIZES[val].mm; clearBad(d, 'shaft.len'); }
   if (kind === 'shaft' && field === 'system' && val === 'monobloc') {
     o.type = 'fixe'; delete o.ring;
     if (!['poly', 'nylon', 'composite'].includes(o.material)) o.material = 'poly';
@@ -584,6 +609,7 @@ export const actions = {
     const from = cur !== undefined && cur !== null ? cur : startValue(d, set, path);
     const next = Math.min(hi, Math.max(lo, Math.round((from + (Number(dir) < 0 ? -step : step)) * 100) / 100));
     write(d, path, next);
+    clearBad(d, path);
     if (path === 'barrel.weight') d.weightTouched = true;
     d.editing = null;
     refresh();
@@ -594,6 +620,7 @@ export const actions = {
     const [path, v] = String(arg).split('|');
     if (!STEPS[path]) return;
     write(d, path, Number(v));
+    clearBad(d, path);
     d.editing = null;
     refresh();
   },
@@ -609,6 +636,7 @@ export const actions = {
     const d = draftOf();
     if (!d || !String(arg).startsWith('set.')) return;
     write(d, arg, null);
+    clearBad(d, arg);
     d.editing = null;
     refresh();
   },
@@ -620,13 +648,20 @@ export const actions = {
   'ds-valid'() {
     const d = draftOf();
     if (!d) return;
+    if (d.bad && Object.keys(d.bad).length) { // un champ tapé est faux : rien n'est enregistré tant qu'il n'est pas corrigé
+      refresh();
+      const first = document.querySelector('[data-err]');
+      if (first && first.scrollIntoView) first.scrollIntoView({ block: 'center' });
+      return;
+    }
     if (d.spare) { saveSpareDraft(d); return; }
     const set = dartSetById(d.id);
     if (!set) { store.trDraft = null; go('#/armurerie'); return; }
     if (d.piece === 'identite' && !String(d.x.name || '').trim()) { d.error = 'Donne un nom à ce jeu.'; refresh(); return; }
     const prev = rec(set);
     const next = { ...prev, name: String(d.x.name || prev.name).trim(), brand: d.x.brand, ref: d.x.ref, measuredLength: d.x.measuredLength, measuredWeight: d.x.measuredWeight, parts: d.x.parts, v: 2 };
-    if (d.weightTouched) next.weightGuess = false;
+    const wOf = x => (x.parts && x.parts.barrel ? x.parts.barrel.weight : undefined);
+    if (d.weightTouched || wOf(prev) !== wOf(next)) next.weightGuess = false; // le poids du fût a été revu : plus « à vérifier »
     const lines = logChanges(prev, next, Date.now());
     saveDartSet({ ...next, log: [...(prev.log || []), ...lines] });
     leaveDraft(d.id);
@@ -759,6 +794,7 @@ export function arsenalSpare(id) {
       <button type="button" class="btn primary" data-act="sp-mount-open" data-arg="${esc(id)}" aria-expanded="${open}" style="margin-top:14px">MONTER SUR UN JEU</button>
       ${open ? `<ul class="list" data-reveal>${sets.length ? sets.map(s => `<li><button type="button" class="item dsrow" data-act="sp-mount" data-arg="${esc(id)}|${esc(s.id)}"><span class="dsmini" aria-hidden="true">${mini(s)}</span><span class="main"><span class="name ell">${esc(s.name)}</span><span class="sub">${esc(dartSetSummary(s)) || 'caractéristiques à compléter'}</span></span><span class="chev">${ico('chev')}</span></button></li>`).join('')
         : '<li class="note" style="padding:10px 0">Aucun jeu actif ne peut la recevoir.</li>'}</ul>
+        ${x.qty > 0 ? '<p class="note" data-stock>Monter la pièce en décompte 1 du stock : 1 retirée du stock. La pièce démontée n\'y est pas remise toute seule.</p>' : '<p class="note" data-stock>Stock à 0 : rien à décompter.</p>'}
         ${x.kind === 'flight' ? '<p class="note">Un jeu à tige et empennage monobloc ne reçoit pas d\'empennage seul.</p>' : ''}` : ''}
       <a class="btn ghost" href="#/armurerie/pieces/${esc(id)}/modifier" style="margin-top:8px">MODIFIER</a>
       <div style="margin-top:10px">${spDel === id ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER CETTE PIÈCE ?</p><div class="btns two"><button type="button" class="btn" data-act="sp-del-no">NON</button><button type="button" class="btn alert" data-act="sp-del-yes" data-arg="${esc(id)}">SUPPRIMER</button></div></div>`
@@ -787,14 +823,11 @@ Object.assign(actions, {
     const x = sparePieceById(pid);
     const set = dartSetById(sid);
     if (!x || !set) return;
-    const prev = rec(set);
-    const cur = pieceOfSet(prev, x.kind);
     spMount = null;
-    if (!(cur && partsEqual(x.kind, cur, x.data))) {
-      const next = { ...prev, parts: mountPiece(prev, x.kind, x.data), v: 2 };
-      const at = Date.now();
-      const first = { at, part: x.kind === 'mono' ? 'shaft' : x.kind, text: `${ARMORY_KINDS[x.kind]} : pièce de rechange montée` };
-      saveDartSet({ ...next, log: [...(prev.log || []), first, ...logChanges(prev, next, at)] });
+    const next = mountOnSet(set, x.kind, x.data, Date.now());
+    if (next) {
+      saveDartSet(next);
+      if (x.qty > 0) setSpareQty(pid, x.qty - 1); // la pièce quitte le stock ; la pièce démontée n'y est pas remise toute seule
     }
     go(`#/armurerie/${sid}`);
   },
@@ -812,11 +845,12 @@ function pieceFacts(set) {
   const r = rec(set);
   const p = r.parts || {}; const b = p.barrel || {}; const sh = p.shaft || {}; const fl = p.flight || {};
   const a = assembled(r);
+  const dl = displayLength(r);
   const grip = b.grip ? `${gripText(b).replace(/^grip /, '')}${b.gripLevel ? ` ${fr(b.gripLevel)}` : ''}` : null;
   const L = a.lengths.shaft;
   const f = FLIGHT_SHAPES[fl.shape || 'standard'];
   return {
-    len: { v: r.measuredLength ?? a.total, est: r.measuredLength === undefined && a.totalEstimated }, weight: r.measuredWeight ?? a.weight,
+    len: { v: dl.mm, est: dl.estimated }, weight: r.measuredWeight ?? a.weight,
     dia: b.dia !== undefined ? b.dia : null, material: matText(b), grip, balance: b.balance || null,
     shaftText: sh.system === 'monobloc' ? `Monobloc ${fr(L.len)}` : `${sh.size ? SHAFT_SIZES[sh.size].label : 'Tige'} ${fr(L.len)}`, shaftLen: L.len,
     flightText: sh.system === 'monobloc' ? `${f.label} (monobloc)` : `${f.label} ${fl.microns || 100} µm`,
@@ -829,7 +863,7 @@ function cmpTable(A, B, nA, nB) {
   const row = (lab, a, b, d) => `<tr><th scope="row">${lab}</th><td>${a}</td><td>${b}</td><td>${d}</td></tr>`;
   const t = v => (v === null || v === undefined ? dash : esc(v));
   return `<table class="cmp"><thead><tr><th></th><th class="ell">${esc(nA)}</th><th class="ell">${esc(nB)}</th><th>ÉCART</th></tr></thead><tbody>
-    ${row('Longueur', `${fa.len.est ? '≈ ' : ''}${Math.round(fa.len.v)} mm`, `${fb.len.est ? '≈ ' : ''}${Math.round(fb.len.v)} mm`, num(fa.len.v, fb.len.v, 'mm', 0))}
+    ${row('Longueur', `${fa.len.est ? '≈ ' : ''}${fmtMm(fa.len.v)} mm`, `${fb.len.est ? '≈ ' : ''}${fmtMm(fb.len.v)} mm`, num(fa.len.v, fb.len.v, 'mm', 1))}
     ${row('Poids monté', fa.weight !== null ? `${fr(fa.weight)} g` : dash, fb.weight !== null ? `${fr(fb.weight)} g` : dash, num(fa.weight, fb.weight, 'g', 1))}
     ${row('Ø fût', fa.dia !== null ? fr(fa.dia) : dash, fb.dia !== null ? fr(fb.dia) : dash, num(fa.dia, fb.dia, 'mm', 1))}
     ${row('Matière', t(fa.material), t(fb.material), '')}

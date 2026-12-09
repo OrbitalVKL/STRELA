@@ -50,6 +50,37 @@ test('erreur inattendue : écran de secours, export relu de la base, RECHARGER',
   }
 });
 
+test('écran de secours : l\'export emporte aussi l\'armurerie (pièces de rechange)', { skip, timeout: 90e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await (await browser.newContext(VIEW)).newPage();
+    await openApp(page, srv.url);
+    await createPlayer(page, 'Alpha');
+    await settle(page);
+    await page.evaluate(() => new Promise((res, rej) => {
+      const r = indexedDB.open('strela');
+      r.onerror = () => rej(r.error);
+      r.onsuccess = () => {
+        const tx = r.result.transaction(['settings'], 'readwrite');
+        tx.objectStore('settings').put({ parts: [{ id: 'sp1', kind: 'flight', qty: 3, createdAt: 1, data: { shape: 'slim', color: 'rouge' } }] }, 'armory');
+        tx.oncomplete = () => { r.result.close(); res(); };
+      };
+    }));
+    await page.evaluate(() => { setTimeout(() => { null.boom(); }, 0); });
+    await page.waitForSelector('.rescue');
+    const dir = mkdtempSync(join(tmpdir(), 'strela-secours-'));
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.rescue button:has-text("EXPORTER")')]);
+    const file = join(dir, dl.suggestedFilename());
+    await dl.saveAs(file);
+    const back = parseBackup(readFileSync(file, 'utf8'));
+    assert.deepEqual(back.settings.armory.parts.map(x => [x.id, x.kind, x.qty]), [['sp1', 'flight', 3]]);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
+
 test('appli qui ne se charge pas : écran de secours, jamais une page vide', { skip, timeout: 60e3 }, async () => {
   const srv = await serve();
   const browser = await pw.chromium.launch();

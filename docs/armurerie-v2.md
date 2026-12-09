@@ -31,14 +31,14 @@ dessin de l'appli.
     point:  { type: acier|souple, mount: fixe|interchangeable, system?: swiss|turbo|quick|autre (si interchangeable),
               profile: effilee|droite, len (mm 15–50), dia (mm 1.8–3.2), grip: aucune|doigts|cible|deux,
               texture: lisse|rainuree|nano|diamant|revetue, color? },
-    barrel: { shape: droit|torpedo|bombe|goutte|conique|scallop, balance: avant|milieu|arriere, weight (g 5–60),
+    barrel: { shape: droit|torpedo|bombe|goutte|conique|scallop, balance: avant|milieu|arriere, weight (g 1–60),
               len (mm 20–80), dia (mm 4–12), material: laiton|nickel|tungstene, tungsten? (80|85|90|95|97 ou 1–100),
               coating: aucun|titane|pvd|peint, thread: 2ba|4ba,
               grip: { avant, milieu, arriere } chacun lisse|anneaux|fraise|molete|nano|pixel|percages|ailettes,
               gripLevel (1–5 par 0,5), color? },
     shaft:  { system: separe|monobloc, size: xs|c|i|m|l, len (mm 10–70), material: nylon|alu|carbone|titane|poly|composite,
               type: fixe|rotative|verrou (monobloc : toujours fixe), color?, ring? (couleur de la bague, séparé seulement) },
-    flight: { shape: standard|no6|slim|kite|pear|petit|fantail|losange, microns: 75|100|150|180,
+    flight: { shape: standard|no6|slim|kite|pear|petit|fantail|losange, microns: 75|100|150|180 ou valeur libre 10–500,
               material: polyester|nylon|moule, fit: classique|bloque, color?, ref? (texte ≤ 40) } },
   log?: [{ at (ms), part: point|barrel|shaft|flight|set, text (« Tige moyenne → courte ») }]  (200 au plus, du plus ancien au plus récent),
   ...anciens champs plats (double écriture) }
@@ -136,3 +136,20 @@ Les jeux dessinés dans training.js (choix d'un jeu, détail), profile.js passen
 Réglage `armory` (`settings`, clé `armory`, sans migration) : `{ parts: [{ id, kind: point|barrel|shaft|flight|mono,
 data (champs de la pièce), qty (0–99), createdAt }] }`, joint à la sauvegarde (`settings.armory`, facultatif). MONTER
 SUR UN JEU recopie `data` dans la pièce du jeu (journal). « MONTÉ : <jeu> » = égalité des champs.
+
+## Correctifs de relecture (09/12/2026)
+
+- **Sécurité** : `dartdraw.js › recOf` passe toujours par `dartSetRecord` (jeu d'ami déjà en v2 compris) ; `friendFromServer` nettoie les jeux
+  reçus (`sharedSet`) ; `spareSvg` ne prend que des couleurs de la liste. Jamais de texte brut dans un SVG.
+- **Longueur** : `displayLength(set)` + `fmtMm` (dartsets.js) = la longueur affichée partout (carte, fiche, cote du dessin, résumé, Comparer) :
+  mesurée si elle existe, sinon montée (« ≈ » si estimée), une décimale au plus. Le râtelier garde la longueur des pièces.
+- **Séances** : `countSessions` (armorycompare.js) = séances (pas journées) du profil principal, mises de côté exclues, partout ; `setUses` ne
+  sert plus qu'à la règle archiver / supprimer (« noté dans N enregistrements d'entraînement »).
+- **Envoi aux amis** : `sharedSet` retire le journal (et `weightGuess`) du profil envoyé.
+- **Sauvegarde** : `makeBackup` écrit toujours `settings.armory` (même vide) ; REMPLACER TOUT avec la clé (même vide) remplace celui du téléphone ;
+  sans la clé (ancienne sauvegarde) il reste. L'écran de secours emporte `settings.armory`.
+- **Anciennes valeurs** : `flightMm` exact gardé (épaisseur libre 10–500 µm), poids de fût de 1 à 5 g accepté.
+- **Montage** : MONTER SUR UN JEU (`mountOnSet`) décompte 1 du stock si la quantité est > 0 (la pièce démontée n'est pas remise en stock) ;
+  monter un fût ou revoir le poids du fût retire `weightGuess`. Modèles torpedo-22 / droit-22 : pièces donnant 161 et 135 mm, sans longueur mesurée.
+- **Saisie** : une valeur tapée hors bornes affiche « entre X et Y » sous le champ ; VALIDER est refusé tant qu'un champ est faux.
+- Résumé : « 22 g · torpedo · 161 mm · tungstène 90 % · tige intermédiaire · empennage standard 100 µm » (minuscules, sans code).

@@ -4,7 +4,7 @@
 // Base : le dessin paramétrique de la maquette validée le 09/12 (source-maquettes/dart.js), adapté aux champs de
 // engine/dartsets.js. Accepte un jeu v2 (`parts`), un ancien jeu à champs plats ou un jeu reçu d'un ami (traduit par
 // dartSetRecord). Les positions viennent de assembled().
-import { assembled, dartSetRecord, FLIGHT_SHAPES, SHAFT_SIZES, OVERLAP_MM } from '../engine/dartsets.js';
+import { assembled, dartSetRecord, displayLength, fmtMm, FLIGHT_SHAPES, SHAFT_SIZES, DART_COLOR_NAMES, OVERLAP_MM } from '../engine/dartsets.js';
 
 /** Rayon relatif (0 à 1 du diamètre maximum) du fût selon la forme, t = 0 (pointe) à 1 (tige). */
 const BARREL_PROFILES = {
@@ -32,15 +32,17 @@ const SHAFT_DIA = 5.2; // mm : pas dans le format (le dessin prend une valeur co
 const MINI_DEFAULT = 110;
 let uid = 0;
 const nid = p => `${p}${++uid}`;
-const f1 = n => Math.round(n * 10) / 10;
-const fr1 = n => String(f1(n)).replace('.', ',');
 const pt = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
 
-/** Jeu v2 lisible par le dessin (traduit un ancien jeu ; un jeu sans identifiant reçoit un identifiant de service). */
+/**
+ * Jeu v2 lisible par le dessin : toujours nettoyé par dartSetRecord (traduit un ancien jeu, retire tout champ inconnu ou hors
+ * bornes), même s'il a déjà des `parts` : un jeu d'ami reçu du réseau ne doit jamais mettre du texte brut dans le SVG.
+ * Un jeu sans identifiant reçoit un identifiant de service.
+ */
 function recOf(set) {
-  if (set && typeof set.parts === 'object' && set.parts) return set;
-  const s = set || {};
-  return dartSetRecord({ ...s, id: s.id || '_', name: s.name || '_' }) || { parts: {} };
+  const s = set && typeof set === 'object' ? set : {};
+  const v2 = s.parts && typeof s.parts === 'object' && !Array.isArray(s.parts);
+  return dartSetRecord({ ...s, ...(v2 ? { v: 2 } : {}), id: typeof s.id === 'string' && s.id ? s.id : '_', name: typeof s.name === 'string' && s.name.trim() ? s.name : '_' }) || { parts: {} };
 }
 
 /** Valeurs résolues (avec valeurs types) pour le dessin. */
@@ -54,7 +56,7 @@ function resolve(set) {
   const barrel = { shape: 'droit', balance: 'milieu', dia: 7, ...(p.barrel || {}) };
   const flight = { shape: 'standard', ...(p.flight || {}) };
   if (!FLIGHT_SHAPES[flight.shape]) flight.shape = 'standard';
-  return { a, mono, point: { ...point, len: a.lengths.point.len, dia: point.dia || 2.4 }, barrel: { ...barrel, len: a.lengths.barrel.len }, shaft: { ...sh, len: a.lengths.shaft.len }, flight };
+  return { rec, a, mono, point: { ...point, len: a.lengths.point.len, dia: point.dia || 2.4 }, barrel: { ...barrel, len: a.lengths.barrel.len }, shaft: { ...sh, len: a.lengths.shaft.len }, flight };
 }
 
 /** Taille du dessin : { s, W, H, X (mm → px), cy, ... }. opts : { s, mini, span (mm à réserver, pour aligner plusieurs jeux), dims, balance }. */
@@ -161,10 +163,11 @@ export function dartSvg(set, opts = {}) {
   // cote de la longueur montée
   if (dims) {
     const yb = cy + FLIGHT_SHAPES[r.flight.shape].H * s + 16;
+    const dl = displayLength(r.rec); // la même longueur que « Mesures » : mesurée si elle existe, sinon montée
     const ticks = mono ? [0, x.barrel, x.shaft, r.a.total] : [0, x.barrel, x.shaft, x.flight + OVERLAP_MM, r.a.total];
     g.push(`<g stroke="var(--dim)" stroke-width=".8">${ticks.map(t => `<path d="M${X(t).toFixed(1)} ${top - 8}V${(yb + 6).toFixed(1)}" stroke-dasharray="${t === 0 || t === r.a.total ? '0' : '2 3'}" opacity="${t === 0 || t === r.a.total ? 0.9 : 0.6}"/>`).join('')}`
       + `<path d="M${X(0).toFixed(1)} ${yb.toFixed(1)}H${X(r.a.total).toFixed(1)}"/><path d="M${X(0).toFixed(1)} ${yb.toFixed(1)}l6 -3v6zM${X(r.a.total).toFixed(1)} ${yb.toFixed(1)}l-6 -3v6z" fill="var(--dim)"/></g>`
-      + `<text x="${X(r.a.total / 2).toFixed(1)}" y="${(yb + 18).toFixed(1)}" text-anchor="middle" class="svgt b">${r.a.totalEstimated ? '≈ ' : ''}${fr1(r.a.total)} MM</text>`);
+      + `<text x="${X(r.a.total / 2).toFixed(1)}" y="${(yb + 18).toFixed(1)}" text-anchor="middle" class="svgt b">${dl.estimated ? '≈ ' : ''}${fmtMm(dl.mm)} MM</text>`);
   }
   if (opts.balance) {
     const bx = X(x.barrel + r.barrel.len * (BALANCE_AT[r.barrel.balance] || 0.5));
@@ -259,7 +262,8 @@ export function shaftBar(key, s = 1.6) {
  */
 export function spareSvg(kind, data) {
   const d = data || {};
-  const fill = (c, fb) => (c ? `var(--dart-${c})` : fb);
+  const fill = (c, fb) => (typeof c === 'string' && Object.hasOwn(DART_COLOR_NAMES, c) ? `var(--dart-${c})` : fb);
+  const nn = (v, fb) => (Number.isFinite(v) ? v : fb);
   const W = 92; const Hh = 56;
   const wrap = body => `<svg class="sparev" viewBox="0 0 ${W} ${Hh}" width="${W}" height="${Hh}" aria-hidden="true">${body}</svg>`;
   const sw = (c, strong) => `stroke="var(--fg)" stroke-width="${c === 'noir' || strong ? 1.1 : 0.7}" stroke-opacity="${c === 'noir' || strong ? 1 : 0.6}"`;
@@ -275,12 +279,12 @@ export function spareSvg(kind, data) {
     return wrap(`${bar}<path d="M${[...top, ...low].map(p => pt(p[0], p[1])).join('L')}Z" fill="${fill(c, 'var(--dim)')}" ${sw(c, true)}/><path d="M${x0} ${cy}H${(x0 + fl.L * s).toFixed(1)}" stroke="var(--fg)" stroke-opacity=".5" stroke-width=".7"/>`);
   }
   if (kind === 'shaft') {
-    const mm = d.len || (SHAFT_SIZES[d.size] || SHAFT_SIZES.i).mm;
+    const mm = nn(d.len, 0) || (SHAFT_SIZES[d.size] || SHAFT_SIZES.i).mm;
     const w = Math.min(80, mm * 1.5);
     return wrap(`<rect x="4" y="${Hh / 2 - 4}" width="${w}" height="8" fill="${fill(d.color, 'var(--faint)')}" ${sw(d.color)}/><rect x="6" y="${Hh / 2 - 6}" width="4" height="12" fill="${fill(d.ring, 'var(--dim)')}" ${sw(d.ring)}/>`);
   }
   if (kind === 'point') {
-    const pr = 3; const cy = Hh / 2; const L = Math.min(80, (d.len || 32) * 2.2);
+    const pr = 3; const cy = Hh / 2; const L = Math.min(80, Math.max(10, nn(d.len, 32)) * 2.2);
     const path = d.profile === 'droite' ? `M4 ${cy}L${4 + L * 0.16} ${cy - pr}H${4 + L}V${cy + pr}H${4 + L * 0.16}Z` : `M4 ${cy}L${4 + L} ${cy - pr}V${cy + pr}Z`;
     return wrap(`<path d="${path}" fill="${fill(d.color, 'var(--dim)')}" ${sw(d.color, true)}/>`);
   }

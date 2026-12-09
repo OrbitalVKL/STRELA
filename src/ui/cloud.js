@@ -12,6 +12,7 @@ import { log } from './journal.js';
 import { CLOUD_CONFIG } from '../net/cloudconfig.js';
 import { supabaseClient, cloudErrorText } from '../net/supabase.js';
 import { cloudAccountRecord, newCloudAccount, cleanCloudConfig, parseRecoveryCode, CLOUD_FORMAT } from '../engine/cloud.js';
+import { sharedSet } from '../engine/dartsets.js';
 
 /** État affiché (non enregistré) : status 'off' | 'idle' | 'sync' | 'ok' | 'offline' | 'error'. */
 export const cloud = { status: 'off', error: '', busy: false, lastTry: 0, msg: '' };
@@ -106,7 +107,7 @@ export function profilePayload() {
   const me = profilePlayer();
   const av = me ? { ...me.avatar } : { kind: 'initials', color: 0 };
   if (av.kind === 'photo' && !(typeof av.photo === 'string' && av.photo.length <= 300000)) { delete av.photo; av.kind = 'initials'; }
-  const jeux = (store.dartSets || []).filter(x => !x.archived).map(x => ({ ...x }));
+  const jeux = (store.dartSets || []).filter(x => !x.archived).map(sharedSet).filter(Boolean); // sans journal : l'ami n'en a pas l'usage
   return { pseudo: me ? me.name : '', avatar: av, anim: (me && me.turnAnim) || null, jeux, fmt: CLOUD_FORMAT };
 }
 
