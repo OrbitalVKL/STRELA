@@ -155,7 +155,7 @@ test('I1 : verres d\'un spectateur (sans partie close) rangés dans la dernière
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I1 : soirée de Cricket seulement : les verres vont dans la dernière partie de Cricket', { skip, timeout: 120e3 }, async () => {
+test('I2 : soirée de Cricket seulement : pas de partie X01 pour accueillir les verres, la soirée n\'est pas clôturée (le Cricket n\'en porte jamais)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -168,8 +168,31 @@ test('I1 : soirée de Cricket seulement : les verres vont dans la dernière part
     await reload(page);
     await settle(page);
     const db = await readDb(page);
-    assert.equal(db.settings.soiree, undefined);
-    assert.equal(db.games.find(g => g.id === 'c1').drinks[moi].length, 1);
+    assert.equal(db.settings.soiree.drinks[moi].length, 1, 'verre intact dans la soirée');
+    assert.equal(db.games.find(g => g.id === 'c1').drinks, undefined);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('I2 : soirée X01 puis Cricket : le verre va dans la partie X01 et reste compté au tableau de bord', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
+  try {
+    const now = Date.now();
+    await seed(page, {
+      soiree: { id: 's', startedAt: now - 3 * H, players: [moi, ami], drinks: { [moi]: [{ t: now - 1000 }] }, activeAt: now },
+      games: [{ id: 'g1', startedAt: now - 2 * H, endedAt: now - 90 * 60000, config: cfgOf(moi, ami), darts: [T(20)], validated: 1, abandoned: true, soiree: 's' },
+        { id: 'c1', startedAt: now - H, endedAt: now - 30 * 60000, config: { players: [moi, ami], game: 'cricket', mode: 'points', legsToWin: 1 }, darts: [T(20, 1)], validated: 1, abandoned: true }],
+    });
+    await reload(page);
+    await settle(page);
+    const out = await page.evaluate(async id => {
+      const s = await import('/src/ui/store.js');
+      const { soireeModel } = await import('/src/engine/soiree.js');
+      s.endSoiree();
+      return { inCk: (s.store.ckGames.find(g => g.id === 'c1').drinks || {})[id]?.length || 0, dash: soireeModel(s.store.games.filter(g => g.soiree === 's')).drinks };
+    }, moi);
+    assert.equal(out.inCk, 0, 'jamais dans le Cricket');
+    assert.equal(out.dash, 1, 'le tableau de bord de la soirée compte le verre');
   } finally { await browser.close(); await srv.close(); }
 });
 
@@ -188,7 +211,7 @@ test('I1 : aucune partie pour accueillir les verres : la soirée n\'est PAS clô
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I2 : deux onglets, l\'onglet en retard ne clôt pas la séance avec ses vieilles fléchettes', { skip, timeout: 120e3 }, async () => {
+test('B1 : deux onglets, l\'onglet en retard ne clôt rien et n\'adopte pas la base', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page: a, ids: [moi] } = await boot(pw, srv, ['Moi']);
   try {
@@ -206,8 +229,8 @@ test('I2 : deux onglets, l\'onglet en retard ne clôt pas la séance avec ses vi
     assert.equal(rec.endedAt, null, 'séance toujours ouverte');
     assert.equal(rec.autoClosed, undefined);
     assert.equal(db.settings.autoclose, undefined);
-    // L'état en mémoire est rechargé.
-    assert.equal(await a.evaluate(async () => (await import('/src/ui/store.js')).store.tr.darts.length), 5);
+    // La mémoire reste la référence : jamais remplacée par la base.
+    assert.equal(await a.evaluate(async () => (await import('/src/ui/store.js')).store.tr.darts.length), 2);
   } finally { await browser.close(); await srv.close(); }
 });
 
@@ -409,5 +432,147 @@ test('m8 : REMPLACER TOUT vide les avis en mémoire', { skip, timeout: 120e3 }, 
     await settle(page);
     assert.equal(n, 0);
     assert.equal((await readDb(page)).settings.autoclose, undefined);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('B1 : écriture refusée puis une petite écriture réussie : la fléchette seulement en mémoire n\'est jamais effacée', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
+  try {
+    const now = Date.now();
+    await seed(page, {
+      games: [{ id: 'g', startedAt: now - 60000, endedAt: null, config: cfgOf(moi, ami), darts: [T(20), T(20)], validated: 0, abandoned: false, activeAt: now }],
+      trainings: [{ id: 't', startedAt: now - 5 * H - 60000, endedAt: null, activeAt: now - 5 * H, player: moi, setId: null, mode: 'coach', exercise: 'groupement', darts: [D(20)] }],
+    });
+    await reload(page);
+    await settle(page);
+    await page.evaluate(async () => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (...a) { if (window.__fail && this.name === 'games') throw new DOMException('plein', 'QuotaExceededError'); return put.apply(this, a); };
+      window.__fail = true;
+      const s = await import('/src/ui/store.js');
+      s.store.current.darts.push({ segment: 19, multiplier: 3 }); s.saveCurrent(); // refusée : n'existe qu'en mémoire
+    });
+    await settle(page);
+    await page.evaluate(async () => { const s = await import('/src/ui/store.js'); s.saveSetting('heatScale', 'x'); }); // une petite écriture réussit
+    await settle(page);
+    await comeBack(page, 2 * H);
+    assert.equal(await page.evaluate(async () => (await import('/src/ui/store.js')).store.current.darts.length), 3, 'fléchette gardée en mémoire');
+    const db = await readDb(page);
+    assert.equal(db.trainings[0].endedAt, null, 'rien n\'est clos tant que la mémoire n\'est pas écrite');
+    // RÉESSAYER réécrit tout : la fléchette arrive dans la base.
+    await page.evaluate(async () => { window.__fail = false; const s = await import('/src/ui/store.js'); await s.resaveAll(); });
+    await settle(page);
+    assert.equal((await readDb(page)).current.darts.length, 3);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('B2 : fin manuelle sans partie close puis abandon de la partie vide : les verres survivent (rangée abandonnée)', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
+  try {
+    const now = Date.now();
+    await seed(page, {
+      soiree: { id: 's', startedAt: now - H, players: [moi, ami], drinks: {}, activeAt: now },
+      games: [{ id: 'g2', startedAt: now - 1000, endedAt: null, config: cfgOf(moi, ami), darts: [], validated: 0, abandoned: false, soiree: 's', activeAt: now, drinks: { [moi]: [{ t: now - 5000, at: 0 }, { t: now - 4000, at: 0, v: 0.5 }] } }],
+    });
+    await reload(page);
+    await settle(page);
+    await page.evaluate(async () => { const s = await import('/src/ui/store.js'); s.endSoiree(); s.archiveCurrent(true); });
+    await settle(page);
+    const db = await readDb(page);
+    assert.equal(drinkTimesOf(db).length, 2, 'verres gardés');
+    assert.equal(db.current, null);
+    assert.ok(db.games.some(g => g.id === 'g2' && g.abandoned && g.drinks[moi].some(d => d.v === 0.5)), 'rangée abandonnée avec ses verres, pinte comprise');
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('I1 : TERMINER pendant la première partie : les verres du spectateur restent dans la partie en cours ; sans aucune partie : fin refusée avec un message', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami, sp] } = await boot(pw, srv, ['Moi', 'Ami', 'Spect']);
+  try {
+    const now = Date.now();
+    await seed(page, {
+      soiree: { id: 's', startedAt: now - H, players: [moi, ami, sp], drinks: { [sp]: [{ t: now - 9000 }, { t: now - 8000, v: 0.5 }] }, activeAt: now },
+      games: [{ id: 'g2', startedAt: now - 60000, endedAt: null, config: cfgOf(moi, ami), darts: [T(20)], validated: 1, abandoned: false, soiree: 's', activeAt: now }],
+    });
+    await reload(page);
+    await settle(page);
+    await page.evaluate(() => { location.hash = '#/'; });
+    await page.click('.sess[data-sess="soiree"] [data-act="sess-end"]');
+    await page.click('[data-act="sess-end-yes"]');
+    await settle(page);
+    let db = await readDb(page);
+    assert.equal(db.settings.soiree, undefined);
+    assert.equal(drinkTimesOf(db).length, 2, 'verres du spectateur gardés');
+    assert.equal(db.current.drinks[sp].length, 2);
+    // Aucune partie du tout : la fin est refusée.
+    await seed(page, { soiree: { id: 's2', startedAt: now - H, players: [moi, ami], drinks: { [moi]: [{ t: now - 1000 }] }, activeAt: now } });
+    await reload(page);
+    await page.evaluate(() => { location.hash = '#/'; });
+    await page.click('.sess[data-sess="soiree"] [data-act="sess-end"]');
+    await page.click('[data-act="sess-end-yes"]');
+    await page.waitForSelector('.sess-block');
+    assert.match(await page.textContent('.sess-block'), /aucune partie/);
+    await settle(page);
+    db = await readDb(page);
+    assert.equal(db.settings.soiree.id, 's2', 'soirée gardée');
+    assert.equal(db.settings.soiree.drinks[moi].length, 1);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('m1 : deux retours au premier plan de suite : une seule vérification, aucun verre compté deux fois', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
+  try {
+    const last = Date.now() - 5 * H;
+    await seed(page, {
+      soiree: { id: 's', startedAt: last - 3 * H, players: [moi, ami], drinks: { [moi]: [{ t: last }] }, activeAt: last },
+      games: [{ id: 'g1', startedAt: last - 2 * H, endedAt: last - H, config: cfgOf(moi, ami), darts: [T(20)], validated: 1, abandoned: true, soiree: 's' }],
+    });
+    await reload(page);
+    await settle(page);
+    await page.evaluate(() => { const r = Date.now; Date.now = () => r() + 2 * 3600000; document.dispatchEvent(new Event('visibilitychange')); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForTimeout(500);
+    await settle(page);
+    assert.equal(await page.evaluate(async () => !!(await import('/src/ui/store.js')).store.soiree), false);
+    await page.evaluate(async id => { const s = await import('/src/ui/store.js'); s.soireeAddDrink(id); }, moi); // sans soirée : ne fait rien
+    await settle(page);
+    const db = await readDb(page);
+    assert.equal(drinkTimesOf(db).length, 1, 'un seul verre au total');
+    assert.equal(db.settings.soiree, undefined);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('m3 / m4 : bandeau d\'une soirée de Cricket (compte X01 + Cricket) ; pas de bandeau d\'entraînement si le mode est coupé', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
+  try {
+    const now = Date.now();
+    const ck = { players: [moi, ami], game: 'cricket', mode: 'points', legsToWin: 1 };
+    await seed(page, {
+      soiree: { id: 's', startedAt: now - 2 * H, players: [moi, ami], drinks: {}, activeAt: now },
+      games: [{ id: 'c1', startedAt: now - H, endedAt: now - 30 * 60000, config: ck, darts: [T(20, 1)], validated: 1, abandoned: true }],
+      trainings: [{ id: 't', startedAt: now - 30 * 60000, endedAt: null, activeAt: now, player: moi, setId: null, mode: 'coach', exercise: 'groupement', darts: [D(20)] }],
+    });
+    await reload(page);
+    await page.evaluate(() => { location.hash = '#/'; });
+    await page.waitForSelector('.sess[data-sess="soiree"]');
+    assert.match(await page.textContent('.sess[data-sess="soiree"]'), /1\sparties?/, 'une partie de Cricket compte');
+    await page.evaluate(async () => { const s = await import('/src/ui/store.js'); s.setMode('train', false); s.setMode('soiree', true); });
+    assert.equal(await page.evaluate(async () => (await import('/src/ui/store.js')).openSessions().some(x => x.kind === 'training')), false);
+  } finally { await browser.close(); await srv.close(); }
+});
+
+test('m5 : une activité notée dans le futur est ramenée à maintenant', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
+  try {
+    const now = Date.now();
+    await seed(page, { soiree: { id: 's', startedAt: now - H, players: [moi, ami], drinks: {}, activeAt: now + 3 * H } });
+    await reload(page);
+    await settle(page);
+    const db = await readDb(page);
+    assert.ok(db.settings.soiree.activeAt <= Date.now(), `activeAt = ${db.settings.soiree.activeAt}`);
   } finally { await browser.close(); await srv.close(); }
 });

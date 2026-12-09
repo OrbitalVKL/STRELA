@@ -1340,7 +1340,7 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
   partie X01 ou Cricket de la soirée : spectateur, soirée de Cricket) ; sans partie pour les accueillir, la soirée n'est PAS
   clôturée (jamais de verre seulement dans l'avis). `archiveCurrent` d'une partie vide d'une soirée déjà close rend aussi ses verres
   à la dernière partie de la soirée. Avant d'écrire, la base est relue (`verifyAgainstDb`) : si `activeAt`, les fléchettes, les
-  verres ou les parties de la soirée ont changé (autre onglet), rien n'est clos et l'état en mémoire est rechargé ; la
+  verres ou les parties de la soirée ont changé (autre onglet), rien n'est clos ni écrit (la mémoire n'est jamais remplacée par la base) ; la
   clôture est asynchrone (`autoCloseSweep` rend { notices, changed }). `resaveAll` retire les clés `soiree` / `autoclose` vides ;
   REMPLACER TOUT vide les avis ; une soirée sans `activeAt` reçoit « maintenant » à la première ouverture comme une séance ;
   les parties de Cricket reçues d'un ami ne comptent pas dans l'activité ; ROUVRIR une séance restitue `setId` / `setChanges`

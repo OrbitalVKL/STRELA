@@ -93,14 +93,24 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
 - Détails : « Fléchettes pour finir » sans décimale quand entier (8, pas 8,0) ; étoile de victoire hors de l'ellipse du nom ; date
   du Cricket « jj/mm HH:MM » ; nom du gagnant du Classement Cricket n'est plus échappé deux fois (« L'Ours »).
 
-## Lot C3 (0.27.4) — clôture automatique : décisions de la revue (09/12/2026)
-- **Aucun verre ne disparaît** : à la clôture, verres hors partie et verres d'une partie en cours vide vont dans la dernière
-  partie close de la soirée (joueur présent, sinon dernière partie X01 ou Cricket de la soirée) ; sans hôte, pas de clôture
-  (la soirée reste ouverte, journal). Fin manuelle sans partie hôte : comportement d'avant conservé (les verres hors partie
-  n'ont nulle part où aller) — limite connue.
-- **Deux onglets** : on relit la base avant de clore ; si elle diffère de la mémoire (activeAt, fléchettes, verres, parties de la
-  soirée), rien n'est écrit, la mémoire est rechargée. Si une écriture a échoué (`writeFail`), la mémoire fait foi : on ne clôt pas.
-- **Bandeau** : remplace les boutons « en cours » de l'accueil (lien OUVRIR) ; sans nombre de parties dans Stats ; compte des
-  séances d'entraînement : « 1 partie solo » (jeu) ou nombre de séries.
+## Lot C3 (0.27.4) — clôture automatique : décisions des revues (09/12/2026)
+- **Principe** : jamais de suppression ni d'adoption destructive. Sans endroit sûr pour des verres, l'action est refusée
+  (clôture automatique : sautée, journal ; fin manuelle : bloquée avec un message d'une ligne, soirée et verres intacts).
+- **Hôte d'un verre hors partie** : dernière partie X01 de la soirée du joueur, sinon dernière partie X01 de la soirée
+  (spectateur), sinon la partie en cours de la soirée (elle les garde), sinon refus. Le Cricket n'en reçoit JAMAIS (le tableau de
+  bord de la soirée et l'alcoolémie ne lisent que les verres des parties X01) : une soirée de Cricket seulement avec verres hors
+  partie n'est donc pas close automatiquement ; à la main, démarrer une partie X01 puis TERMINER range les verres dans elle.
+- **Partie en cours vide qui porte des verres** : à la clôture ils vont dans un hôte X01 s'il y en a un, sinon ils y restent ;
+  `archiveCurrent` (soirée close ou sans soirée) les rend à un hôte, sinon la partie vide est rangée **abandonnée avec ses
+  verres** au lieu d'être supprimée (une partie vide abandonnée apparaît alors dans l'historique : choix assumé).
+- **Deux onglets / écriture refusée** : on relit la base avant de clore ; si elle diffère de la mémoire (activeAt, fléchettes,
+  verres, parties X01 et Cricket de la soirée), rien n'est clos ni écrit cette fois-ci, et la mémoire n'est JAMAIS remplacée par la
+  base. Le marqueur `store.db.unsaved` (écriture refusée) n'est effacé que par RÉESSAYER (`resaveAll`), pas par une écriture
+  réussie quelconque ; tant qu'il est posé, rien n'est clos. Une seule vérification à la fois (`autoCloseSweep` partage sa promesse).
+- **Bandeau** : remplace les boutons « en cours » de l'accueil (lien OUVRIR) ; sans nombre de parties dans Stats ; compte d'une
+  soirée = parties X01 + Cricket jouées depuis son début (hors amis) ; séance : « 1 partie solo » (jeu) ou nombre de séries ;
+  pas de bandeau d'entraînement si le mode Entraînement est coupé.
+- **Dates** : `activeAt` ou avis daté d'après maintenant (horloge qui a reculé) ramené à maintenant au contrôle suivant.
 - Mineurs : resaveAll et REMPLACER TOUT nettoient `soiree` / `autoclose` ; soirée sans `activeAt` = maintenant ; Cricket d'ami
-  ignoré ; séance vide supprimée = écran redessiné ; ROUVRIR restitue les changements de jeu.
+  ignoré ; séance vide supprimée = écran redessiné ; ROUVRIR restitue les changements de jeu (et rend les verres, pintes comprises).
+- **Limite connue** : la partie vide rangée abandonnée (cas sans hôte) pollue l'historique d'une ligne à 0 fléchette.

@@ -21,7 +21,7 @@ export function durationText(ms) {
   return `${Math.floor(min / 60)} h ${p2(min % 60)}`;
 }
 
-const ui = { asking: null }; // type de séance dont TERMINER attend sa confirmation
+const ui = { asking: null, blocked: null }; // blocked : fin refusée (verres sans partie où se ranger), message d'une ligne // type de séance dont TERMINER attend sa confirmation
 const WHAT = { soiree: 'Soirée', training: 'Entraînement' };
 
 function bannerHtml(s, now, count) {
@@ -33,6 +33,7 @@ function bannerHtml(s, now, count) {
   return `<div class="sess" data-sess="${s.kind}">
     <a class="sess-go" href="${s.href}"><small><i class="live"></i>SÉANCE EN COURS</small><b>${esc(durationText(now - s.startedAt))}${count ? ` · ${esc(plural(s.count, s.unit[0], s.unit[1]))}` : ''}</b>
       <span class="d">${WHAT[s.kind]} · depuis ${hhmm(s.startedAt)}</span></a>
+    ${ui.blocked && ui.blocked.kind === s.kind ? `<p class="sess-block" role="alert">${esc(ui.blocked.message)}</p>` : ''}
     ${asking ? '' : `<span class="sess-btns"><a class="btn" href="${s.href}">OUVRIR</a><button type="button" class="btn alert" data-act="sess-end" data-arg="${s.kind}">TERMINER</button></span>`}${confirm}</div>`;
 }
 
@@ -60,9 +61,15 @@ export function sessionBannerHtml(now = Date.now(), { count = true } = {}) {
 }
 
 export const actions = {
-  'sess-end'(kind) { ui.asking = kind; refresh(); },
+  'sess-end'(kind) { ui.asking = kind; ui.blocked = null; refresh(); },
   'sess-end-no'() { ui.asking = null; refresh(); },
-  'sess-end-yes'(kind) { ui.asking = null; endSession(kind); if (kind === 'soiree') autoBackup(); refresh(); },
+  'sess-end-yes'(kind) {
+    ui.asking = null;
+    const r = endSession(kind);
+    if (r && r.blocked) ui.blocked = { kind, message: r.message }; // rien n'a été fait : les verres sont intacts
+    else { ui.blocked = null; if (kind === 'soiree') autoBackup(); }
+    refresh();
+  },
   'auto-reopen'(key) { reopenAuto(key); refresh(); },
   'auto-dismiss'(key) { dismissAutoNotice(key); refresh(); },
 };
