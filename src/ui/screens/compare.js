@@ -90,7 +90,7 @@ function rowHtml(r, names, colors, startLabel) {
   const side = s => {
     const win = r.winner === s, lose = r.winner && r.winner !== s;
     const w = Math.round(barLen(r, s) * 100);
-    const val = `<span class="cmp-v ${s}${win ? ' win' : ''}${lose ? ' lose' : ''}">${win && s === 'a' ? '<i aria-hidden="true">▸</i> ' : ''}${show(r, r[s])}${win && s === 'b' ? ' <i aria-hidden="true">◂</i>' : ''}</span>`;
+    const val = `<span class="cmp-v ${s}${win ? ' win' : ''}${lose ? ' lose' : ''}">${win && s === 'a' ? '<i class="cmp-tri r" aria-hidden="true"></i>' : ''}${show(r, r[s])}${win && s === 'b' ? '<i class="cmp-tri l" aria-hidden="true"></i>' : ''}</span>`;
     const bar = `<span class="cmp-bar ${s}${lose ? ' lose' : ''}" style="--c:${colors[s]};--w:${w}%">${r[s] === null || r[s] === undefined ? '' : '<i></i>'}</span>`;
     return { val, bar };
   };

@@ -3010,7 +3010,9 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .cmp-v.b { text-align: right; }
 .cmp-v.win { font-weight: 800; }
 .cmp-v.lose { color: var(--dim); }
-.cmp-v i { font-style: normal; font-size: 11px; }
+.cmp-tri { display: inline-block; width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; vertical-align: 0; }
+.cmp-tri.r { border-left: 7px solid var(--fg); margin-right: 5px; }
+.cmp-tri.l { border-right: 7px solid var(--fg); margin-left: 5px; }
 .cmp-bar { display: flex; height: 14px; }
 .cmp-bar.a { justify-content: flex-end; }
 .cmp-bar i { display: block; width: var(--w); background: var(--c); }
