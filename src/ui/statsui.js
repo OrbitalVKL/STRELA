@@ -23,11 +23,16 @@ const here = () => decodeURIComponent(location.hash.replace(/^#/, ''));
  * Filtres que les écrans de parties montrent : période, départ, source. L'exercice et le jeu de fléchettes (lot D) n'y sont pas
  * dans la feuille : ni la pastille, ni RÉINITIALISER, ni le décompte ne doivent s'allumer pour eux.
  */
-const visible = (f, train = false) => (train ? { ...f, start: 'tous', source: 'toutes' } : { ...f, exercise: 'tous', set: 'tous' });
+const visible = (f, mode = 'parties') => (mode === 'train' ? { ...f, start: 'tous', source: 'toutes' } : mode === 'solo' ? { ...f, exercise: 'tous', source: 'toutes' } : { ...f, exercise: 'tous', set: 'tous' });
+/** Mode d'un écran : 'train' (entraînement : période, exercice, jeu), 'solo' (parties solo : période, départ, jeu), sinon 'parties'. */
+const modeOf = ({ train = null, solo = null } = {}) => (train ? 'train' : solo ? 'solo' : 'parties');
 /** Remet à zéro les filtres visibles ; l'exercice et le jeu (propres à l'entraînement) restent tels quels (et, à l'entraînement, le départ et la source). */
-const cleared = (f, train = false) => (train ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
+const cleared = (f, mode = 'parties') => (mode === 'train' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : mode === 'solo' ? { ...DEFAULT_FILTERS, source: f.source, exercise: f.exercise } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
 /** Lot D1 : à l'entraînement (#/stats/entrainement…), les filtres sont la période, l'exercice et le jeu de fléchettes (ni départ ni source). */
 const inTrain = () => here().startsWith('/stats/entrainement');
+/** Lot D2 : sur Parties solo (#/stats/entrainement/parties), les filtres sont la période, le départ (X01, Cricket) et le jeu de fléchettes. */
+const inSolo = () => here().startsWith('/stats/entrainement/parties');
+const hereMode = () => (inSolo() ? 'solo' : inTrain() ? 'train' : 'parties');
 /** Filtres en vigueur (toujours complets). */
 export const currentFilters = () => normalizeFilters(store.settings.statsFilters);
 const saveFilters = f => saveSetting('statsFilters', normalizeFilters(f));
@@ -43,11 +48,13 @@ export function closeStatsSheets(path) { if (ui.path === path) return; ui.open =
 
 // ------------------------------------------------------------------ (a) ligne d'état
 /** Ligne d'état : filtres en clair, RÉINITIALISER (grisé quand rien n'est filtré) et FILTRES (marque rouge discrète si un filtre est actif). */
-export function statsFilterBar({ train = null } = {}) {
-  const f = visible(currentFilters(), !!train);
+export function statsFilterBar({ train = null, solo = null } = {}) {
+  const mode = modeOf({ train, solo });
+  const f = visible(currentFilters(), mode);
   const def = isDefault(f);
   const parts = [`Période : <b>${esc(periodText(f.period))}</b>`];
   if (train) parts.push(`<b>${esc(train.exercise)}</b>`, `<b>${esc(train.set)}</b>`);
+  else if (solo) parts.push(`<b>${esc(startText(f.start))}</b>`, `<b>${esc(solo.set)}</b>`);
   else {
     parts.push(`<b>${esc(startText(f.start))}</b>`);
     if (f.source !== 'toutes') parts.push(`<b>${f.source === 'enligne' ? 'en ligne' : 'locales'}</b>`);
@@ -62,10 +69,11 @@ const PERIOD_BTNS = [['7j', '7 J'], ['30j', '30 J'], ['tout', 'TOUT']];
 const rangeOn = p => !!p && typeof p === 'object';
 
 /** Feuille du bas FILTRES (vide tant qu'elle n'est pas ouverte). */
-export function filtersSheet({ train = null } = {}) {
+export function filtersSheet({ train = null, solo = null } = {}) {
   if (!ui.open) return '';
+  const mode = modeOf({ train, solo });
   const d = ui.draft || currentFilters();
-  const changed = !isDefault(visible(d, !!train));
+  const changed = !isDefault(visible(d, mode));
   const periodSeg = `<div class="seg" role="group" aria-label="Période">${PERIOD_BTNS.map(([k, l]) => `<button type="button" data-act="sf-period" data-arg="${k}" aria-pressed="${d.period === k}">${l}</button>`).join('')}<button type="button" data-act="sf-range" aria-pressed="${rangeOn(d.period) || ui.range}">PLAGE…</button></div>`;
   const rg = rangeOn(d.period) ? d.period : null;
   const range = rangeOn(d.period) || ui.range
@@ -74,8 +82,9 @@ export function filtersSheet({ train = null } = {}) {
   const chip = (act, k, label, on) => `<button type="button" class="chip2" data-act="${act}" data-arg="${k}" aria-pressed="${on}">${label}</button>`;
   const starts = `<div class="sx-chips" role="group" aria-label="Départ">${chip('sf-start', 'tous', 'TOUS', d.start === 'tous')}${STARTS.map(s => chip('sf-start', s, String(s), d.start === s)).join('')}${chip('sf-start', 'cricket', 'CRICKET', d.start === 'cricket')}</div>`;
   const sources = `<div class="seg" role="group" aria-label="Source">${[['toutes', 'TOUTES'], ['locales', 'LOCALES'], ['enligne', 'EN LIGNE']].map(([k, l]) => `<button type="button" data-act="sf-source" data-arg="${k}" aria-pressed="${d.source === k}">${l}</button>`).join('')}</div>`;
-  const n = activeCount(visible(d, !!train));
-  const picks = train ? `<div class="sx-sec">Exercice${d.exercise !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Exercice">${chip('sf-exercise', 'tous', 'TOUS', d.exercise === 'tous')}${train.exercises.map(x => chip('sf-exercise', esc(x.k), esc(x.name.toUpperCase()), d.exercise === x.k)).join('')}</div>
+  const n = activeCount(visible(d, mode));
+  const setPick = list => `<div class="sx-sec">Jeu de fléchettes${d.set !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Jeu de fléchettes">${chip('sf-set', 'tous', 'TOUS', d.set === 'tous')}${list.map(x => chip('sf-set', esc(x.id), esc(x.name.toUpperCase()), d.set === x.id)).join('')}</div>`;
+  const picks = solo ? `<div class="sx-sec">Départ${d.start !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}${setPick(solo.sets)}` : train ? `<div class="sx-sec">Exercice${d.exercise !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Exercice">${chip('sf-exercise', 'tous', 'TOUS', d.exercise === 'tous')}${train.exercises.map(x => chip('sf-exercise', esc(x.k), esc(x.name.toUpperCase()), d.exercise === x.k)).join('')}</div>
       <div class="sx-sec">Jeu de fléchettes${d.set !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Jeu de fléchettes">${chip('sf-set', 'tous', 'TOUS', d.set === 'tous')}${train.sets.map(x => chip('sf-set', esc(x.id), esc(x.name.toUpperCase()), d.set === x.id)).join('')}</div>` : `<div class="sx-sec">Départ${d.start !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}
       <div class="sx-sec">Source${d.source !== 'toutes' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${sources}`;
   return `<div class="sx-scrim" data-act="sf-close" data-layer></div>
@@ -158,8 +167,10 @@ const draft = () => (ui.draft = ui.draft || { ...currentFilters() });
 export const actions = {
   'sf-open'() { ui.path = here(); ui.open = true; ui.draft = { ...currentFilters() }; ui.range = rangeOn(ui.draft.period); refresh(); },
   'sf-close'() { ui.open = false; ui.draft = null; ui.range = false; refresh(); },
-  'sf-reset'() { saveFilters(cleared(currentFilters(), inTrain())); refresh(); },
-  'sf-draft-reset'() { ui.draft = cleared(draft(), inTrain()); ui.range = false; refresh(); },
+  'sf-reset'() { saveFilters(cleared(currentFilters(), hereMode())); refresh(); },
+  'sf-draft-reset'() { ui.draft = cleared(draft(), hereMode()); ui.range = false; refresh(); },
+  // Lot D2 : raccourci « parties par départ » de Parties solo : choisit le départ sans ouvrir la feuille.
+  'ss-start'(k) { saveFilters({ ...currentFilters(), start: k === 'cricket' ? 'cricket' : k === 'tous' ? 'tous' : Number(k) }); refresh(); },
   'sf-exercise'(k) { draft().exercise = k || 'tous'; refresh(); },
   'sf-set'(id) { draft().set = id || 'tous'; refresh(); },
   'sf-period'(k) { draft().period = k; ui.range = false; refresh(); },

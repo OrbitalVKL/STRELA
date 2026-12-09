@@ -62,8 +62,8 @@ export function x01EvolutionHtml(r, previous, key, hide = []) {
     ${tiersHtml(cur.tiers)}`;
 }
 
-/** Période (stats) : moyenne de chaque chiffre sur les X01 en solo, sa tendance, et la répartition des volées. */
-export function x01PeriodHtml(sessions, trendBadge) {
+/** Période (stats) : moyenne de chaque chiffre (`hide` : clés déjà en tuile sur l'écran, jamais deux fois le même chiffre) sur les X01 en solo, sa tendance, et la répartition des volées. */
+export function x01PeriodHtml(sessions, trendBadge, hide = []) {
   const ms = sessions.map(x01Of).filter(Boolean);
   if (!ms.length) return { summary: '', html: '' };
   const tr = trendsOf(ms, X01_METRICS);
@@ -72,8 +72,8 @@ export function x01PeriodHtml(sessions, trendBadge) {
   const worsts = ms.map(m => m.worst).filter(v => v !== null);
   const html = `<div class="sec">Évolution · X01 en solo${infoBtn('ts-evo')}</div>
     ${infoBox('ts-evo', 'Chaque chiffre en moyenne sur les parties de X01 en solo de la période, et sa tendance sur les dix dernières (il en faut quatre pour une flèche). Choisis-le sous « Progression » pour sa courbe.')}
-    <ul class="evl">${tr.filter(x => x.t.mean !== null).map(x => `<li data-k="${x.k}"><span>${esc(x.label)}${infoBtn(`ts-evo-${x.k}`)}</span><b>${fmtOf(x.fmt)(x.t.mean)}</b>${trendBadge(x.t)}${infoBox(`ts-evo-${x.k}`, esc(x.info))}</li>`).join('')}</ul>
-    ${best >= 0 ? `<p class="note">Meilleure volée de la période : ${best}${worsts.length ? ` · pire volée complète : ${Math.min(...worsts)}` : ''}.</p>` : ''}
+    <ul class="evl">${tr.filter(x => x.t.mean !== null && !hide.includes(x.k)).map(x => `<li data-k="${x.k}"><span>${esc(x.label)}${infoBtn(`ts-evo-${x.k}`)}</span><b>${fmtOf(x.fmt)(x.t.mean)}</b>${trendBadge(x.t)}${infoBox(`ts-evo-${x.k}`, esc(x.info))}</li>`).join('')}</ul>
+    ${best >= 0 && !hide.includes('best') ? `<p class="note">Meilleure volée de la période : ${best}${worsts.length ? ` · pire volée complète : ${Math.min(...worsts)}` : ''}.</p>` : ''}
     <div class="sec">Répartition des volées</div>${tiersHtml(tiers)}`;
   return { summary: summaryLine(tr), html };
 }

@@ -60,12 +60,12 @@ function trendLine(t) {
   const better = t.sense === 'mieux';
   return `<span class="ktr ${better ? 'up' : 'down'}">${t.delta > 0 ? '▲' : '▼'} ${deltaText(t)} · ${better ? 'mieux' : 'moins bien'}</span>`;
 }
-function tile(t, pid, linkable) {
+function tile(t, pid, linkable, space = 'p') {
   const hab = t.habit === null ? 'pas encore d\'habitude' : t.fmt === 'win' ? `habitude ${pct(t.habit)} de victoires` : `habitude ${HABIT[t.fmt](t.habit)}`;
-  const inner = `<small>${esc(label(t.term))}</small><b>${VALUE[t.fmt](t.value)}</b>${trendLine(t)}<span class="kd">${hab}</span>`;
+  const inner = `<small>${esc(label(t.term))}</small><b>${VALUE[t.fmt](t.value)}${t.extra ? `<small> · ${esc(t.extra)}</small>` : ''}</b>${trendLine(t)}<span class="kd">${hab}</span>`;
   const cls = `ktile${t.wide ? ' rs-wide' : ''}`;
   return t.ind && linkable
-    ? `<a class="${cls}" href="#/indicateur/p/${encodeURIComponent(pid)}/${t.ind}" data-k="${t.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`
+    ? `<a class="${cls}" href="#/indicateur/${space}/${encodeURIComponent(pid)}/${t.ind}" data-k="${t.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`
     : `<div class="${cls}" data-k="${t.k}">${inner}</div>`;
 }
 
@@ -92,15 +92,15 @@ function habitInfo() {
  * Résumé du haut du détail. `g` : la partie ; `cricket` : Cricket ; `winnerId` : gagnant (identifiant) ou null.
  * Rend l'en-tête (joueur, date, issue), le sélecteur, le titre, les tuiles, le (i) Habitude, la phrase et la carte de chaleur.
  */
-export function resumeHtml(g, { cricket = false, winnerId = null, sub = '' } = {}) {
+export function resumeHtml(g, { cricket = false, winnerId = null, sub = '', solo = false, history = null } = {}) {
   const pid = resumePlayer(g, winnerId);
   const p = playerById(pid);
   const mine = pid === (profilePlayer() || {}).id;
-  const sum = cricket ? cricketSummaryOf(g, pid, allCkGames(), { third: !mine }) : x01Summary(g, pid, allGames(), { third: !mine });
+  const sum = cricket ? cricketSummaryOf(g, pid, history || allCkGames(), { third: !mine }) : x01Summary(g, pid, history || allGames(), { third: !mine, solo });
   const linkable = statsPlayers().some(q => q.id === pid); // joueur distant, supprimé ou inconnu : pas de fiche à ouvrir
   const others = g.config.players.filter(id => id !== pid).map(id => `<b>${esc(playerById(id).name)}</b>`);
   const names = others.length > 1 ? `${others.slice(0, -1).join(', ')} et ${others[others.length - 1]}` : others[0];
-  const outcome = g.abandoned ? 'Partie abandonnée' : !sum.played ? 'N\'a pas lancé' : winnerId === null ? 'Partie non terminée'
+  const outcome = solo ? (g.abandoned ? 'Partie arrêtée' : !sum.played ? 'N\'a pas lancé' : sum.won ? 'Partie finie' : 'Partie non terminée') : g.abandoned ? 'Partie abandonnée' : !sum.played ? 'N\'a pas lancé' : winnerId === null ? 'Partie non terminée'
     : sum.won ? `Victoire${names ? ` contre ${names}` : ''}` : names ? `Défaite · gagnée par <b>${esc(playerById(winnerId).name)}</b>` : 'Partie terminée';
   const volees = sum.visits ? ` · ${sum.visits} volée${sum.visits > 1 ? 's' : ''}` : '';
   const multi = g.config.players.length > 1;
@@ -110,7 +110,7 @@ export function resumeHtml(g, { cricket = false, winnerId = null, sub = '' } = {
   }).join('')}</div>` : '';
   // L'étoile de victoire est hors de l'ellipse du nom : un nom long ne la fait pas disparaître.
   const head = `<div class="rs-head">${avatarHtml(p, 56)}<div class="rs-id"><div class="rs-nm"><b class="nm ell">${esc(p.name)}</b>${sum.won ? `<span class="rs-star">${ico('starf')}</span>` : ''}</div>
-      <span class="rs-date">${esc(cricket ? dayMonthTime(g.startedAt) : when(g.startedAt))}${sub ? ` · ${sub}` : ''}</span></div></div>
+      <span class="rs-date">${esc(cricket && !solo ? dayMonthTime(g.startedAt) : when(g.startedAt))}${sub ? ` · ${sub}` : ''}</span></div></div>
     <p class="rs-out">${outcome}${volees}</p>`;
   // Le nombre de fléchettes n'est dit qu'une fois : si la tuile « Fléchettes pour finir » le montre déjà, la légende le tait.
   const finTile = sum.tiles.find(t => t.k === 'dartsToFinish');
@@ -118,7 +118,7 @@ export function resumeHtml(g, { cricket = false, winnerId = null, sub = '' } = {
     : `<b>${esc(`${sum.darts} fléchette${sum.darts > 1 ? 's' : ''} sur cette partie`)}</b><br>${esc(heatLegend())}`;
   const tiles = sum.played
     ? `<div class="sec"><span>${mine ? 'Ton résumé' : `Résumé · ${esc(p.name)}`}</span></div>
-      <div class="kgrid spx-grid rs-grid">${sum.tiles.map(t => tile(t, pid, linkable)).join('')}</div>${habitInfo()}
+      <div class="kgrid spx-grid rs-grid">${sum.tiles.map(t => tile(t, pid, linkable, solo ? 'e' : 'p')).join('')}</div>${habitInfo()}
       ${sum.phrase ? `<p class="rs-prog">${ico('trophy')}<span>${esc(sum.phrase)}</span></p>` : ''}
       <div class="sec"><span>Carte de chaleur</span></div>
       <section class="card2 rs-heat">${heat(sum.segments)}<p class="note rs-leg">${legend}</p></section>`

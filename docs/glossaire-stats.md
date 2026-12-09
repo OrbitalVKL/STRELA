@@ -19,6 +19,7 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `doubleHitRate` | Fléchettes dans un double | ↑ | Fléchettes tombées dans un double (bull 50 compris) ÷ toutes les fléchettes lancées. | `stats.js › playerStats.doubleHitRate` |
 | `tripleRate` | Fléchettes dans un triple | ↑ | Fléchettes tombées dans un triple ÷ toutes les fléchettes lancées. | `stats.js › playerStats.tripleRate` |
 | `busts` | Busts | ↓ | Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double) : elles comptent 0 point. | `stats.js › playerStats.busts` |
+| `bustCost` | Coût des busts | ↓ | Points des fléchettes de toutes les volées annulées par un bust : ce que les busts ont fait perdre. | `indicators.js › x01Indicators.bustPoints` |
 | `offRate` | Hors cible | ↓ | Part des fléchettes tombées hors de la cible (à côté, sur le bord ou par terre). | `indicators.js › x01Indicators.offRate` |
 | `misses` | Fléchettes hors cible | ↓ | Nombre de fléchettes tombées hors de la cible (à côté, sur le bord ou par terre). | `indicators.js › x01Indicators.misses` |
 | `bestFinish` | Plus grosse finition | ↑ | Le plus grand reste fini en une seule volée. | `indicators.js › x01Indicators.bestFinish` |

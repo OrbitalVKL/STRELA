@@ -32,6 +32,8 @@ export const GLOSSARY = Object.freeze({
     def: 'Fléchettes tombées dans un triple ÷ toutes les fléchettes lancées.' },
   busts: { label: 'Busts', short: 'Busts', unit: '', dir: -1, src: 'stats.js › playerStats.busts',
     def: 'Volées annulées pour avoir dépassé le reste (ou laissé 1 en sortie double) : elles comptent 0 point.' },
+  bustCost: { label: 'Coût des busts', short: 'Coût des busts', unit: 'pts', dir: -1, src: 'indicators.js › x01Indicators.bustPoints',
+    def: 'Points des fléchettes de toutes les volées annulées par un bust : ce que les busts ont fait perdre.' },
   offRate: { label: 'Hors cible', short: 'Hors cible', unit: '%', dir: -1, src: 'indicators.js › x01Indicators.offRate',
     def: 'Part des fléchettes tombées hors de la cible (à côté, sur le bord ou par terre).' },
   misses: { label: 'Fléchettes hors cible', short: 'Hors cible', unit: 'fl.', dir: -1, src: 'indicators.js › x01Indicators.misses',

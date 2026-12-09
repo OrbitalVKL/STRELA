@@ -6,6 +6,7 @@ import { gameState, playerStats, gameWinner } from './stats.js';
 import { computeCricket, cricketSummary, normalizeCricket } from './cricket.js';
 import { habit, previousGames, compare } from './habit.js';
 import { summaryLine } from './evolution.js';
+import { pointsOf } from './training.js';
 
 // Cache (lot C2, revue) : un seul calcul par (partie, joueur), réutilisé par les tuiles, l'habitude et les rafraîchissements.
 // Une entrée est refaite si la partie a changé (fléchettes, réglages, abandon, volées validées).
@@ -88,6 +89,26 @@ const CRICKET_TILES = [
   { k: 'ckWon', ind: 'ckWon', term: 'won', fmt: 'win', dir: 0, eps: 0, word: 'la victoire', wide: true, val: (g, pid) => (ckFinished(g, pid) ? (ckWonBy(g, pid) ? 1 : 0) : null) },
 ];
 
+// Lot D2 (maquette 05c) : le résumé d'une partie SOLO (séance X01 de l'entraînement) a 10 tuiles : les 6 d'une partie, la pire volée, les
+// busts (avec leur coût en points annulés), les volées à 100 et plus, et les 9 premières fléchettes. Mêmes calculs que pour une partie.
+const bustPoints = (g, pid) => {
+  const s = stateOf(g), p = g.config.players.indexOf(pid);
+  return s && p >= 0 ? s.visits.filter(v => v.player === p && v.bust).reduce((n, v) => n + v.darts.reduce((k, d) => k + pointsOf(d), 0), 0) : 0;
+};
+const X01_SOLO_TILES = [
+  X01_TILES[0],
+  { k: 'first9', ind: 'first9', term: 'first9', fmt: 'avg', dir: 1, eps: 0.05, word: 'tes 9 premières fléchettes', val: (g, pid) => statsOf(g, pid).first9 },
+  X01_TILES[1],
+  { k: 'worstVisit', ind: 'worstVisit', term: 'worstVisit', fmt: 'int', dir: 1, eps: 0.05, word: 'ta pire volée', val: (g, pid) => statsOf(g, pid).worstVisit },
+  X01_TILES[4],
+  { k: 'busts', ind: 'busts', term: 'busts', fmt: 'int', dir: -1, eps: 0.05, word: 'les busts', val: (g, pid) => (statsOf(g, pid).darts ? statsOf(g, pid).busts : null),
+    extra: (g, pid) => (statsOf(g, pid).busts ? `${bustPoints(g, pid)} pts` : null) },
+  X01_TILES[2],
+  X01_TILES[3],
+  X01_TILES[5],
+  { k: 'tons', ind: 'tons', term: 'tons', fmt: 'int', dir: 1, eps: 0.05, word: 'les grosses volées', val: (g, pid) => { const s = statsOf(g, pid); return s.darts ? s.ton + s.ton40 + s.max : null; } },
+];
+
 /** Phrase de progression en clair, d'après les tuiles comparées ; `third` : à la 3e personne (joueur affiché autre que le profil principal). */
 export function progressPhrase(tiles, { third = false } = {}) {
   const cmp = tiles.filter(t => t.dir !== 0 && t.value !== null);
@@ -124,7 +145,7 @@ function build(defs, g, pid, history) {
       ? (() => { const done = before.filter(x => ckFinished(x, pid)); return done.length ? done.filter(x => ckWonBy(x, pid)).length / done.length : null; })()
       : habit(pool.map(x => { try { return def.val(x, pid); } catch (e) { return null; } }));
     const c = compare(value, hab, def.dir || 1, def.eps);
-    return { k: def.k, ind: def.ind, term: def.term, fmt: def.fmt, dir: def.dir, wide: !!def.wide, word: def.word, value, habit: c.habit, delta: c.delta, sense: def.dir && !g.abandoned ? c.sense : null }; // partie abandonnée : valeurs et habitude, jamais de flèche
+    return { k: def.k, ind: def.ind, term: def.term, fmt: def.fmt, dir: def.dir, wide: !!def.wide, word: def.word, extra: def.extra ? def.extra(g, pid) : null, value, habit: c.habit, delta: c.delta, sense: def.dir && !g.abandoned ? c.sense : null }; // partie abandonnée : valeurs et habitude, jamais de flèche
   });
 }
 
@@ -132,12 +153,12 @@ function build(defs, g, pid, history) {
  * Résumé d'une partie X01 pour `pid` : { cricket: false, pid, played, won, abandoned, visits, darts, tiles, phrase, segments }.
  * `history` : les parties X01 connues (la partie elle-même et la soirée en cours en sont écartées pour l'habitude).
  */
-export function x01Summary(g, pid, history = [], { third = false } = {}) {
+export function x01Summary(g, pid, history = [], { third = false, solo = false } = {}) {
   const st = statsOf(g, pid);
   let visits = 0;
   const s = stateOf(g); // null : partie illisible
   if (s) { const p = g.config.players.indexOf(pid); visits = s.visits.filter(v => v.player === p).length; }
-  const tiles = build(X01_TILES, g, pid, history);
+  const tiles = build(solo ? X01_SOLO_TILES : X01_TILES, g, pid, history);
   return { cricket: false, pid, played: st.played > 0, won: gameWinner(g) === pid, abandoned: !!g.abandoned, visits, darts: st.darts, tiles, phrase: g.abandoned ? '' : progressPhrase(tiles, { third }), segments: st.segments };
 }
 

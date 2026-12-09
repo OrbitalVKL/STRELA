@@ -1,0 +1,118 @@
+// Strela — calculs de Stats › Entraînement › Parties solo (refonte des stats, lot D2, 0.29.0 ; maquette 05b). JS pur, sans DOM ni base.
+// Une séance de mode « jeu » (X01 ou Cricket en solo) est lue comme une partie à un joueur (indicators.js › asGame, 0.26.0) : mêmes
+// calculs, mêmes définitions que Stats › Parties, donc mêmes chiffres. Pas de précision en cm : sur un jeu la cible n'est pas imposée.
+//   soloFilters(raw)                       filtres lus pour les parties solo : période, départ, jeu de fléchettes (ni exercice ni source)
+//   soloKind(filters)                      'x01' ou 'cricket' (le départ « cricket » choisit le Cricket, sinon X01)
+//   soloPool(trainings, pid, raw, opts)    parties solo comptées du joueur, du bon jeu, du bon départ, de la période
+//   soloKeyFigures({ sessions, … })        chiffres clés : valeur de la période, dernière séance contre habitude (habit.js)
+//   soloRows(group, pid)                   une ligne par partie d'une séance (jour)
+//   soloCurve(sessions, kind, pid)         un point par séance : moyenne / 3 fl. (X01) ou MPR (Cricket)
+//   soloStarts(trainings, pid, raw)        nombre de parties X01 de chaque départ (raccourcis « parties par départ »)
+// Une « séance » est une journée de parties solo (jour décalé de 6 h : statsentrainement.js › dayGroups). Séances mises de côté exclues.
+import { countedTrainings, isGameSession, setsUsed, gameConfig, gameLabel } from './training.js';
+import { normalizeFilters, filterPeriod, STARTS } from './statsfilter.js';
+import { asGame, x01Indicators, cricketIndicators } from './indicators.js';
+import { dayGroups } from './statsentrainement.js';
+import { habit, compare } from './habit.js';
+
+/** Filtres lus pour les parties solo : la source (locale / en ligne) et l'exercice n'y ont pas de sens. */
+export const soloFilters = raw => ({ ...normalizeFilters(raw), exercise: 'tous', source: 'toutes' });
+/** Le départ « Cricket » choisit le Cricket ; tout autre départ (ou « tous ») : le X01. */
+export const soloKind = raw => (normalizeFilters(raw).start === 'cricket' ? 'cricket' : 'x01');
+const startOf = r => { const c = gameConfig(r); return c ? c.startScore : null; };
+
+/**
+ * Parties solo du joueur, de la plus ancienne à la plus récente : comptées (pas mises de côté), avec au moins une fléchette, du jeu
+ * choisi (X01 ou Cricket), du départ choisi (X01), du jeu de fléchettes choisi. `period: false` : sans filtre de période (habitude) ;
+ * `start: false` : sans filtre de départ (raccourcis par départ).
+ */
+export function soloPool(trainings, pid, raw, { period = true, start = true, now = Date.now() } = {}) {
+  const f = soloFilters(raw);
+  const kind = soloKind(f);
+  let list = countedTrainings(trainings).filter(r => r.player === pid && Array.isArray(r.darts) && r.darts.length > 0 && isGameSession(r) && r.exercise === kind
+    && (f.set === 'tous' || setsUsed(r).includes(f.set)) && (!start || kind === 'cricket' || f.start === 'tous' || startOf(r) === f.start));
+  if (period) list = filterPeriod(list, f.period, now);
+  return list.sort((a, b) => a.startedAt - b.startedAt);
+}
+
+/** Sources lues par indicators.js : une séance = une partie à un joueur. */
+export const sourcesOf = sessions => sessions.map(r => ({ kind: 'training', game: asGame(r) })).filter(s => s.game);
+/** Indicateurs d'un ensemble de parties solo (X01 ou Cricket). */
+export const indicatorsOf = (sessions, kind, pid) => (kind === 'cricket' ? cricketIndicators(sourcesOf(sessions), pid) : x01Indicators(sourcesOf(sessions), pid));
+
+// k : clé de la tuile ; ind : clé de la fiche du chiffre (infos.js ; null : pas de fiche) ; term : clé du glossaire ; fmt : format de la valeur ;
+// dfmt : format de l'habitude ; dir : 1 plus haut = mieux, -1 plus bas = mieux, 0 ni l'un ni l'autre ; eps : écart « égal » ; val(indicateurs) → nombre ou null.
+const X01_FIGURES = [
+  { k: 'average', ind: 'average', term: 'average', fmt: 'avg', dfmt: 'avg', dir: 1, eps: 0.05, val: i => i.average },
+  { k: 'first9', ind: 'first9', term: 'first9', fmt: 'avg', dfmt: 'avg', dir: 1, eps: 0.05, val: i => i.first9 },
+  { k: 'bestVisit', ind: 'bestVisit', term: 'bestVisit', fmt: 'int', dfmt: 'avg', dir: 1, eps: 0.05, val: i => (i.bestVisit ? i.bestVisit.value : null) },
+  { k: 'busts', ind: 'busts', term: 'busts', fmt: 'int', dfmt: 'avg', dir: -1, eps: 0.05, val: i => (i.played ? i.busts : null) },
+  { k: 'bustCost', ind: null, term: 'bustCost', fmt: 'pts', dfmt: 'avg', dir: -1, eps: 0.05, val: i => (i.played ? i.bustPoints : null) },
+  { k: 'checkoutRate', ind: 'checkout', term: 'checkoutRate', fmt: 'pct', dfmt: 'pct', dir: 1, eps: 0.005, val: i => i.checkoutRate },
+];
+const CRICKET_FIGURES = [
+  { k: 'mpr', ind: 'mpr', term: 'mpr', fmt: 'mpr', dfmt: 'mpr', dir: 1, eps: 0.05, val: i => i.mpr },
+  { k: 'ckMarks', ind: 'ckMarks', term: 'marks', fmt: 'int', dfmt: 'avg', dir: 1, eps: 0.05, val: i => (i.played ? i.marks : null) },
+  { k: 'ckBest', ind: 'ckBest', term: 'ckBestVisit', fmt: 'int', dfmt: 'avg', dir: 1, eps: 0.05, val: i => (i.bestVisit ? i.bestVisit.value : null) },
+  { k: 'ckDarts', ind: 'ckDarts', term: 'darts', fmt: 'int', dfmt: 'avg', dir: 0, eps: 0, val: i => (i.played ? i.darts : null) },
+];
+
+/**
+ * Chiffres clés des parties solo. `sessions` : les parties des filtres (période comprise) ; `habitSessions` : les mêmes filtres de jeu,
+ * de départ et de jeu de fléchettes, SANS période. Chaque chiffre : { k, ind, term, fmt, dfmt, dir, value (la période), last (dernière
+ * séance), habit, delta, sense }. La flèche compare la dernière SÉANCE (le jour de parties) à l'habitude : la moyenne des séances
+ * précédentes, une valeur par séance (comme Stats › Entraînement › Exercices), jamais la valeur de la période.
+ * Renvoie aussi `tally` : parties jouées, finies, abandonnées (les abandons sont à part, jamais dans une moyenne de victoires).
+ */
+export function soloKeyFigures({ sessions, habitSessions = [], kind, pid }) {
+  const defs = kind === 'cricket' ? CRICKET_FIGURES : X01_FIGURES;
+  const groups = dayGroups(sessions);
+  const last = groups[0] || null;
+  const before = last ? dayGroups(habitSessions.filter(r => r.startedAt < last.at)) : [];
+  const all = indicatorsOf(sessions, kind, pid);
+  const lastInd = last ? indicatorsOf(last.sessions, kind, pid) : null;
+  const beforeInd = before.map(g => indicatorsOf(g.sessions, kind, pid));
+  const figures = defs.map(def => {
+    const lastValue = lastInd ? def.val(lastInd) : null;
+    const c = compare(lastValue, habit(beforeInd.map(def.val)), def.dir || 1, def.eps);
+    return { k: def.k, ind: def.ind, term: def.term, fmt: def.fmt, dfmt: def.dfmt, dir: def.dir, value: def.val(all), last: lastValue, habit: c.habit, delta: c.delta, sense: def.dir ? c.sense : null };
+  });
+  return { figures, tally: { played: all.played, finished: all.finished, abandoned: all.abandoned }, last };
+}
+
+/** Moyenne / 3 fl. (X01) ou MPR (Cricket) d'un ensemble de parties solo. */
+const mainValue = (sessions, kind, pid) => { const i = indicatorsOf(sessions, kind, pid); return kind === 'cricket' ? i.mpr : i.average; };
+
+/**
+ * Lignes d'une séance : une par partie, de la plus ancienne à la plus récente — { r, n, label (« 301 », « Cricket »), avg (moyenne ou MPR),
+ * best (meilleure volée), darts, done (partie finie), href }.
+ */
+export function soloRows(group, kind, pid) {
+  return group.sessions.map((r, i) => {
+    const ind = indicatorsOf([r], kind, pid);
+    const c = gameConfig(r);
+    return {
+      r, n: i + 1, label: kind === 'cricket' ? 'Cricket' : String(c ? c.startScore : '—'), setup: gameLabel(r),
+      avg: kind === 'cricket' ? ind.mpr : ind.average, best: ind.bestVisit ? ind.bestVisit.value : null, darts: ind.darts, done: ind.finished > 0 && !r.stopped,
+      href: `#/entrainement/seance/${r.id}`,
+    };
+  });
+}
+
+/** Courbe : un point par séance (jour), de la plus ancienne à la plus récente — { at, v, id (première partie du jour), n (parties) } ; valeur absente sautée. */
+export function soloCurve(sessions, kind, pid) {
+  const out = [];
+  for (const g of dayGroups(sessions).reverse()) {
+    const v = mainValue(g.sessions, kind, pid);
+    if (v !== null && v !== undefined && Number.isFinite(v)) out.push({ at: g.at, v, id: g.sessions[0].id, n: g.sessions.length });
+  }
+  return out;
+}
+
+/** Parties X01 de chaque départ (période et jeu de fléchettes des filtres, pas le départ) : [{ start, n }] et le total, pour les raccourcis. */
+export function soloStarts(trainings, pid, raw, opts = {}) {
+  const f = soloFilters(raw);
+  const list = soloPool(trainings, pid, { ...f, start: 'tous' }, { ...opts, start: false });
+  const x01 = list.filter(r => r.exercise === 'x01');
+  return { total: x01.length, starts: STARTS.map(s => ({ start: s, n: x01.filter(r => startOf(r) === s).length })).filter(x => x.n) };
+}
