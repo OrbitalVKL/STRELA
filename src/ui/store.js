@@ -19,6 +19,7 @@ import { makeBackup, importPlan } from '../data/backup.js';
 import { bac, drinkTimes, drinkTime, drinkAt, isPint, unitsOf, drinkTally, PINT_L } from '../engine/alcohol.js';
 import { computeCricket, isCricket } from '../engine/cricket.js';
 import { rewireGame, rewireTraining } from '../engine/merge.js';
+import { shouldClose, closeAt } from '../engine/autoclose.js';
 
 export const store = {
   players: [],
@@ -51,6 +52,8 @@ export const store = {
   // gardées à part (stats des amis, étape 5), jamais mêlées à mon historique ni à mes stats.
   friendGames: [],
   friendTrainings: [],
+  // 0.27.4 : avis de clôture automatique à montrer (réglage « autoclose »), voir « clôture automatique » plus bas.
+  autoNotices: [],
   // Base du téléphone : version, erreur éventuelle, stockage persistant (affichés dans le diagnostic des Réglages)
   db: { version: null, error: null, persisted: null, unreadable: 0, openCode: null, writeFail: null },
 };
@@ -143,6 +146,7 @@ export async function openStorage({ onVersionChange } = {}) {
   store.ck = cur && isCricket(cur) ? { ...cur, ui: freshCkUi() } : null;
   store.lastSetup = data.settings.lastSetup || null;
   store.soiree = soireeRecord(data.settings.soiree);
+  store.autoNotices = cleanNotices(data.settings.autoclose); // 0.27.4 : avis de clôture automatique
   // Lot 8 : entraînement (une séance illisible est gardée dans la base, pas affichée).
   const trOk = r => { const x = trainingRecord(r); if (!x) return null; try { trainingState(x, x.darts); return x; } catch (e) { return null; } };
   store.trainings = (data.trainings || []).map(trOk).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
@@ -549,6 +553,7 @@ export function saveCurrent() {
  */
 function stampFinish(rec, done, now = Date.now()) {
   openRev += 1;
+  rec.activeAt = now; // 0.27.4 : dernière écriture, pour la clôture automatique (champ facultatif)
   if (done && !Number.isFinite(rec.finishedAt)) rec.finishedAt = now;
   else if (!done && rec.finishedAt !== undefined) delete rec.finishedAt;
 }
@@ -659,7 +664,10 @@ export const gameDrinking = g => !!(g && ((g.drinks && Object.values(g.drinks).s
 // d'une partie à l'autre. Enregistrée dans les réglages (clé « soiree ») tant qu'elle dure ; chaque partie lancée
 // pendant la soirée garde l'identifiant de la soirée (`soiree`) et les verres d'avant (`drinksBefore`), pour que son
 // historique et sa fiche de score montrent le cumul même une fois la soirée terminée. Aucune migration.
-const saveSoiree = () => write([store.soiree ? { store: 'settings', key: 'soiree', put: store.soiree } : { store: 'settings', del: 'soiree' }]);
+const saveSoiree = () => {
+  if (store.soiree && !store.maquette) store.soiree.activeAt = Date.now(); // 0.27.4 : dernière modification (clôture automatique)
+  return write([store.soiree ? { store: 'settings', key: 'soiree', put: store.soiree } : { store: 'settings', del: 'soiree' }]);
+};
 
 /** Parties de la soirée en cours (historique et partie en cours). */
 const soireeGames = () => {
@@ -848,8 +856,9 @@ export function startSoiree(players, now = Date.now()) {
   return store.soiree;
 }
 
-/** 0.11.2 : déplace les verres hors partie de ces joueurs (soirée en cours) dans la partie `g`, à la place `at`. */
-function claimSoireeDrinks(g, ids, at = 0) {
+/** 0.11.2 : déplace les verres hors partie de ces joueurs (soirée en cours) dans la partie `g`, à la place `at`.
+ *  0.27.4 : `save: false` n'écrit rien (la fin de soirée écrit tout en une transaction). */
+function claimSoireeDrinks(g, ids, at = 0, save = true) {
   const s = store.soiree;
   let moved = false;
   for (const id of ids) {
@@ -860,25 +869,47 @@ function claimSoireeDrinks(g, ids, at = 0) {
     delete s.drinks[id];
     moved = true;
   }
-  if (moved) saveSoiree();
+  if (moved && save) saveSoiree();
   return moved;
 }
 
-/** Termine la soirée : les parties gardent leurs verres ; rien n'est effacé. 0.11.2 : les verres pris hors partie
- *  depuis la dernière partie de chacun vont dans cette dernière partie (sinon ils se perdaient). */
-export function endSoiree() {
+/**
+ * Fin de soirée sans écrire (0.27.4) : met l'état en mémoire à jour et renvoie { ops, report } ; `report` = ce qu'il faut
+ * pour rouvrir : { soiree (copie d'avant), claims: [{ game, player, t: [instants des verres déplacés] }] }.
+ */
+function endSoireeCore() {
   const s = store.soiree;
+  const ops = [];
+  let report = null;
   if (s) {
+    const before = soireeRecord(JSON.parse(JSON.stringify(s)));
+    const claims = [];
     const touched = [];
     for (const id of Object.keys(s.drinks || {})) {
       const g = [...store.games].filter(x => x.soiree === s.id && x.config.players.includes(id)).sort((a, b) => b.startedAt - a.startedAt)[0];
-      if (g && claimSoireeDrinks(g, [id], g.darts.length) && !touched.includes(g)) touched.push(g);
+      const own = s.drinks[id];
+      const ts = Array.isArray(own) ? own.map(drinkTime) : [];
+      if (g && claimSoireeDrinks(g, [id], g.darts.length, false)) {
+        claims.push({ game: g.id, player: id, t: ts });
+        if (!touched.includes(g)) touched.push(g);
+      }
     }
-    if (touched.length) putGames(touched);
+    for (const g of touched) ops.push({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+    report = { soiree: before, claims };
   }
   store.soiree = null;
   store.setupDraft = null;
-  saveSoiree();
+  ops.push({ store: 'settings', del: 'soiree' });
+  return { ops, report };
+}
+
+/** Termine la soirée : les parties gardent leurs verres ; rien n'est effacé. 0.11.2 : les verres pris hors partie
+ *  depuis la dernière partie de chacun vont dans cette dernière partie (sinon ils se perdaient). 0.27.4 : une seule
+ *  transaction ; renvoie de quoi la rouvrir. */
+export function endSoiree() {
+  const { ops, report } = endSoireeCore();
+  write(ops);
+  return report;
 }
 
 /** Ajoute des joueurs à la soirée en cours (ceux qui y sont déjà ne bougent pas). */
@@ -1274,7 +1305,7 @@ export function startTraining(setup, now = Date.now()) {
   if (store.tr) closeTraining({ stopped: true });
   // 0.26.1 : toujours au nom du profil principal, quoi qu'on demande (repli : le joueur demandé s'il n'y a pas de profil).
   const me = profilePlayer();
-  const rec = trainingRecord({ id: newId('t'), startedAt: now, endedAt: null, darts: [], rules: RULES_VERSION, ...setup, ...(me ? { player: me.id } : {}) });
+  const rec = trainingRecord({ id: newId('t'), startedAt: now, activeAt: now, endedAt: null, darts: [], rules: RULES_VERSION, ...setup, ...(me ? { player: me.id } : {}) });
   store.tr = { ...rec, ui: freshTrUi() };
   write([{ store: 'trainings', put: trainingRecord(store.tr) }]);
   return store.tr;
@@ -1344,15 +1375,16 @@ export function trAddBlock(target, n) {
 }
 
 /** Range la séance en cours ; sans fléchette, elle est oubliée. `stopped` : arrêtée avant la fin. Renvoie la séance rangée. */
-export function closeTraining({ stopped = false } = {}, now = Date.now()) {
+export function closeTraining({ stopped = false, auto = false, extraOps = [] } = {}, now = Date.now()) {
   const r = store.tr;
   if (!r) return null;
   store.tr = null;
-  if (!r.darts.length) { write([{ store: 'trainings', del: r.id }]); return null; }
+  if (!r.darts.length) { write([{ store: 'trainings', del: r.id }, ...extraOps]); return null; }
   const done = trainingState(r, r.darts).done;
-  const rec = trainingRecord({ ...r, ...cleanSetChanges(r, r.darts.length), endedAt: done && Number.isFinite(r.finishedAt) ? r.finishedAt : now, stopped: stopped || !done });
+  // 0.27.4 : `auto` = clôture automatique (6 h d'inactivité) : `now` est alors la dernière activité, notée `autoClosed`.
+  const rec = trainingRecord({ ...r, ...cleanSetChanges(r, r.darts.length), endedAt: done && Number.isFinite(r.finishedAt) ? r.finishedAt : now, stopped: stopped || !done, ...(auto ? { autoClosed: true } : {}) });
   store.trainings.unshift(rec);
-  write([{ store: 'trainings', put: rec }]);
+  write([{ store: 'trainings', put: rec }, ...extraOps]);
   closed();
   return rec;
 }
@@ -1544,4 +1576,149 @@ export function saveProfile({ name, avatar } = {}) {
   savePlayer({ ...p, ...rec });
   saveSetting('profile', rec.id);
   return playerById(rec.id);
+}
+
+// ------------------------------------------------------------------ clôture automatique (0.27.4, lot C3)
+// Une soirée ou une séance d'entraînement ouverte sans activité depuis 6 h est close à l'ouverture de l'appli et au retour
+// au premier plan (jamais par minuterie). La fin est la dernière activité (engine/autoclose.js). Rien n'est détruit :
+//  - une partie à moitié jouée d'une soirée close reste « en cours » et se reprend par REPRENDRE comme avant ;
+//  - un avis (réglage « autoclose ») garde de quoi rouvrir : la séance rangée porte `autoClosed`, la soirée garde une copie
+//    d'elle-même et la liste des verres déplacés dans ses parties (ROUVRIR les remet). Tous les champs sont facultatifs.
+const NOTICE_KEEP_MS = 3 * 86400000;
+const noticeKey = n => `${n.kind}:${n.id}`;
+const noticeOp = () => (store.autoNotices.length ? { store: 'settings', key: 'autoclose', put: store.autoNotices } : { store: 'settings', del: 'autoclose' });
+const pruneNotices = (list, now) => list.filter(n => Number.isFinite(n.at) && now - n.at < NOTICE_KEEP_MS).slice(-6);
+
+/** Avis relus de la base : { kind: 'soiree' | 'training', id, closedAt, at (constat), soiree?, claims? }, sans rien de douteux. */
+export function cleanNotices(list) {
+  if (!Array.isArray(list)) return [];
+  return list.filter(n => n && typeof n === 'object' && (n.kind === 'soiree' || n.kind === 'training') && typeof n.id === 'string' && n.id
+    && Number.isFinite(n.closedAt) && Number.isFinite(n.at))
+    .map(n => ({ kind: n.kind, id: n.id, closedAt: n.closedAt, at: n.at,
+      ...(n.kind === 'soiree' ? { soiree: soireeRecord(n.soiree), claims: Array.isArray(n.claims) ? n.claims.filter(c => c && typeof c.game === 'string' && typeof c.player === 'string' && Array.isArray(c.t)) : [] } : {}) }));
+}
+
+/** Activité de la soirée en cours : elle-même, ses parties (aussi celle en cours), les parties de Cricket jouées depuis son début. */
+function soireeActivityRecord() {
+  const s = store.soiree;
+  const cricket = [...store.ckGames, ...(store.ck ? [store.ck] : [])].filter(g => (g.endedAt ?? g.activeAt ?? g.startedAt) >= s.startedAt || g.startedAt >= s.startedAt);
+  return { startedAt: s.startedAt, activeAt: s.activeAt, drinks: s.drinks, games: [...soireeGames(), ...cricket] };
+}
+
+/**
+ * Clôture ce qui est éligible (soirée, séance d'entraînement) ; renvoie les avis créés. À appeler à l'ouverture de l'appli
+ * et quand elle revient au premier plan. Une seule écriture par clôture (la clôture et son avis vont ensemble).
+ */
+export function autoCloseSweep(now = Date.now()) {
+  if (store.maquette || !db || store.db.openCode) return [];
+  const made = [];
+  // Un enregistrement ouvert d'avant la 0.27.4 n'a pas d'instant d'activité : on part de maintenant (jamais de clôture à l'aveugle).
+  const stamp = [];
+  for (const g of [store.current, store.ck]) if (g && !g.owner && !Number.isFinite(g.activeAt)) { g.activeAt = now; stamp.push({ store: 'games', put: currentRecord(g) }); }
+  if (store.tr && !store.tr.owner && !Number.isFinite(store.tr.activeAt)) { store.tr.activeAt = now; stamp.push({ store: 'trainings', put: trainingRecord(store.tr) }); }
+  if (stamp.length) write(stamp);
+  const kept = pruneNotices(store.autoNotices, now);
+  if (kept.length !== store.autoNotices.length) { store.autoNotices = kept; write([noticeOp()]); }
+
+  if (store.tr && !store.tr.owner && shouldClose(store.tr, now)) {
+    try {
+      const r = store.tr;
+      const at = closeAt(r, now);
+      const empty = !r.darts.length;
+      const n = { kind: 'training', id: r.id, closedAt: at, at: now };
+      if (!empty) store.autoNotices = pruneNotices([...store.autoNotices, n], now);
+      closeTraining({ auto: true, extraOps: empty ? [] : [noticeOp()] }, at);
+      log('appli', empty ? `clôture automatique : séance vide ${r.id} supprimée (inactive depuis ${new Date(at).toISOString()})` : `clôture automatique : séance ${r.id}, fin ${new Date(at).toISOString()} (dernière activité)`);
+      if (!empty) made.push(n);
+    } catch (e) { log('erreur', `clôture automatique de la séance : ${(e && e.message) || e}`); }
+  }
+  if (store.soiree && shouldClose(soireeActivityRecord(), now)) {
+    try {
+      const at = closeAt(soireeActivityRecord(), now);
+      const { ops, report } = endSoireeCore();
+      const n = { kind: 'soiree', id: report.soiree.id, closedAt: at, at: now, soiree: report.soiree, claims: report.claims };
+      store.autoNotices = pruneNotices([...store.autoNotices, n], now);
+      write([...ops, noticeOp()]);
+      log('appli', `clôture automatique : soirée ${n.id}, fin ${new Date(at).toISOString()} (dernière activité)${store.current && store.current.soiree === n.id ? ', partie en cours gardée (reprenable)' : ''}`);
+      made.push(n);
+    } catch (e) { log('erreur', `clôture automatique de la soirée : ${(e && e.message) || e}`); }
+  }
+  return made;
+}
+
+/** Le retour au premier plan et l'ouverture déclenchent la même vérification (jamais de minuterie). */
+export function watchAutoClose(onChange) {
+  const run = () => { if (autoCloseSweep().length) onChange(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') run(); });
+  return run;
+}
+
+/** L'avis peut-il être rouvert ? (pas si une autre soirée ou séance est ouverte depuis, ou si la séance a disparu) */
+export function canReopenAuto(n) {
+  if (n.kind === 'soiree') return !store.soiree && !!n.soiree;
+  return !store.tr && store.trainings.some(r => r.id === n.id && r.autoClosed);
+}
+
+/** ROUVRIR : annule la clôture sans perte ; renvoie vrai si c'est fait. L'avis disparaît. */
+export function reopenAuto(key, now = Date.now()) {
+  const n = store.autoNotices.find(x => noticeKey(x) === key);
+  if (!n || !canReopenAuto(n)) return false;
+  store.autoNotices = store.autoNotices.filter(x => x !== n);
+  if (n.kind === 'training') {
+    const r = store.trainings.find(x => x.id === n.id);
+    const { stopped, autoClosed, ...rest } = r; // eslint-disable-line no-unused-vars
+    let done = false;
+    try { done = trainingState(r, r.darts).done; } catch (e) { /* */ }
+    store.trainings = store.trainings.filter(x => x.id !== n.id);
+    store.tr = { ...trainingRecord({ ...rest, endedAt: null, activeAt: now, ...(done ? { finishedAt: r.endedAt } : {}) }), ui: freshTrUi() };
+    write([{ store: 'trainings', put: trainingRecord(store.tr) }, noticeOp()]);
+  } else {
+    // Les verres déplacés dans les parties à la clôture y sont repris (un pour un, par instant) et rendus à la soirée.
+    const ops = [];
+    for (const c of n.claims || []) {
+      const g = store.games.find(x => x.id === c.game);
+      const list = g && g.drinks && g.drinks[c.player];
+      if (!list) continue;
+      const rest = [...list];
+      for (const t of c.t) { const i = rest.findIndex(d => drinkTime(d) === t); if (i >= 0) rest.splice(i, 1); }
+      g.drinks = { ...g.drinks, [c.player]: rest };
+      if (!rest.length) delete g.drinks[c.player];
+      ops.push({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+    }
+    store.soiree = { ...soireeRecord(n.soiree), activeAt: now };
+    store.setupDraft = null;
+    ops.push({ store: 'settings', key: 'soiree', put: store.soiree }, noticeOp());
+    write(ops);
+  }
+  log('appli', `clôture automatique annulée (${n.kind} ${n.id}) : rouverte`);
+  return true;
+}
+
+/** Ferme un avis sans rien rouvrir. */
+export function dismissAutoNotice(key) {
+  const before = store.autoNotices.length;
+  store.autoNotices = store.autoNotices.filter(x => noticeKey(x) !== key);
+  if (store.autoNotices.length !== before) write([noticeOp()]);
+}
+export const autoNoticeKey = noticeKey;
+
+/** Soirée et séance d'entraînement ouvertes, pour le bandeau « SÉANCE EN COURS » : [{ kind, startedAt, count, unit, href, key }]. */
+export function openSessions() {
+  const out = [];
+  if (store.soiree) {
+    const sv = store.soiree;
+    const n = [...store.games, ...(store.current ? [store.current] : [])].filter(g => g.soiree === sv.id && g.darts && g.darts.length).length;
+    out.push({ kind: 'soiree', startedAt: sv.startedAt, count: n, unit: ['partie', 'parties'], href: '#/soiree' });
+  }
+  if (store.tr && !store.tr.owner) {
+    const r = store.tr;
+    out.push({ kind: 'training', startedAt: r.startedAt, count: Array.isArray(r.blocks) && r.blocks.length ? r.blocks.length : 1, unit: ['exercice', 'exercices'], href: '#/entrainement' });
+  }
+  return out;
+}
+
+/** TERMINER du bandeau : la même fin que celle des écrans (soirée : endSoiree ; séance : closeTraining), fin = maintenant. */
+export function endSession(kind) {
+  if (kind === 'soiree') endSoiree();
+  else if (kind === 'training') closeTraining();
 }

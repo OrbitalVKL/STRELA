@@ -15,6 +15,7 @@ import { BUILD } from '../../build.js';
 import { storageBanner, updateBadge } from '../settings.js';
 import { CHANGELOG } from '../../changelog.js';
 import { resumeButtonHtml, welcomeHtml } from '../home.js';
+import { sessionBannerHtml } from '../../session-banner.js';
 
 const NEWS_KEY = 'strela.news';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) === BUILD.version; } catch (e) { return true; } };
@@ -90,7 +91,7 @@ export function home2() {
   return `<div class="screen home2 v-tableau">
     <header class="t-head"><h1 class="home-title" data-shrink>STRELA</h1><p>${sp === 'p' ? 'Compteur de fléchettes · X01 · Cricket' : 'Entraînement aux fléchettes'}</p></header>
     <main class="t-main">${storageBanner()}${updateBadge()}
-      ${lead}${welcome.html}${spaceSwitch(sp)}${resume}${actions}
+      ${sessionBannerHtml()}${lead}${welcome.html}${spaceSwitch(sp)}${resume}${actions}
       <nav class="tiles3" aria-label="Menu">${tiles}</nav>
     </main>${foot}</div>`;
 }

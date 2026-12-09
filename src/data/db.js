@@ -195,6 +195,8 @@ export const currentRecord = g => {
   });
   // 0.26.0 (champ facultatif) : instant de la dernière fléchette d'une partie finie restée sur l'écran de fin.
   if (Number.isFinite(g.finishedAt)) rec.finishedAt = g.finishedAt;
+  // 0.27.4 (champ facultatif) : instant de la dernière écriture ; sert à la clôture automatique (engine/autoclose.js).
+  if (Number.isFinite(g.activeAt)) rec.activeAt = g.activeAt;
   return rec;
 };
 
@@ -263,7 +265,10 @@ export function cleanBefore(x) {
 export function soireeRecord(x) {
   if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !Number.isFinite(x.startedAt) || !Array.isArray(x.players)) return null;
   const players = [...new Set(x.players.filter(id => typeof id === 'string' && id))];
-  return { id: x.id, startedAt: x.startedAt, players, drinks: cleanDrinks(x.drinks) || {} };
+  const rec = { id: x.id, startedAt: x.startedAt, players, drinks: cleanDrinks(x.drinks) || {} };
+  // 0.27.4 (champ facultatif) : dernière modification de la soirée (clôture automatique, engine/autoclose.js).
+  if (Number.isFinite(x.activeAt)) rec.activeAt = x.activeAt;
+  return rec;
 }
 
 /** Enregistrement d'une partie close (terminée ou abandonnée). */
@@ -347,6 +352,10 @@ export function trainingRecord(r) {
   // Lot 8 du 23/11 (5.2) : déclarations des défis à déclarer (« main gauche ») d'un X01 solo, comme une partie.
   const decl = cleanDecl(r.defiDecl);
   if (decl) rec.defiDecl = decl;
+  // 0.27.4 (champs facultatifs, aucune migration) : séance ouverte, instant de sa dernière écriture ; séance rangée,
+  // `autoClosed` = close automatiquement après 6 h d'inactivité (sa fin est alors sa dernière activité).
+  if (rec.endedAt === null && Number.isFinite(r.activeAt)) rec.activeAt = r.activeAt;
+  if (rec.endedAt !== null && r.autoClosed === true) rec.autoClosed = true;
   return withOwner(r, rec);
 }
 

@@ -24,6 +24,7 @@ import { board, countOf, pickedBoard } from './stats.js';
 import { defisOf, worstPerGame, sectorTable, onesKpi, drinksBlock, cricketBlock, bestList } from './v2/stats2.js';
 import { badgeCounts, recentRewards, rewardTile, profileHref } from './profile.js';
 import { refHref } from './infos.js';
+import { sessionBannerHtml } from '../session-banner.js';
 
 // ------------------------------------------------------------------ état de l'écran
 const sp = { lastOpen: true, more: false };
@@ -296,7 +297,7 @@ export function statsPartiesScreen() {
   const ckGames = flt.ckGames.filter(g => g.config.players.includes(pid));
   const sheets = `${filtersSheet()}${playerSheet()}`;
   if (!games.length && !ckGames.length) {
-    return `<div class="screen spx">${top}<div class="pad">${statsFilterBar()}${note}${emptyState(p, f, mineAll.length > 0)}</div>${sheets}</div>`;
+    return `<div class="screen spx">${top}<div class="pad">${sessionBannerHtml()}${statsFilterBar()}${note}${emptyState(p, f, mineAll.length > 0)}</div>${sheets}</div>`;
   }
   const sessions = groupSessions([...games, ...ckGames], pid);
   const last = sessions[0];
@@ -315,7 +316,7 @@ export function statsPartiesScreen() {
   const details = [...x01Details, cricketMode ? '' : cricketUi(ckGames, pid), cricketMode ? '' : boardBlock(st), faceBlock(pid, st), rankBlock(pid, f), cricketMode ? '' : recordsBlock(pid), badgesBlock(p)].join('');
   const curveTitle = cricketMode ? 'MPR par séance' : 'Moyenne par séance';
   return `<div class="screen spx" data-player="${esc(pid)}">${top}
-    <div class="pad">${statsFilterBar()}${note}
+    <div class="pad">${sessionBannerHtml()}${statsFilterBar()}${note}
       ${lastCard(last, pid)}${previous(sessions.slice(1), pid)}
       ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}
       <div class="kgrid spx-grid">${figs.map(x => tile(x, pid)).join('')}</div>

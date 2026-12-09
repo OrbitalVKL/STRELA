@@ -34,11 +34,16 @@ export function backupFileName(date = new Date()) {
 }
 
 /** Enregistrement d'une partie tel qu'exporté (sans état d'affichage). */
-const gameOut = g => withDrinks(g, {
-  id: g.id, startedAt: g.startedAt, endedAt: g.endedAt ?? null, config: g.config,
-  darts: g.darts.map(d => (Array.isArray(d.pos) ? { segment: d.segment, multiplier: d.multiplier, pos: d.pos } : { segment: d.segment, multiplier: d.multiplier })),
-  validated: g.validated ?? g.darts.length, abandoned: !!g.abandoned,
-});
+const gameOut = g => {
+  const rec = withDrinks(g, {
+    id: g.id, startedAt: g.startedAt, endedAt: g.endedAt ?? null, config: g.config,
+    darts: g.darts.map(d => (Array.isArray(d.pos) ? { segment: d.segment, multiplier: d.multiplier, pos: d.pos } : { segment: d.segment, multiplier: d.multiplier })),
+    validated: g.validated ?? g.darts.length, abandoned: !!g.abandoned,
+  });
+  // 0.27.4 (champ facultatif) : dernière écriture d'une partie ouverte (clôture automatique des soirées).
+  if (rec.endedAt === null && Number.isFinite(g.activeAt)) rec.activeAt = g.activeAt;
+  return rec;
+};
 
 /** Sauvegarde complète : { players, games (closes), current (ou null), settings: { display, lastSetup } }. */
 export function makeBackup({ players, games, current, display, lastSetup, trainings = null, training = null, dartSets = null, soiree = null, trSetup = null }, { app = 'dev', dbVersion = null, now = new Date() } = {}) {

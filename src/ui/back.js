@@ -18,6 +18,7 @@ export const CLOSERS = [
   'ck-resume',        // menu pause du Cricket
   'drinks-close',     // panneau des verres (lot 7.6)
   'soiree-end-no',    // terminer la soirée (lot 7.6)
+  'sess-end-no',      // terminer depuis le bandeau « séance en cours » (0.27.4)
   'close-panel',      // panneau cible + historique
   'launch-no',        // LANCER pendant une partie
   'del-game-no',      // supprimer une partie

@@ -15,6 +15,7 @@ import { sessionTitle } from './training.js';
 import { statsPartiesScreen } from './statsparties.js';
 import { groupSessions } from '../../engine/statsparties.js';
 import { stats2Screen } from './v2/stats2.js';
+import { sessionBannerHtml } from '../session-banner.js';
 import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedPlayer } from '../statsui.js';
 
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -77,7 +78,7 @@ export function statsEntryScreen() {
     both ? entry('soiree', '#/stats/parties', 'target', 'Parties', 'X01 et Cricket', p, 'Aucune partie pour l\'instant') : '',
     m.train ? entry('train', '#/stats/entrainement', 'sniper', 'Entraînement', 'Exercices, cibles', t, 'Aucune séance pour l\'instant') : '',
   ].join('');
-  return `<div class="screen sx-entries">${topBar('Stats', backFrom('#/'))}<div class="pad sx-cards">${cards}</div></div>`;
+  return `<div class="screen sx-entries">${topBar('Stats', backFrom('#/'))}<div class="pad sx-cards">${sessionBannerHtml()}${cards}</div></div>`;
 }
 
 // ------------------------------------------------------------------ banc d'essai du socle
