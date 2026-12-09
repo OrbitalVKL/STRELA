@@ -82,7 +82,7 @@ export function statsEntryScreen() {
   const cmp = lastComparison();
   const cards = [
     both ? entry('soiree', '#/stats/parties', 'target', 'Parties', 'X01 et Cricket', p, 'Aucune partie pour l\'instant') : '',
-    both ? entry('compare', '#/stats/comparer', 'compare', 'Comparer', 'Deux joueurs, chiffre par chiffre', cmp ? { line: `${cmp.a.name} ⇄ ${cmp.b.name}`, sub: '' } : null, 'Pas encore de comparaison', 'Dernière comparaison') : '',
+    entry('compare', '#/stats/comparer', 'compare', 'Comparer', 'Deux joueurs, chiffre par chiffre', cmp ? { line: `${cmp.a.name} ⇄ ${cmp.b.name}`, sub: '' } : null, 'Pas encore de comparaison', 'Dernière comparaison'),
     m.train ? entry('train', '#/stats/entrainement', 'sniper', 'Entraînement', 'Exercices, cibles', t, 'Aucune séance pour l\'instant') : '',
   ].join('');
   return `<div class="screen sx-entries">${topBar('Stats', statsBack())}<div class="pad sx-cards">${sessionBannerHtml(Date.now(), { count: false })}${cards}</div></div>`;

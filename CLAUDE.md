@@ -253,6 +253,13 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
+## État (version 0.32.0 : entraînement comparé)
+
+- **0.32.0** (09/12) : Stats › Comparer a une bascule PARTIES | ENTRAÎNEMENT (réglage `compare.space`, sans migration). Moteur : `compareTraining` (src/engine/compare.js,
+  familles Exercices communs, un exercice par bloc, X01 solo, Cricket solo, Régularité = `sessionsPerWeek`, nouvelle clé du glossaire) ; écran : screens/compare.js ; spécification : docs/comparer.md.
+- Choix faits sans Guillaume (à lui dire) : seule la période se filtre ; au plus 6 exercices communs ; « fléchettes pour finir » seulement si toutes leurs parties solo ont le même départ ; sans réglage, l'espace est Entraînement si seul ce mode est allumé.
+- Tests : tests/comparer.test.js, tests/comparer-parcours.test.js ; scène du sommaire `comparer-entrainement`.
+
 ## État (version 0.31.0 : comparer deux joueurs)
 
 - **0.31.0** (09/12) : Stats › Comparer (`#/stats/comparer[/<a>/<b>]`), demande de Guillaume, choisi sur maquettes (A en blocs repliables + écart de B). Spécification :

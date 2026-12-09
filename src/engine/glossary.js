@@ -86,6 +86,8 @@ export const GLOSSARY = Object.freeze({
     def: 'Distance moyenne des fléchettes d\'un exercice à leur centre, en centimètres sur une vraie cible : plus c\'est bas, plus elles sont groupées (au moins 3 fléchettes placées ; exercices seulement).' },
   sessions: { label: 'Séances', short: 'Séances', unit: '', dir: 0, src: 'statsentrainement.js › dayGroups',
     def: 'Séances d\'entraînement : les exercices (ou, sur Parties solo, les parties solo) faits dans une même journée ; une séance lancée avant 6 h compte pour la veille. Les séances mises de côté ne comptent pas. Un exercice ou une partie solo n\'est pas une séance : c\'est un élément d\'une séance.' },
+  sessionsPerWeek: { label: 'Séances par semaine', short: 'Séances / sem.', unit: 'séances', dir: 1, src: 'compare.js › sessionsPerWeek',
+    def: 'Rythme d\'entraînement : séances (jours où l\'on s\'est entraîné) ÷ semaines de la période. Sur « tout », les semaines vont de la première séance du joueur à aujourd\'hui ; toujours au moins une semaine. Un rythme, pas un total : deux joueurs qui n\'ont pas commencé le même jour restent comparables.' },
   rings: { label: 'Simples int. / ext.', short: 'Simples', unit: '', dir: 0, src: 'statsentrainement.js › exerciseFlags',
     def: 'Fléchettes dans le simple intérieur (entre le centre et le triple) et dans le simple extérieur (entre le triple et le double), quand l\'anneau est connu.' },
   habit: { label: 'Habitude', short: 'Habitude', unit: '', dir: 0, src: 'habit.js › habit / habitOf',

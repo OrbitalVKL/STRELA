@@ -256,3 +256,101 @@ test('fléchettes pour finir : total des manches gagnées ÷ manches gagnées (p
   const r = comparePlayers({ games: [p1, p2], a: 'A', b: 'B', start: 301 });
   assert.equal(row(r, 'dartsToFinish').a, pooled);
 });
+
+// ------------------------------------------------------------------ entraînement comparé (0.32.0)
+import { compareTraining, sessionsPerWeek, trainingSessionCount } from '../src/engine/compare.js';
+import { exerciseSessions, aimOf } from '../src/engine/statsentrainement.js';
+import { soloPool, indicatorsOf } from '../src/engine/statssolo.js';
+
+const DAY = 86400000;
+const NOON = new Date(2026, 11, 1, 12, 0, 0).getTime();
+const hit20 = { segment: 20, multiplier: 1 }, off5 = { segment: 5, multiplier: 1 }, off0 = { segment: 0, multiplier: 1 };
+const trn = (id, at, player, exercise, n, extra = {}) => ({ id, startedAt: at, endedAt: at + 600000, player, setId: 's', mode: 'coach', exercise,
+  darts: Array.from({ length: 9 }, (_, i) => (i < n ? hit20 : i === 8 ? off0 : off5)), ...extra });
+const soloX01 = (id, at, player, darts) => ({ id, startedAt: at, endedAt: at + 900000, player, setId: 's', mode: 'jeu', exercise: 'x01', game: { startScore: 301, outMode: 'double', legs: 1 }, darts });
+const tt = [
+  trn('a1', NOON - 6 * DAY, 'A', 'groupement', 7), trn('a2', NOON - 3 * DAY, 'A', 'groupement', 8), trn('a3', NOON - 2 * DAY, 'A', 'bull', 2),
+  trn('b1', NOON - 5 * DAY, 'B', 'groupement', 3), trn('b2', NOON - 1 * DAY, 'B', 'groupement', 4), trn('b3', NOON - 1 * DAY, 'B', 'horloge', 5),
+  trn('b4', NOON - 9 * DAY, 'B', 'groupement', 9, { excluded: true }), // mise de côté : jamais comptée
+  soloX01('sa', NOON - 2 * DAY, 'A', ds('T20 T20 T20  T20 T20 T20  S20 S20 S20')),
+  soloX01('sb', NOON - 1 * DAY, 'B', ds('S20 S20 S20  S20 S20 S20')),
+];
+const trow = (res, fam, key) => res.families.find(f => f.key === fam).rows.find(r => r.key === key);
+const cmpT = (over = {}) => compareTraining({ trainings: tt, a: 'A', b: 'B', filters: {}, now: NOON, ...over });
+
+test('entraînement : seuls les exercices faits par les deux sont comparés', () => {
+  const r = cmpT();
+  const f = r.families.find(x => x.key === 'exercises');
+  assert.ok(f);
+  // Bull (A seul) et Tour de l'horloge (B seul) n'entrent pas : seulement le groupement.
+  const a = aimOf(exerciseSessions(tt, 'A', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
+  const b = aimOf(exerciseSessions(tt, 'B', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
+  assert.equal(trow(r, 'exercises', 'hitRate').a, a.rate);
+  assert.equal(trow(r, 'exercises', 'hitRate').b, b.rate);
+  assert.equal(b.n, 2, 'la séance de B mise de côté n\'est pas comptée');
+  assert.deepEqual(r.families.filter(x => x.key.startsWith('ex-')).map(x => x.key), ['ex-groupement'], 'une famille par exercice commun');
+  assert.equal(r.families.find(x => x.key === 'ex-groupement').title, 'GROUPEMENT');
+});
+
+test('entraînement : précision et groupement en cm, sens ↓ (le plus petit gagne)', () => {
+  const r = cmpT();
+  const p = trow(r, 'exercises', 'precision');
+  const a = aimOf(exerciseSessions(tt, 'A', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
+  const b = aimOf(exerciseSessions(tt, 'B', {}, { now: NOON }).filter(s => s.exercise === 'groupement'));
+  assert.equal(p.fmt, 'cm');
+  assert.equal(p.dir, -1);
+  assert.ok(Math.abs(p.a - a.prec / 10) < 1e-9 && Math.abs(p.b - b.prec / 10) < 1e-9);
+  assert.equal(p.winner, Math.round(p.a * 10) < Math.round(p.b * 10) ? 'a' : Math.round(p.a * 10) > Math.round(p.b * 10) ? 'b' : null);
+  assert.equal(trow(r, 'exercises', 'hitRate').winner, 'a', 'dans la cible : sens ↑');
+  assert.equal(gapText({ winner: 'a', gap: 1.5, fmt: 'cm' }, 'Alice', 'Bob'), 'A. +1,5 cm');
+});
+
+test('entraînement : X01 solo = les indicateurs des parties solo', () => {
+  const r = cmpT();
+  const ia = indicatorsOf(soloPool(tt, 'A', {}, { kind: 'x01', now: NOON }), 'x01', 'A');
+  const ib = indicatorsOf(soloPool(tt, 'B', {}, { kind: 'x01', now: NOON }), 'x01', 'B');
+  assert.ok(ia.average > ib.average);
+  assert.equal(trow(r, 'x01', 'average').a, ia.average);
+  assert.equal(trow(r, 'x01', 'average').b, ib.average);
+  assert.equal(trow(r, 'x01', 'average').winner, 'a');
+  assert.ok(!r.families.some(f => f.key === 'cricket'), 'pas de Cricket solo : pas de famille');
+});
+
+test('entraînement : séances mises de côté exclues, période appliquée', () => {
+  assert.equal(trainingSessionCount(tt, 'B', {}, NOON), 2, 'b4 exclue : les jours de b1 et de b2, b3, sb');
+  assert.equal(trainingSessionCount(tt, 'B', { period: '7j' }, NOON), 2);
+  assert.equal(trainingSessionCount(tt, 'A', { period: '7j' }, NOON), 3);
+  const week = cmpT({ filters: { period: '7j' } });
+  const hr = exerciseSessions(tt, 'A', { period: '7j' }, { now: NOON }).filter(s => s.exercise === 'groupement');
+  assert.equal(hr.length, 2, 'a1 (6 jours) reste dans les 7 jours');
+  const narrow = cmpT({ filters: { period: { from: NOON - 4 * DAY, to: NOON } } });
+  assert.equal(trow(narrow, 'exercises', 'hitRate').a, 8 / 9, 'seule la séance du jour -3 de A reste');
+});
+
+test('entraînement : séances par semaine (séances ÷ semaines de la période)', () => {
+  // 7 jours = 1 semaine : A a 3 jours (a1, a2, a3/sa le même jour -2) => 3 séances
+  assert.equal(sessionsPerWeek(tt, 'A', { period: '7j' }, NOON), 3);
+  assert.ok(Math.abs(sessionsPerWeek(tt, 'A', { period: '30j' }, NOON) - 3 / (30 / 7)) < 1e-9);
+  // « tout » : de la première séance (6 jours avant) à maintenant : moins d'une semaine => une semaine au moins
+  assert.equal(sessionsPerWeek(tt, 'A', {}, NOON), 3);
+  // 14 jours de recul : 2 semaines
+  const old = [trn('o1', NOON - 14 * DAY, 'A', 'bull', 3), trn('o2', NOON - 7 * DAY, 'A', 'bull', 3)];
+  assert.equal(sessionsPerWeek(old, 'A', {}, NOON), 1);
+  assert.equal(sessionsPerWeek(old, 'Z', {}, NOON), null, 'aucune séance : pas de valeur');
+  const r = cmpT();
+  assert.equal(trow(r, 'rhythm', 'sessionsPerWeek').dir, 1);
+  assert.equal(trow(r, 'rhythm', 'sessionsPerWeek').fmt, 'dec1');
+});
+
+test('entraînement : un joueur sans séance, courbe, forme du résultat', () => {
+  const r = cmpT({ b: 'Z' });
+  assert.equal(r.b.sessions, 0);
+  assert.equal(r.curve.kind, null);
+  const full = cmpT();
+  assert.deepEqual(Object.keys(full).sort(), ['a', 'b', 'curve', 'decided', 'families', 'score', 'space']);
+  assert.equal(full.a.sessions, 3);
+  assert.equal(full.b.sessions, 2);
+  assert.equal(full.curve.kind, 'prec');
+  assert.ok(full.curve.a.every(p => p.href.startsWith('#/entrainement/seance/')));
+  assert.equal(full.decided, full.score[0] + full.score[1]);
+});

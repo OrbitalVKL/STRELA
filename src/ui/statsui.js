@@ -6,7 +6,7 @@
 //   detailFold(…)      bloc replié « détail » : titre, résumé d'une ligne, chevron ; s'ouvre sans redessiner l'écran
 // État des filtres : réglage `statsFilters` (store.settings, dans « display » : aucune migration, valeurs par défaut).
 // Les écrans qui les utilisent mettent `statsFilterBar()` dans leur page et `filtersSheet()` + `playerSheet()` à la fin.
-import { store, saveSetting, profilePlayer } from './store.js';
+import { store, saveSetting, profilePlayer, appModes } from './store.js';
 import { esc, ico } from './dom.js';
 import { avatarHtml } from './avatars.js';
 import { refresh } from './nav.js';
@@ -23,18 +23,20 @@ const here = () => decodeURIComponent(location.hash.replace(/^#/, ''));
  * Filtres que les écrans de parties montrent : période, départ, source. L'exercice et le jeu de fléchettes (lot D) n'y sont pas
  * dans la feuille : ni la pastille, ni RÉINITIALISER, ni le décompte ne doivent s'allumer pour eux.
  */
-const visible = (f, mode = 'parties', kind = 'x01') => (mode === 'train' ? { ...f, start: 'tous', source: 'toutes' }
+const visible = (f, mode = 'parties', kind = 'x01') => (mode === 'period' ? { ...f, start: 'tous', source: 'toutes', exercise: 'tous', set: 'tous' } : mode === 'train' ? { ...f, start: 'tous', source: 'toutes' }
   // Parties solo : le choix X01 | CRICKET est propre à l'écran (jamais le départ « cricket » de Stats › Parties) ; au Cricket il n'y a pas de départ.
   : mode === 'solo' ? { ...f, exercise: 'tous', source: 'toutes', start: kind === 'cricket' || f.start === 'cricket' ? 'tous' : f.start } : { ...f, exercise: 'tous', set: 'tous' });
 /** Mode d'un écran : 'train' (entraînement : période, exercice, jeu), 'solo' (parties solo : période, départ, jeu), sinon 'parties'. */
-const modeOf = ({ train = null, solo = null } = {}) => (train ? 'train' : solo ? 'solo' : 'parties');
+const modeOf = ({ train = null, solo = null } = {}) => (train && train.periodOnly ? 'period' : train ? 'train' : solo ? 'solo' : 'parties');
 /** Remet à zéro les filtres visibles ; l'exercice et le jeu (propres à l'entraînement) restent tels quels (et, à l'entraînement, le départ et la source). */
-const cleared = (f, mode = 'parties') => (mode === 'train' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : mode === 'solo' ? { ...DEFAULT_FILTERS, source: f.source, exercise: f.exercise, start: f.start === 'cricket' ? 'cricket' : 'tous' } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
+const cleared = (f, mode = 'parties') => (mode === 'period' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source, exercise: f.exercise, set: f.set } : mode === 'train' ? { ...DEFAULT_FILTERS, start: f.start, source: f.source } : mode === 'solo' ? { ...DEFAULT_FILTERS, source: f.source, exercise: f.exercise, start: f.start === 'cricket' ? 'cricket' : 'tous' } : { ...DEFAULT_FILTERS, exercise: f.exercise, set: f.set });
+/** 0.32.0 : Stats › Comparer en mode Entraînement : seule la période se règle (comme à l'entraînement : ni départ ni source). */
+const inCompareTraining = () => { const sp = store.settings.compare && store.settings.compare.space; return here().startsWith('/stats/comparer') && (sp === 'e' || (sp !== 'p' && !appModes().soiree)); };
 /** Lot D1 : à l'entraînement (#/stats/entrainement…), les filtres sont la période, l'exercice et le jeu de fléchettes (ni départ ni source). */
 const inTrain = () => here().startsWith('/stats/entrainement');
 /** Lot D2 : sur Parties solo (#/stats/entrainement/parties), les filtres sont la période, le départ (X01, Cricket) et le jeu de fléchettes. */
 const inSolo = () => here().startsWith('/stats/entrainement/parties');
-const hereMode = () => (inSolo() ? 'solo' : inTrain() ? 'train' : 'parties');
+const hereMode = () => (inSolo() ? 'solo' : inCompareTraining() ? 'period' : inTrain() ? 'train' : 'parties');
 /** Filtres en vigueur (toujours complets). */
 export const currentFilters = () => normalizeFilters(store.settings.statsFilters);
 const saveFilters = f => saveSetting('statsFilters', normalizeFilters(f));
@@ -55,7 +57,7 @@ export function statsFilterBar({ train = null, solo = null } = {}) {
   const f = visible(currentFilters(), mode, solo && solo.kind);
   const def = isDefault(f);
   const parts = [`Période : <b>${esc(periodText(f.period))}</b>`];
-  if (train) parts.push(`<b>${esc(train.exercise)}</b>`, `<b>${esc(train.set)}</b>`);
+  if (train) { if (!train.periodOnly) parts.push(`<b>${esc(train.exercise)}</b>`, `<b>${esc(train.set)}</b>`); }
   else if (solo) parts.push(...(solo.kind === 'cricket' ? ['<b>Cricket</b>'] : [`<b>${esc(startText(f.start))}</b>`]), `<b>${esc(solo.set)}</b>`);
   else {
     parts.push(`<b>${esc(startText(f.start))}</b>`);
@@ -88,7 +90,7 @@ export function filtersSheet({ train = null, solo = null } = {}) {
   // Un jeu mémorisé que le joueur affiché n'a pas : l'écran retombe sur TOUS (sans toucher au réglage), la feuille aussi.
   const setOf = list => (d.set !== 'tous' && !list.some(x => x.id === d.set) ? 'tous' : d.set);
   const setPick = list => `<div class="sx-sec">Jeu de fléchettes${setOf(list) !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Jeu de fléchettes">${chip('sf-set', 'tous', 'TOUS', setOf(list) === 'tous')}${list.map(x => chip('sf-set', esc(x.id), esc(x.name.toUpperCase()), setOf(list) === x.id)).join('')}</div>`;
-  const picks = solo ? `${solo.kind === 'cricket' ? '' : `<div class="sx-sec">Départ${d.start !== 'tous' && d.start !== 'cricket' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}`}${setPick(solo.sets)}` : train ? `<div class="sx-sec">Exercice${d.exercise !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Exercice">${chip('sf-exercise', 'tous', 'TOUS', d.exercise === 'tous')}${train.exercises.map(x => chip('sf-exercise', esc(x.k), esc(x.name.toUpperCase()), d.exercise === x.k)).join('')}</div>
+  const picks = train && train.periodOnly ? '' : solo ? `${solo.kind === 'cricket' ? '' : `<div class="sx-sec">Départ${d.start !== 'tous' && d.start !== 'cricket' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}`}${setPick(solo.sets)}` : train ? `<div class="sx-sec">Exercice${d.exercise !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div><div class="sx-chips" role="group" aria-label="Exercice">${chip('sf-exercise', 'tous', 'TOUS', d.exercise === 'tous')}${train.exercises.map(x => chip('sf-exercise', esc(x.k), esc(x.name.toUpperCase()), d.exercise === x.k)).join('')}</div>
       ${setPick(train.sets)}` : `<div class="sx-sec">Départ${d.start !== 'tous' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${starts}
       <div class="sx-sec">Source${d.source !== 'toutes' ? '<i class="sx-d" aria-hidden="true"></i>' : ''}</div>${sources}`;
   return `<div class="sx-scrim" data-act="sf-close" data-layer></div>

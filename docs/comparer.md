@@ -97,3 +97,6 @@ statssolo.js, indicators.js), jamais de totaux bruts.
   | CRICKET SOLO | MPR ↑, Meilleure volée de marques ↑ | |
   | RÉGULARITÉ | Séances par semaine sur la période (`sessionsPerWeek`, nouveau) ↑ | (un rythme, pas un total) |
 - Cases joueur : « n séances » à la place de « n parties ».
+- **Réalisé (0.32.0)** : `compareTraining` dans engine/compare.js. `sessionsPerWeek` = séances (jours, dayGroups : exercices et parties solo) ÷ semaines de la période
+  (7 j : 1 ; 30 j : 30 ÷ 7 ; plage : sa durée ; « tout » : de la première séance du joueur à aujourd'hui) ; au moins 1 semaine. « Fléchettes pour finir » n'est montrée que si toutes
+  les parties X01 solo des deux ont le même départ (les filtres de départ n'existent pas ici). Sans réglage, l'espace est Entraînement si seul ce mode est allumé.

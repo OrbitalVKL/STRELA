@@ -1410,6 +1410,10 @@ Liste complète des routes redirigées, fichiers supprimés et informations dép
 - Tests : `routes-redirections` (table, retour, pas de boucle), `indicateur-unique` (accueil Entraînement, profil, Exercices avec Exporter, Parties solo avec
   Records), `stats-entrainement-parties-parcours` et `stats-entrainement-parcours` (blocs, exports) ; anciens parcours de l'onglet réécrits sur Stats › Entraînement.
 
+## Version 0.32.0 (09/12 : entraînement comparé)
+
+Stats › Comparer : bascule PARTIES | ENTRAÎNEMENT sous les cases joueur (`compare.space`), filtre de période seul, familles en miroir (docs/comparer.md « Entraînement comparé »).
+
 ## Version 0.31.0 (09/12 : Stats › Comparer)
 
 Écran `#/stats/comparer[/<a>/<b>]` (src/ui/screens/compare.js) : deux cases joueur et ⇄, filtres communs des Stats, bascule TOUTES / ENSEMBLE, verdict,

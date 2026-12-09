@@ -172,3 +172,54 @@ test('Comparer (relecture) : (i) d\'une famille, nom échappé, filtre Cricket, 
     await srv.close();
   }
 });
+
+test('Comparer : bascule ENTRAÎNEMENT, chiffres de compareTraining, réglage gardé', { skip, timeout: 240e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 410, height: 914 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    for (const n of ['Alpha', 'Bravo']) await createPlayer(page, n);
+    const db = await readDb(page);
+    const id = n => db.players.find(p => p.name === n).id;
+    const [A, B] = [id('Alpha'), id('Bravo')];
+    // Séances d'entraînement posées directement dans le store (Alpha et Bravo), puis écran ouvert.
+    await page.evaluate(async ([a, b]) => {
+      const { store } = await import('/src/ui/store.js');
+      const now = Date.now(), day = 86400000;
+      const dart = (seg) => ({ segment: seg, multiplier: 1 });
+      const grp = (id, p, n, d) => ({ id, startedAt: now - d * day, endedAt: now - d * day + 600000, player: p, setId: 's', mode: 'coach', exercise: 'groupement',
+        darts: Array.from({ length: 9 }, (_, i) => dart(i < n ? 20 : 5)) });
+      store.trainings = [grp('ta1', a, 8, 3), grp('ta2', a, 7, 1), grp('tb1', b, 4, 2), grp('tb2', b, 3, 1)];
+      store.settings.compare = { a, b, together: false, space: 'p' };
+    }, [A, B]);
+    await page.evaluate(() => { location.hash = '#/stats/comparer'; });
+    await page.waitForSelector('.cmps .cmp-space');
+    assert.equal(await page.getAttribute('.cmps', 'data-space'), 'p');
+    await page.click('[data-act="cmp-space"][data-arg="e"]');
+    await page.waitForFunction(() => document.querySelector('.cmps').dataset.space === 'e');
+    assert.match(await page.innerText('.cmp-case[data-side="a"]'), /2\sséances/);
+    assert.equal(await page.locator('[data-act="cmp-together"]').count(), 0, 'pas de bascule ensemble en Entraînement');
+    assert.equal(await page.locator('.cmp-duelbox').count(), 0);
+    await page.waitForSelector('[data-fold="cmp-exercises"] .cmp-row[data-k="hitRate"]');
+    const shown = await page.$$eval('[data-fold="cmp-exercises"] .cmp-row[data-k="hitRate"] .cmp-v', els => els.map(e => e.textContent.replace(/[▸◂\s]/g, '')));
+    const expected = await page.evaluate(async ([a, b]) => {
+      const { store } = await import('/src/ui/store.js'); const { compareTraining } = await import('/src/engine/compare.js');
+      const r = compareTraining({ trainings: store.trainings, a, b, filters: store.settings.statsFilters });
+      const row = r.families.find(f => f.key === 'exercises').rows.find(x => x.key === 'hitRate');
+      return [row.a, row.b].map(v => `${Math.round(v * 100)}%`);
+    }, [A, B]);
+    assert.deepEqual(shown, expected);
+    // Réglage gardé après rechargement.
+    await reload(page);
+    await page.waitForSelector('.cmps');
+    assert.equal(await page.getAttribute('.cmps', 'data-space'), 'e', 'espace gardé après rechargement (les séances posées à la main, elles, ne le sont pas : écran vide propre)');
+    assert.match(await page.innerText('.cmps [data-empty="seances"]'), /AUCUNE SÉANCE/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
