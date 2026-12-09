@@ -35,7 +35,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, loadPlaywright } from '../tools/lib/serve.mjs';
-import { openApp, readDb, settle, throwDarts, validate, createPlayer, newGame, ack } from '../tools/lib/app.mjs';
+import { openApp, readDb, settle, throwDarts, validate, createPlayer, newGame, ack, openResumeFolds } from '../tools/lib/app.mjs';
 
 const pw = await loadPlaywright();
 
@@ -110,6 +110,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     assert.match(rows[2], /301(?! S).*ALPHA/i);
     assert.equal(await page.locator('.hrow >> nth=0').locator('.av.gone').count(), 1, 'Charlie : avatar de joueur supprimé');
     await page.click('.hrow >> nth=2');
+    await openResumeFolds(page);
     await page.waitForSelector('.lt');
     const cells = await page.$$eval('.lt td.c:not(.none)', tds => tds.map(td => td.getAttribute('aria-label')));
     assert.deepEqual(cells, [

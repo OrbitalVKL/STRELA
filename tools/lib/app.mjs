@@ -137,3 +137,9 @@ export async function newGame(page, names, { startScore = 501, legsToWin = 1, sh
   await page.click('[data-act="launch"]');
   await page.waitForSelector('.game');
 }
+
+/** Détail d'une partie (lot C2) : attend le résumé, puis déplie le tour par tour, les joueurs, les verres (repliés par défaut). */
+export async function openResumeFolds(page) {
+  await page.waitForSelector('.rs');
+  await page.evaluate(() => { for (const b of document.querySelectorAll('.rs [data-act="sx-fold"][aria-expanded="false"]')) b.click(); });
+}

@@ -24,6 +24,7 @@ import { seasonMock } from '../maquette.js';
 import { presetStats2 } from './v2/stats2.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
+import { presetResumePlayer } from './resume.js';
 import { presetHonour, presetBadgeSheet } from '../honours.js';
 import { presetDashFolds, presetDashTourAsk } from './v2/soireedash.js';
 import { presetHistory2 } from './v2/history2.js';
@@ -642,6 +643,9 @@ export const SCENES = {
   'v26-seance-volee': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'x01').id}/v2`; },
   'v26-enligne': () => { mockFriends(); delete pres.map['b2c3d4e5-0000-4000-8000-00000000000b']; return '#/enligne'; },
   'v26-partie-volee': () => { seasonMock(); presetStats2(); presetHistory2(); return `#/partie/${store.games[0].id}/v3`; },
+  // Lot C2 (0.27.3) : résumé d'une partie (maquette 04), X01 sur une saison fictive (habitude) et Cricket
+  'resume-partie': () => { seasonMock(); presetResumePlayer(); return `#/partie/${(store.games.find(g => !g.abandoned && g.config.players.includes('p1')) || store.games[0]).id}`; },
+  'resume-partie-cricket': () => { presetResumePlayer(); return '#/cricket/partie/c2'; },
   'v96-stats-x01-busts': () => { presetTrainStats({ exercise: 'x01', metric: 'ev_busts' }); presetInfo(['ts-evo']); return '#/entrainement/stats'; },
   'v96-cible-comparee': () => {
     store.tr = null; presetInfo(); presetDetail();

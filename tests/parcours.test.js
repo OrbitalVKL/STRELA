@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, loadPlaywright } from '../tools/lib/serve.mjs';
-import { openApp, reload, readDb, settle, snapshot, throwDarts, validate, undo, createPlayer, newGame } from '../tools/lib/app.mjs';
+import { openApp, reload, readDb, settle, snapshot, throwDarts, validate, undo, createPlayer, newGame, openResumeFolds } from '../tools/lib/app.mjs';
 import { computeState } from '../src/engine/x01.js';
 import { legTable, cellView } from '../src/ui/table.js';
 import { ds } from './helpers.js';
@@ -170,6 +170,7 @@ test('501 à 2 joueurs de bout en bout, retrouvée à l’identique dans l’his
   await page.waitForSelector('.hrow');
   assert.match(await page.innerText('.hrow'), /501[\s\S]*ALPHA/i);
   await page.click('.hrow');
+  await openResumeFolds(page);
   await page.waitForSelector('.lt');
   const state = computeState(g.config, g.darts);
   const want = legTable(state, 1).rows.flatMap(r => r.cells.filter(Boolean).map(c => cellView(c).label));

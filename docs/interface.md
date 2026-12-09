@@ -1277,3 +1277,26 @@ sur maquettes : **A « deux espaces »**, avec « un menu d'accueil clair avec l
 
 Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l'entraînement X01) ; libellé du jeu
 « 101 à 701 » ; le handicap par joueur fait le tour des 5 départs. Rien d'autre ne change à l'écran.
+
+## Version 0.27.3 (09/12 : lot C2, résumé d'une partie)
+
+- **Où** : en haut du détail d'une partie X01 (`#/partie/<id>`, src/ui/screens/history.js) et de Cricket
+  (`#/cricket/partie/<id>`, cricket.js). Bloc : src/ui/screens/resume.js ; calculs purs : src/engine/resume.js
+  (tests/resume-partie-parcours.test.js). Maquette : docs/maquettes-refonte-stats/04-resume-partie.html.
+- **Contenu** : en-tête (avatar, étoile si victoire, date, « Victoire contre … · n volées » / défaite / abandon), sélecteur de
+  joueur s'ils sont plusieurs (profil principal par défaut, sinon le gagnant), six tuiles X01 (Moyenne / 3 fl., Meilleure
+  volée, Fléchettes dans un double, Fléchettes dans un triple, Fléchettes pour finir, Réussite au double de fin) ou cinq au
+  Cricket (MPR, Marques, Meilleure volée de marques, Fléchettes pour finir, Victoires). Chaque tuile : valeur, flèche, écart,
+  « habitude X » (engine/habit.js : moyenne des parties précédentes du joueur, hors la soirée en cours et les parties
+  postérieures ; « Fléchettes pour finir » ne compte que les parties du même départ), fiche indicateur au toucher (sauf
+  « Fléchettes pour finir », sans fiche). Sans habitude : « pas encore d'habitude », pas de flèche. Phrase de progression
+  (evolution.js › summaryLine), (i) « Habitude : c'est quoi ? » replié, carte de chaleur de la partie.
+- **Dessous, repliés** (detailFold) : Tour par tour (s'ouvre d'office pour `/v<n>` et la fenêtre d'un badge), Les joueurs
+  (ancien tableau), Verres ; Fiche de score et suppression restent visibles. Une partie reçue d'un ami : ni suppression ni
+  correction des verres. Cricket : Classement, Tableau final, Volées repliés.
+- **Un chiffre une fois** : l'ancien en-tête (date, nombre de fléchettes, tableau des joueurs) a disparu du haut ; le nombre de
+  fléchettes est dans la légende de la carte, les joueurs sont dans un bloc replié. Libellés : glossaire (clé nouvelle
+  `dartsToFinish`).
+- **Chemin d'un ami** : Stats › PARTIES › sélecteur › ami › ligne de la dernière séance › résumé = 4 appuis après l'accueil de
+  Stats. Séance d'entraînement d'un ami : détail en lecture seule (mention « vient du téléphone de … »), aucune action.
+- Sommaire : scènes `resume-partie`, `resume-partie-cricket`. Aucune migration.

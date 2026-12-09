@@ -17,6 +17,8 @@ import { turnFxKind } from '../turnfx.js';
 import { micButton, registerVoice } from '../voiceinput.js';
 import { registerOnlineGame, input as onlineInput, onlineGame, onlineQuit, onlineFinish, on as online } from '../online.js';
 import { onlineCover } from './game.js';
+import { resumeHtml } from './resume.js';
+import { detailFold } from '../statsui.js';
 
 export const CK_MODE_LABEL = Object.freeze({ points: 'AVEC POINTS', sans: 'SANS POINTS', cutthroat: 'CUT-THROAT' });
 const colorOf = p => `var(--av-${colorIndex(p.avatar?.color)})`;
@@ -256,17 +258,18 @@ export function cricketDetail(arg) {
     ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER LA PARTIE ?</p><p class="small">Elle disparaît de l'historique et des stats. Les joueurs restent.</p>
         <div class="btns two"><button type="button" class="btn" data-act="ckd-del-no">NON</button><button type="button" class="btn alert" data-act="ckd-del-yes" data-arg="${esc(id)}">SUPPRIMER</button></div></div>`
     : `<button type="button" class="btn danger" data-act="ckd-del" data-arg="${esc(id)}">${ico('trash')} SUPPRIMER LA PARTIE</button>`;
-  return `<div class="screen">${topBar('Cricket', backFrom('#/historique'))}
+  // Lot C2 (0.27.3) : le résumé du joueur est en haut ; classement, tableau final et volées sont dessous, repliés.
+  const winnerId = !g.abandoned && s.status === 'finished' ? g.config.players[s.winner] : null;
+  const sub = `${CK_MODE_LABEL[g.config.mode]}${g.config.legsToWin > 1 ? ` · ${g.config.legsToWin} manches` : ''}`;
+  return `<div class="screen spx rs">${topBar('Cricket', backFrom('#/historique'))}
     <div class="pad">
-      <p class="small dim" style="margin:12px 0 0">${when(g.startedAt)} · ${CK_MODE_LABEL[g.config.mode]}${g.config.legsToWin > 1 ? ` · ${g.config.legsToWin} MANCHES` : ''}${g.abandoned ? ' · ABANDONNÉE' : ''}</p>
-      <div class="sec">Classement</div>
-      ${standingsTable(g, s)}
-      <div class="sec">Tableau final</div>
-      ${finalBoard(g, s)}
-      <div class="sec">Volées <span class="n">${s.visits.length}</span></div>
-      <ul class="ckvis">${vis}</ul>
-      <p class="note">Chiffre à droite : marques de la volée (celles qui ferment et celles qui rapportent des points).</p>
-      ${confirm}
+      ${resumeHtml(g, { cricket: true, winnerId, sub })}
+      <div class="sec"><span>Détail</span></div>
+      ${detailFold(`rs-ck-rang-${id}`, 'Classement', winnerId ? `${esc(playerById(winnerId).name)} gagne` : g.abandoned ? 'abandonnée' : 'en cours', standingsTable(g, s))}
+      ${detailFold(`rs-ck-tab-${id}`, 'Tableau final', '', finalBoard(g, s))}
+      ${detailFold(`rs-ck-vol-${id}`, 'Volées', plural(s.visits.length, 'volée', 'volées'), `<ul class="ckvis">${vis}</ul>
+      <p class="note">Chiffre à droite : marques de la volée (celles qui ferment et celles qui rapportent des points).</p>`)}
+      <div style="margin-top:22px">${confirm}</div>
     </div></div>`;
 }
 const detailUi = { del: null };

@@ -2708,3 +2708,26 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .spx-details .kpi.king { grid-column: 1 / -1; }
 .spx-last.closed { padding-bottom: 0; }
 .spx-last.closed h2 { margin-bottom: 0; border-bottom: 0; }
+
+/* Résumé d'une partie (lot C2, 0.27.3) : détail d'une partie X01 et de Cricket, jetons seulement */
+.rs .pad { padding-top: 6px; }
+.rs-who { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 0; }
+.rs-p { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 12px 0 8px; border: 1px solid transparent; background: none; color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.rs-p[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.rs-p .nm { min-width: 0; }
+.rs-head { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.rs-id { min-width: 0; display: grid; gap: 3px; }
+.rs-id .nm { font-size: 22px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.rs-star { color: var(--red-text); }
+.rs-star .ico { width: 18px; height: 18px; vertical-align: -2px; }
+.rs-date { font-size: 11.5px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.rs-out { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rs-out b { color: var(--fg); }
+.rs-grid .rs-wide { grid-column: 1 / -1; min-height: 96px; }
+.rs-prog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; margin: 12px 0 0; padding: 10px 12px; border: var(--rule); border-left: 3px solid var(--red); font-size: 13px; line-height: 1.5; }
+.rs-prog .ico { width: 20px; height: 20px; margin-top: 2px; color: var(--red-text); }
+.rs-heat { padding-top: 12px; }
+.rs-heat svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto; }
+.rs-leg { margin-top: 8px; text-align: center; }
+/* Le tour par tour garde la pleine largeur de l'écran (comme avant le résumé) */
+.rs [data-fold^="rs-tour"] > .fold-body { margin: 0 -16px; padding: 0 0 12px; border-left: 0; border-right: 0; }

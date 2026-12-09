@@ -2,6 +2,11 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.27.3', date: '2026-12-09', title: 'Résumé d\'une partie', items: [
+    'Quand tu ouvres une partie (X01 ou Cricket), un résumé s\'affiche en haut : six chiffres (cinq au Cricket) avec une flèche mieux / moins bien, l\'écart et ton « habitude », une phrase de progression et la carte de chaleur de cette partie. Une partie en cours de soirée se compare aux parties d\'avant la soirée.',
+    'Plusieurs joueurs dans la partie : un appui sur un nom change le résumé. Un appui sur un chiffre ouvre sa fiche.',
+    'Le tour par tour, les joueurs et les verres sont dessous, repliés. Les parties et séances d\'un ami restent en lecture seule.',
+  ] },
   { v: '0.27.2', date: '2026-12-09', title: 'Stats : une entrée, un écran par joueur', items: [
     'Stats s\'ouvre sur deux entrées, Parties et Entraînement, avec le dernier événement de chacune.',
     'Stats › Parties : le joueur se choisit en haut (toi par défaut, amis en lecture seule), la dernière séance est dépliée avec ses parties, six chiffres clés avec flèche et « habitude », une courbe par séance, puis des blocs repliés (score, finition, défis, verres, Cricket, carte de chaleur, face-à-face, classement, records, badges).',
