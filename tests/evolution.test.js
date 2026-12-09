@@ -1,7 +1,7 @@
 // Lot 9.6 B : stats contextuelles (src/engine/evolution.js), chiffres calculés à la main.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { x01SoloMetrics, compareX01, summaryLine, tierOf, driftOf, targetSession, eveningForm, eveningText, versusOf, spreadText, X01_METRICS } from '../src/engine/evolution.js';
+import { x01SoloMetrics, compareX01, summaryLine, tierOf, driftOf, targetSession, eveningForm, eveningText, spreadText, X01_METRICS } from '../src/engine/evolution.js';
 
 const d = (segment, multiplier = 1) => ({ segment, multiplier });
 const MISS = d(0, 1);
@@ -89,8 +89,5 @@ describe('multijoueur', () => {
     assert.equal(f.state, 'better');
     assert.equal(eveningText(f), 'Soir de forme : 5,5 points au-dessus de ta moyenne habituelle.');
     assert.equal(eveningText(eveningForm(40.4, 40)), 'Ce soir, tu joues à ton niveau habituel.');
-  });
-  test('chiffres comparables', () => {
-    assert.deepEqual(versusOf({ played: 4, won: 1, average: 40, bestVisit: 100, busts: 2 }), { average: 40, bestVisit: 100, bustsPerGame: 0.5, winRate: 0.25, played: 4 });
   });
 });

@@ -19,7 +19,7 @@ const DEFAULT = [
   ['finition', P], ['finition', L], ['jeu', '360x640'], ['volee', P], ['bust', P], ['volee-8', '410x712'],
   ['panneau-case', P], ['panneau-case', L], ['correction', P], ['correction-confirmer', L], ['correction-refus', P],
   ['fete-100', P], ['fete-140', P], ['fete-180', P], ['fete-180-paysage', L], ['fete-finition-100', P],
-  ['#/face/p1/p2', P, true], ['histo-selection-confirmer', P], ['partie-supprimer', P], ['supprimer-en-cours', P],
+  ['#/stats/comparer/p1/p2', P, true], ['histo-selection-confirmer', P], ['partie-supprimer', P], ['supprimer-en-cours', P],
   ['nouvelle-confirmer', P], ['sauvegarde-apercu', P], ['sauvegarde-remplacer', P], ['#/reglages', P, true],
   ['histo-deux', P], ['paysage', L], ['paysage-attente', L],
 ];

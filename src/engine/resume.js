@@ -32,14 +32,20 @@ const stateOf = g => {
   return e.state;
 };
 
-/** Fléchettes pour finir (X01) : fléchettes du joueur dans la manche qu'il a gagnée (moyenne par manche gagnée s'il y en a plusieurs) ; null s'il n'a pas gagné de manche. */
-export function dartsToFinish(g, pid) {
+/** Fléchettes des manches gagnées par le joueur : { darts (total), legs (nombre de manches gagnées) } ; null s'il n'en a gagné aucune. */
+export function finishLegs(g, pid) {
   const state = stateOf(g);
   if (!state) return null;
   const p = g.config.players.indexOf(pid);
   if (p < 0) return null;
   const mine = state.legs.filter(l => l.winner === p).map(l => l.visits.filter(v => v.player === p).reduce((n, v) => n + v.darts.length, 0));
-  return mine.length ? mine.reduce((a, b) => a + b, 0) / mine.length : null;
+  return mine.length ? { darts: mine.reduce((a, b) => a + b, 0), legs: mine.length } : null;
+}
+
+/** Fléchettes pour finir (X01) : fléchettes du joueur dans la manche qu'il a gagnée (moyenne par manche gagnée s'il y en a plusieurs) ; null s'il n'a pas gagné de manche. */
+export function dartsToFinish(g, pid) {
+  const f = finishLegs(g, pid);
+  return f ? f.darts / f.legs : null;
 }
 
 /** Le joueur a-t-il lancé au moins une fléchette dans cette partie ? (sert aux écrans : tuiles montrées ou non) */

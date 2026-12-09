@@ -6,6 +6,7 @@
 //   #/stats/parties/<id>    lien vers un joueur : le choisit, puis ouvre #/stats/parties
 //   #/stats/entrainement    Stats › Entraînement (lot D1, statsentrainement.js) : entrée, /exercices, /parties (Parties solo, D2)
 //   #/stats/entrainement/<id>  lien vers un joueur : le choisit, puis ouvre #/stats/entrainement
+//   #/stats/comparer[/<a>/<b>]  Stats › Comparer (0.31.0, compare.js) : deux joueurs critère par critère
 //   #/stats/essai           banc d'essai du socle : filtres, feuille, sélecteur de joueur, bloc replié (sommaire et tests)
 //   #/stats/<joueur>        ancien lien : renvoyé vers #/stats/parties, ce joueur choisi (redirects.js)
 import { store, allGames, allCkGames, allTrainings, profilePlayer, appModes } from '../store.js';
@@ -16,6 +17,7 @@ import { countedTrainings } from '../../engine/training.js';
 import { sessionTitle } from './training.js';
 import { statsPartiesScreen } from './statsparties.js';
 import { statsEntrainementRoute } from './statsentrainement.js';
+import { compareRoute, lastComparison } from './compare.js';
 import { groupSessions } from '../../engine/statsparties.js';
 import { cricketSoireeMap } from '../../engine/soiree.js';
 import { sessionBannerHtml } from '../session-banner.js';
@@ -65,9 +67,9 @@ export function trainingSummary(pid, trainings, now = Date.now()) {
 }
 
 // ------------------------------------------------------------------ écran d'entrée
-function entry(kind, href, icon, title, sub, sum, emptyText) {
+function entry(kind, href, icon, title, sub, sum, emptyText, foot = 'Dernier événement') {
   return `<a class="sx-entry ${kind}" href="${href}" data-entry="${kind}">${ico(icon)}<div><b>${title}</b><span class="n">${sub}</span></div>${ico('chev')}
-    <div class="last"><small>Dernier événement</small>${sum ? `${esc(sum.line)}<br><span class="dim">${esc(sum.sub)}</span>` : `<span class="dim">${emptyText}</span>`}</div></a>`;
+    <div class="last"><small>${foot}</small>${sum ? `${esc(sum.line)}${sum.sub ? `<br><span class="dim">${esc(sum.sub)}</span>` : ''}` : `<span class="dim">${emptyText}</span>`}</div></a>`;
 }
 
 /** #/stats : les deux entrées. Un seul mode allumé : une seule entrée. */
@@ -77,8 +79,10 @@ export function statsEntryScreen() {
   const p = me ? partiesSummary(me.id, allGames(), allCkGames()) : null;
   const t = me ? trainingSummary(me.id, allTrainings()) : null;
   const both = m.soiree || !m.train;
+  const cmp = lastComparison();
   const cards = [
     both ? entry('soiree', '#/stats/parties', 'target', 'Parties', 'X01 et Cricket', p, 'Aucune partie pour l\'instant') : '',
+    both ? entry('compare', '#/stats/comparer', 'compare', 'Comparer', 'Deux joueurs, chiffre par chiffre', cmp ? { line: `${cmp.a.name} ⇄ ${cmp.b.name}`, sub: '' } : null, 'Pas encore de comparaison', 'Dernière comparaison') : '',
     m.train ? entry('train', '#/stats/entrainement', 'sniper', 'Entraînement', 'Exercices, cibles', t, 'Aucune séance pour l\'instant') : '',
   ].join('');
   return `<div class="screen sx-entries">${topBar('Stats', statsBack())}<div class="pad sx-cards">${sessionBannerHtml(Date.now(), { count: false })}${cards}</div></div>`;
@@ -106,6 +110,7 @@ export function statsRoute(arg) {
     if (html !== null) return html;
     setPickedPlayer(decodeURIComponent(sub)); go('#/stats/entrainement', { replace: true }); return ''; // lien vers un joueur
   }
+  if (arg === 'comparer' || arg.startsWith('comparer/')) return compareRoute(arg.slice(9)); // 0.31.0
   if (arg === 'essai') return sandboxScreen();
   go('#/stats', { replace: true }); // adresse inconnue (les anciens #/stats/<joueur> sont renvoyés avant, par redirects.js)
   return '';

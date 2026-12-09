@@ -157,10 +157,11 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
 
     // Face-à-face Alpha contre Bravo.
     await page.click('.h2h-row');
-    await page.waitForSelector('.fbilan');
-    const bilan = (await page.innerText('.fbilan')).replace(/\s+/g, ' ');
-    assert.match(bilan, /1 VICTOIRE · 0 DÉFAITE/);
-    assert.match(bilan, /MANCHES : 1 GAGNÉE · 0 PERDUE/);
+    await page.waitForSelector('.cmp-duelbox');
+    const bilan = (await page.innerText('.cmp-duelbox')).replace(/\s+/g, ' ');
+    assert.match(bilan, /1 VICTOIRES 0/);
+    assert.match(bilan, /Manches 1 – 0/);
+    await page.click('[data-act="sx-fold"][data-arg="cmp-parties"]');
     const lines = await page.$$eval('.frow', as => as.map(a => a.innerText.replace(/\s+/g, ' ').trim()));
     assert.equal(lines.length, 2, 'la partie commune terminée, puis l’abandonnée à part');
     assert.match(lines[0], /GAGNÉ MANCHES 1 – 0 MOY\. ALPHA 100,3 BRAVO 80,7/);

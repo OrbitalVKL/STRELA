@@ -62,12 +62,13 @@ function trackFamily(hash) {
 // #/stats (entrée) ─┬─ #/stats/parties (et #/stats/parties/<joueur>, lien vers un joueur)
 //                   ├─ #/stats/entrainement ─┬─ /exercices
 //                   │                        └─ /parties (parties solo)
+//                   ├─ #/stats/comparer (0.31.0, et #/stats/comparer/<a>/<b>)
 //                   └─ #/stats/essai (banc d'essai)
 /** Écran des Stats d'une adresse (sans le joueur d'un lien direct, sans paramètres). */
 export function statsKey(hash) {
   const p = String(hash).replace(/^#\/?/, '').split('?')[0].split('/');
   if (p[0] !== 'stats' || !p[1]) return '#/stats';
-  if (p[1] === 'parties' || p[1] === 'essai') return `#/stats/${p[1]}`;
+  if (p[1] === 'parties' || p[1] === 'essai' || p[1] === 'comparer') return `#/stats/${p[1]}`;
   if (p[1] === 'entrainement') return p[2] === 'exercices' || p[2] === 'parties' ? `#/stats/entrainement/${p[2]}` : '#/stats/entrainement';
   return '#/stats';
 }

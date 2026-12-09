@@ -35,6 +35,9 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `marks` | Marques | ↑ | Marques posées au Cricket : simple 1, double 2, triple 3 ; bull 25 = 1, 50 = 2 ; celles qui rapportent des points comptent aussi. | `indicators.js › cricketIndicators.marks` |
 | `darts` | Fléchettes | · | Fléchettes lancées par le joueur (au Cricket : celles des volées finies). | `cricket.js › cricketPlayerStats.darts` |
 | `ckBestVisit` | Meilleure volée de marques | ↑ | Le plus de marques posées en une volée de Cricket (9 au plus). | `indicators.js › cricketIndicators.bestVisit` |
+| `tonsPerGame` | Volées à 100+ par partie | ↑ | Volées de 100 points et plus (140+ et 180 compris) en moyenne par partie X01 jouée : se compare entre joueurs qui n'ont pas le même nombre de parties. | `indicators.js › x01Indicators (tons ÷ played)` |
+| `bustsPerGame` | Busts par partie | ↓ | Volées annulées par un bust en moyenne par partie X01 jouée. | `indicators.js › x01Indicators.bustsPerGame` |
+| `ckWinRate` | Taux de victoire au Cricket | ↑ | Parties de Cricket gagnées ÷ parties de Cricket terminées. Les abandons ne comptent ni en victoire ni dans le total. | `cricket.js › cricketPlayerStats (won ÷ finished)` |
 | `ones` | Le plus de 1 | · | Fléchettes tombées dans le 1 (simple, double ou triple) sur la période. Ni mieux ni pire… en théorie. | `soiree.js › onesOf` |
 | `kingOfOnes` | Roi des uns (à vie) | · | Badge à rangs : fléchettes dans le 1 cumulées depuis toujours (le classement « Le plus de 1 », lui, suit la période affichée). | `badges.js › BADGES.uns` |
 | `bulls` | Bulls | ↑ | Fléchettes tombées dans le bull (25 ou 50). | `indicators.js › x01Indicators.bulls` |

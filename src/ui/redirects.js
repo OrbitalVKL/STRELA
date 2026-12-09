@@ -11,9 +11,11 @@
 //   #/entrainement/stats                            → #/stats/entrainement
 //   #/joueur/<joueur>/entrainement                  → #/stats/entrainement (ce joueur)
 //   #/records/e[/<joueur>]                          → #/stats/entrainement (ce joueur) ; #/records suit l'espace de l'accueil
+// 0.31.0 : l'écran Face-à-face est remplacé par Stats › Comparer :
+//   #/face/<a>/<b>                                  → #/stats/comparer/<a>/<b> (statsentry.js les mémorise, puis ouvre #/stats/comparer)
 // Conservés : #/seances (liste des séances de tous les joueurs, par jour : Stats › Entraînement › « Toutes les séances »), #/records/p,
 // #/indicateur/…, #/entrainement/seance/<id>, #/entrainement/tri, #/armurerie, #/conseils.
-const STATS_KEYS = new Set(['parties', 'entrainement', 'essai']);
+const STATS_KEYS = new Set(['parties', 'entrainement', 'essai', 'comparer']);
 
 /** Adresse de remplacement d'une ancienne adresse (`path` sans le « # », déjà décodé comme le fait app.js › draw), ou null. */
 export function legacyRoute(path, space = 'p') {
@@ -25,6 +27,7 @@ export function legacyRoute(path, space = 'p') {
     if (sp === 'e') return train(b === 'e' ? c : null);
     return { hash: '#/stats/parties', player: c !== undefined && b === 'p' ? c : null };
   }
+  if (a === 'face' && b && c) return { hash: `#/stats/comparer/${b}/${c}`, player: null };
   if (a === 'stats' && b && !STATS_KEYS.has(b)) return { hash: '#/stats/parties', player: b };
   if (a === 'joueur' && c === 'parties' && b && b !== 'nouveau') return { hash: '#/stats/parties', player: b };
   if (a === 'joueur' && c === 'entrainement' && b && b !== 'nouveau') return train(b);

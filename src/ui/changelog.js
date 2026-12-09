@@ -2,6 +2,12 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.31.0', date: '2026-12-09', title: 'Stats › Comparer : deux joueurs, critère par critère', items: [
+    'Nouvelle carte COMPARER dans les Stats : choisis deux joueurs (toi, un ami, un joueur du téléphone), avec les mêmes filtres que Stats › Parties, et vois qui est devant critère par critère : score, finition, précision, busts, records, résultats, Cricket.',
+    'Chaque critère est en barres face à face, avec l\'écart du meilleur ; chaque famille se replie et affiche combien de critères chacun gagne. Un verdict en haut, le duel direct (leurs parties ensemble) et une courbe de la moyenne par séance à deux lignes.',
+    'TOUTES LEURS PARTIES ou ENSEMBLE SEULEMENT pour ne comparer que ce qu\'ils ont joué l\'un contre l\'autre. Le bouton ⇄ inverse les deux joueurs ; ta dernière comparaison est gardée.',
+    'L\'écran Face-à-face est remplacé par Comparer (le duel direct y est), et le bloc « Face à mes amis » de Stats › Parties aussi ; le Face-à-face d\'un adversaire ouvre la comparaison avec lui.',
+  ] },
   { v: '0.30.1', date: '2026-12-09', title: 'Retour dans les Stats', items: [
     'Le retour dans les Stats remonte d\'un cran au lieu de ramener à l\'accueil : Stats › Parties revient au choix Parties / Entraînement, Exercices et Parties solo reviennent à Stats › Entraînement, puis au choix.',
     'Des Stats ouvertes depuis un autre écran (classement, soirée…) y reviennent toujours.',

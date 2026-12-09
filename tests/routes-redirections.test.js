@@ -37,12 +37,18 @@ test('table des redirections : anciennes adresses → écran de remplacement', (
   assert.deepEqual(to('/stats/p2'), { hash: '#/stats/parties', player: 'p2' });
   assert.deepEqual(to('/stats/u:ab-12'), { hash: '#/stats/parties', player: 'u:ab-12' }, 'identifiant d\'ami (chemin déjà décodé)');
   assert.deepEqual(to('/joueur/p3/parties'), { hash: '#/stats/parties', player: 'p3' });
+  // 0.31.0 : l'écran Face-à-face est remplacé par Stats › Comparer ; l'adresse de remplacement n'est pas redirigée à son tour.
+  assert.deepEqual(to('/face/p1/p2'), { hash: '#/stats/comparer/p1/p2', player: null });
+  assert.deepEqual(to('/face/u:ab-12/p3'), { hash: '#/stats/comparer/u:ab-12/p3', player: null });
+  assert.equal(to('/face/p1'), null, 'sans adversaire : pas de remplacement');
+  assert.equal(to('/stats/comparer'), null);
+  assert.equal(to('/stats/comparer/p1/p2'), null);
   // Lot D1 : Stats › Entraînement est un vrai écran, plus une redirection.
   assert.equal(to('/stats/entrainement'), null);
   assert.equal(to('/stats/entrainement/exercices'), null);
   // Adresses valides : aucune redirection.
   for (const ok of ['/', '/stats', '/stats/parties', '/stats/parties/p1', '/stats/essai', '/stats/entrainement', '/stats/entrainement/parties', '/joueur/p1', '/joueur/p1/badges',
-    '/joueur/p1/modifier', '/joueur/nouveau', '/historique', '/classement', '/face/p1/p2', '/seances', '/seances/p1', '/records/p', '/indicateur/p/p1/average/filtres', '/indicateur/e/p1/ex-groupement/stats', '/indicateur/e/p1/ex-groupement/exercices', '/indicateur/e/p1/average/solo',
+    '/joueur/p1/modifier', '/joueur/nouveau', '/historique', '/classement', '/stats/comparer', '/stats/comparer/p1/p2', '/seances', '/seances/p1', '/records/p', '/indicateur/p/p1/average/filtres', '/indicateur/e/p1/ex-groupement/stats', '/indicateur/e/p1/ex-groupement/exercices', '/indicateur/e/p1/average/solo',
     '/partie/g1', '/entrainement', '/entrainement/seance/t1', '/entrainement/tri', '/armurerie', '/conseils']) {
     assert.equal(to(ok, 'p'), null, ok);
   }
