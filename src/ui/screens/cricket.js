@@ -17,7 +17,7 @@ import { turnFxKind } from '../turnfx.js';
 import { micButton, registerVoice } from '../voiceinput.js';
 import { registerOnlineGame, input as onlineInput, onlineGame, onlineQuit, onlineFinish, on as online } from '../online.js';
 import { onlineCover } from './game.js';
-import { resumeHtml } from './resume.js';
+import { resumeHtml, tilesPlayer } from './resume.js';
 import { detailFold } from '../statsui.js';
 
 export const CK_MODE_LABEL = Object.freeze({ points: 'AVEC POINTS', sans: 'SANS POINTS', cutthroat: 'CUT-THROAT' });
@@ -192,14 +192,14 @@ export function cricketTurnFx() {
 }
 
 // ------------------------------------------------------------------ fin de partie et détail
-function standingsTable(g, s) {
+function standingsTable(g, s, shown = null) {
   const order = cricketStandings(s);
   const legs = g.config.legsToWin > 1;
   const rows = order.map((p, i) => {
     const pl = playerById(g.config.players[p]);
     const sum = cricketSummary(s, p);
     return `<tr${p === s.winner ? ' class="win"' : ''}><td><div class="pl"><b class="plc">${i + 1}</b>${avatarHtml(pl, 26)}<span class="nm ell">${esc(pl.name)}</span></div></td>
-      ${legs ? `<td>${s.legsWon[p]}</td>` : ''}${g.config.mode === 'sans' ? '' : `<td>${s.scores[p]}</td>`}<td>${dec2(sum.mpr)}</td><td>${sum.best}</td></tr>`;
+      ${legs ? `<td>${s.legsWon[p]}</td>` : ''}${g.config.mode === 'sans' ? '' : `<td>${s.scores[p]}</td>`}${g.config.players[p] === shown ? '<td colspan="2" class="dim">voir au-dessus</td>' : `<td>${dec2(sum.mpr)}</td><td>${sum.best}</td>`}</tr>`;
   }).join('');
   return `<table class="score-table rank-table ck-table"><thead><tr><th>Place · joueur</th>${legs ? '<th>Man.</th>' : ''}${g.config.mode === 'sans' ? '' : '<th>Pts</th>'}<th>MPR</th><th>Meil.</th></tr></thead><tbody>${rows}</tbody></table>
     <p class="note">${legs ? 'Man. = manches gagnées · ' : ''}${g.config.mode === 'sans' ? '' : 'Pts = points de la dernière manche · '}MPR = marques par volée de 3 fléchettes · Meil. = meilleure volée, en marques.</p>`;
@@ -260,14 +260,16 @@ export function cricketDetail(arg) {
     : `<button type="button" class="btn danger" data-act="ckd-del" data-arg="${esc(id)}">${ico('trash')} SUPPRIMER LA PARTIE</button>`;
   // Lot C2 (0.27.3) : le résumé du joueur est en haut ; classement, tableau final et volées sont dessous, repliés.
   const winnerId = !g.abandoned && s.status === 'finished' ? g.config.players[s.winner] : null;
+  const shown = tilesPlayer(g, { cricket: true, winnerId }); // ses chiffres ne sont pas répétés dans le classement
+  const solo = g.config.players.length === 1; // « n volées » est déjà dans l'en-tête du résumé
   const sub = `${CK_MODE_LABEL[g.config.mode]}${g.config.legsToWin > 1 ? ` · ${g.config.legsToWin} manches` : ''}`;
   return `<div class="screen spx rs">${topBar('Cricket', backFrom('#/historique'))}
     <div class="pad">
       ${resumeHtml(g, { cricket: true, winnerId, sub })}
       <div class="sec"><span>Détail</span></div>
-      ${detailFold(`rs-ck-rang-${id}`, 'Classement', winnerId ? `${esc(playerById(winnerId).name)} gagne` : g.abandoned ? 'abandonnée' : 'en cours', standingsTable(g, s))}
+      ${detailFold(`rs-ck-rang-${id}`, 'Classement', winnerId ? `${playerById(winnerId).name} gagne` : g.abandoned ? 'abandonnée' : 'en cours', standingsTable(g, s, shown))}
       ${detailFold(`rs-ck-tab-${id}`, 'Tableau final', '', finalBoard(g, s))}
-      ${detailFold(`rs-ck-vol-${id}`, 'Volées', plural(s.visits.length, 'volée', 'volées'), `<ul class="ckvis">${vis}</ul>
+      ${detailFold(`rs-ck-vol-${id}`, 'Volées', solo ? '' : plural(s.visits.length, 'volée', 'volées'), `<ul class="ckvis">${vis}</ul>
       <p class="note">Chiffre à droite : marques de la volée (celles qui ferment et celles qui rapportent des points).</p>`)}
       <div style="margin-top:22px">${confirm}</div>
     </div></div>`;

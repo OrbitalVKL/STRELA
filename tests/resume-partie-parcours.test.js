@@ -32,6 +32,7 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     await createPlayer(page, 'Patrick');
     await createPlayer(page, 'Gilles');
     await createPlayer(page, 'Zoé');
+    await createPlayer(page, 'L\'Ours');
     await newGame(page, ['Patrick', 'Gilles'], { startScore: 301 });
     await throwDarts(page, 'T20 T20 D10'); await validate(page);
     await throwDarts(page, 'S1 S1 S1'); await validate(page);
@@ -47,6 +48,7 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     const tpl = db.games.find(g => g.config.game !== 'cricket');
     const [pid, gid] = tpl.config.players;
     const zoe = db.players.find(p => p.name === 'Zoé').id;
+    const ours = db.players.find(p => p.name === 'L\'Ours').id;
     const now = Date.now();
     const x01 = (id, at, text, over = {}, cfg = {}) => {
       const darts = ds(text);
@@ -82,12 +84,14 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.match(await tileText(page, 'bestVisit'), /MEILLEURE VOLÉE 180 ▲ \+23,5 · mieux habitude 156,5/i); // (180 + 133) / 2
     assert.match(await tileText(page, 'doubleHitRate'), /17 % ▲ \+11,1 pts · mieux habitude 6 %/i);        // (0 + 1/9) / 2 = 5,6 %
     assert.match(await tileText(page, 'tripleRate'), /67 % ▲ \+25 pts · mieux habitude 42 %/i);            // 4 sur 6 ; habitude (50 % + 33,3 %) / 2 = 41,7 %
-    assert.match(await tileText(page, 'dartsToFinish'), /6,0 ▼ −3,0 · mieux habitude 9,0/i);               // H2 seule : 9 ; moins = mieux
+    assert.match(await tileText(page, 'dartsToFinish'), / 6 ▼ −3 · mieux habitude 9$/i);                       // H2 seule : 9 ; moins = mieux ; entier sans décimale
     assert.equal(await page.locator('.rs .ktile[data-k="dartsToFinish"] .ksrc').count(), 0, 'pas de fiche pour cette tuile');
     assert.match(await page.getAttribute('.rs .ktile[data-k="average"]', 'href'), new RegExp(`^#/indicateur/p/${pid}/average$`));
     assert.match(await page.innerText('.rs-prog'), /Belle progression\. En progrès sur la moyenne, ta plus forte volée, les doubles et les triples|En progrès sur/);
     assert.ok(await page.locator('.rs-heat svg').count(), 'carte de chaleur de la partie');
-    assert.match(await page.innerText('.rs-leg'), /6 fléchettes sur cette partie/);
+    assert.doesNotMatch(await page.innerText('.rs-leg'), /sur cette partie/, 'les 6 fléchettes sont dans la tuile « pour finir » : pas répétées');
+    assert.equal(await page.locator('.rs-nm .rs-star').count(), 1, 'étoile de victoire');
+    assert.equal(await page.locator('.rs-nm .nm .rs-star').count(), 0, 'étoile hors de l\'ellipse du nom');
     // tuile → fiche indicateur
     await page.click('.rs .ktile[data-k="average"]');
     await page.waitForSelector('.kfiche');
@@ -110,6 +114,11 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.match(await page.innerText('[data-fold="rs-i-habitude"] .infobox'), /parties précédentes/);
     text = await body(page);
     for (const l of labels) assert.equal(count(text, l), 1, `« ${l} » une seule fois (tout ouvert)`);
+    // Les valeurs aussi : 150,5 (moyenne), 180 (meilleure volée) et « 2 volées » une seule fois ; « Tour par tour » une seule fois.
+    assert.equal(count(text, '150,5'), 1, 'moyenne : tuile seulement, « voir au-dessus » dans Les joueurs');
+    assert.equal(count(text, '2 volées'), 1, '« n volées » une fois');
+    assert.equal(count(text, 'tour par tour'), 1, 'un seul titre « Tour par tour »');
+    assert.match(await page.innerText('[data-fold^="rs-joueurs"] .score-table'), /voir au-dessus/);
     const cells = await page.$$eval('.lt td.c:not(.none)', tds => tds.map(td => td.getAttribute('aria-label')));
     assert.equal(cells.length, 3, '2 volées de Patrick, 1 de Gilles');
     assert.match(cells[0], /T20, T20, T20 : 180/);
@@ -131,6 +140,10 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.equal(await page.locator('.rs-prog').count(), 0);
     assert.match(await tileText(page, 'dartsToFinish'), /—/);
     assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. 120,0 /);
+    // H4 (abandonnée, après les autres) : une habitude existe mais aucune flèche « mieux / moins bien »
+    await open(page, '#/partie/g-h4');
+    assert.match(await tileText(page, 'average'), /habitude \d/);
+    assert.doesNotMatch(await tileText(page, 'average'), /▲|▼|mieux|moins bien/, 'abandonnée : pas de flèche');
 
     // ---- première partie de Zoé : pas encore d'habitude
     await open(page, '#/partie/g-z');
@@ -156,9 +169,10 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.match(await page.innerText('.rs-out'), /Victoire contre\s+Gilles/);
     assert.equal(await page.locator('.rs .ktile').count(), 5);
     assert.match(await tileText(page, 'mpr'), /MPR 7,88 ▲ \+1,88 · mieux habitude 6,00/);
-    assert.match(await tileText(page, 'marks'), /21 ▲ \+9,0 · mieux habitude 12,0/);
+    assert.match(await tileText(page, 'marks'), /21 ▲ \+9 · mieux habitude 12$/);
     assert.match(await tileText(page, 'ckBestVisit'), /9 comme d'habitude habitude 9,0/i);
-    assert.match(await tileText(page, 'dartsToFinish'), /8,0 .*pas encore d'habitude/i);
+    assert.match(await tileText(page, 'dartsToFinish'), /8 .*pas encore d'habitude/i);
+    assert.match(await page.innerText('.rs-date'), /^\d{2}\/\d{2} \d{2}:\d{2}/, 'date du Cricket : jj/mm HH:MM');
     assert.match(await tileText(page, 'ckWon'), /Gagnée/);
     assert.equal(await page.locator('.rs [data-fold^="rs-ck-vol"] .fold-body').isHidden(), true, 'volées repliées');
     await page.click('.rs [data-fold^="rs-ck-vol"] [data-act="sx-fold"]');
@@ -166,9 +180,48 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     text = await body(page);
     // « Marques » est un mot courant (légendes du tableau) : seuls les libellés propres à une tuile sont comptés.
     for (const l of ['mpr', 'ckBestVisit', 'dartsToFinish'].map(label)) assert.equal(count(text, l), 1, `Cricket : « ${l} » une fois`);
+    await page.click('.rs [data-fold^="rs-ck-rang"] [data-act="sx-fold"]');
+    text = await body(page);
+    assert.equal(count(text, '7,88'), 1, 'MPR : tuile seulement (Classement ouvert : « voir au-dessus »)');
+    assert.match(await page.innerText('.rs [data-fold^="rs-ck-rang"] .score-table'), /voir au-dessus/);
     await open(page, '#/cricket/partie/c-0');
     assert.match(await page.innerText('.rs-out'), /Partie abandonnée/);
     assert.equal(await page.locator('.rs-prog').count(), 0);
+
+    // ---- nom du gagnant : une seule fois échappé (« L'Ours »), Cricket
+    await put(page, 'games', ck('c-ours', now - 7200e3, 'T20 T19 T18 0 0 0 T17 T16 T15 0 0 0 S25 D25', { config: { game: 'cricket', players: [ours, pid], mode: 'sans', legsToWin: 1 } }));
+    // ---- Cricket en 2 manches : mêmes 21 marques par manche, aucune comparaison avec les parties en une manche
+    const two = 'T20 T19 T18 0 0 0 T17 T16 T15 0 0 0 S25 D25 0 0 0 T20 T19 T18 0 0 0 T17 T16 T15 0 0 0 S25 D25';
+    await put(page, 'games', ck('c-2m', now - 900e3, two, { config: { game: 'cricket', players: [pid, gid], mode: 'sans', legsToWin: 2 } }));
+    // ---- solo : « n volées » une fois ; joueur distant : tuiles sans lien
+    const dist = { ...db.players.find(p => p.id === gid), id: 'p-dist', name: 'Distant', remote: true };
+    await put(page, 'players', dist);
+    await put(page, 'games', x01('g-solo', now - 9 * 3600e3, 'T20 T20 T20 S1 S1 S1', {}, { players: [pid] }));
+    await put(page, 'games', x01('g-dist', now - 10 * 3600e3, 'T20 T20 T20 S1 S1 S1 T20 S11 D25', {}, { players: [pid, 'p-dist'] }));
+    await reload(page);
+    await settle(page);
+    await open(page, '#/cricket/partie/c-ours');
+    assert.match(await page.innerText('.rs-out'), /Défaite · gagnée par\s+L'Ours/);
+    assert.equal(await page.locator('[data-fold^="rs-ck-rang"] .fsm').innerText(), 'L\'Ours gagne', 'nom du gagnant échappé une seule fois');
+    await open(page, '#/cricket/partie/c-2m');
+    assert.match(await tileText(page, 'marks'), /21 .*pas encore d'habitude/i, 'par manche : 21, pas 42');
+    assert.doesNotMatch(await tileText(page, 'marks'), /▲|▼/, '1 et 2 manches ne se comparent pas');
+    assert.match(await tileText(page, 'dartsToFinish'), /8 .*pas encore d'habitude/i);
+    await open(page, '#/partie/g-solo');
+    assert.equal(await page.locator('.rs-p').count(), 0, 'solo : pas de sélecteur');
+    text = await body(page);
+    assert.equal(count(text, '2 volées'), 1, 'solo : « 2 volées » une fois (replié)');
+    await page.click('.rs [data-fold^="rs-tour"] [data-act="sx-fold"]');
+    text = await body(page);
+    assert.equal(count(text, '2 volées'), 1, 'solo : « 2 volées » une fois (ouvert)');
+    assert.equal(count(text, 'tour par tour'), 1);
+    await open(page, '#/partie/g-dist');
+    await page.click('.rs-p[data-arg="g-dist|p-dist"]');
+    await page.waitForSelector('.rs-head');
+    assert.match(await page.innerText('.rs-head'), /DISTANT/i);
+    assert.equal(await page.$eval('.rs .ktile[data-k="average"]', e => e.tagName), 'DIV', 'joueur distant : tuile sans lien');
+    await open(page, '#/partie/g-g');
+    assert.equal(await page.$eval('.rs .ktile[data-k="average"]', e => e.tagName), 'A', 'joueur connu : tuile avec fiche');
 
     // ---- ami : sa partie (lecture seule), sa séance d'entraînement (lecture seule), chemin depuis Stats
     const FR = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -187,7 +240,7 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     await page.click('[data-block="derniere"] .spx-r >> nth=0');
     await page.waitForSelector('.rs .ktile');
     assert.match(page.url(), /#\/partie\/g-ami$/);
-    assert.match(await page.innerText('.rs-head'), /MATHILDE|GILLES/i);
+    assert.match(await page.innerText('.rs-head'), /MATHILDE/i, 'joueur choisi dans Stats : le résumé s\'ouvre sur lui');
     assert.equal(await page.locator('[data-act="del-game"]').count(), 0, 'partie reçue : pas de suppression');
     await page.click('.rs [data-fold^="rs-verres"] [data-act="sx-fold"]');
     assert.equal(await page.locator('[data-act="gdrink-plus"], [data-act="gdrink-minus"]').count(), 0, 'partie reçue : pas de verres à corriger');

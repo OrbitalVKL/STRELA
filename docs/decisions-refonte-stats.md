@@ -71,3 +71,24 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   première partie de la séance.
 - **Un seul format de date** dans l'écran : « jj/mm » (« 07/12 21:18 » quand l'heure compte, « Lun. 07/12 » pour une séance).
 - Onglets des écrans de stats : « Stats · Classement · Honneur » (l'onglet « Profil » et « Joueur » devient « Stats »).
+
+## Lot C2 (0.27.3) — résumé d'une partie : décisions de la revue (09/12/2026)
+- **Cricket par manche** : « Marques » = marques ÷ manches jouées (au moins une volée du joueur) ; « Fléchettes pour finir » = moyenne
+  des fléchettes du joueur dans les manches qu'il a gagnées (même sans gagner la partie, comme au X01). Les deux ne se comparent
+  qu'aux parties de même mode et de même `legsToWin` : 42 marques en 2 manches ≠ « mieux » que 21 en une. MPR et meilleure volée
+  n'en dépendent pas (déjà par fléchette ou par volée).
+- **Chiffre une seule fois** : la légende de la carte de chaleur tait le nombre de fléchettes quand la tuile « Fléchettes pour
+  finir » le montre (valeur = fléchettes lancées) ; dans « Les joueurs » (X01) et « Classement » (Cricket), le joueur des tuiles a
+  « voir au-dessus » à la place de ses moyenne / meilleure volée / MPR (colonnes X01 : Man., Fl., Moy., Meil., pour fusionner Moy.
+  et Meil.) ; en solo, « n volées » reste dans l'en-tête du résumé, pas dans le bloc replié ; un seul titre « Tour par tour »
+  (l'explication du (i) devient une phrase sous le bloc ouvert).
+- **Tuile sans fiche** : si le joueur n'est pas dans `statsPlayers()` (distant, supprimé, inconnu), la tuile est un `div`, sans lien.
+- **Cache** : `engine/resume.js` garde un `playerStats` par (partie, joueur) dans un `WeakMap`, refait si les fléchettes, la
+  config, l'abandon ou les volées validées changent ; mêmes valeurs qu'avant.
+- **Joueur par défaut** : choix de l'écran (sélecteur) > joueur choisi dans Stats (ami compris) ou joueur du badge, s'il a joué la
+  partie > profil principal > gagnant > premier. Limite : le joueur choisi dans Stats reste « le contexte » tant qu'on ne
+  recharge pas l'appli.
+- **Joueur autre que le profil principal** : phrase de progression à la 3e personne (« sa plus forte volée », « son habitude »).
+- **Partie abandonnée** : valeurs et habitude affichées, jamais de flèche « mieux / moins bien ».
+- Détails : « Fléchettes pour finir » sans décimale quand entier (8, pas 8,0) ; étoile de victoire hors de l'ellipse du nom ; date
+  du Cricket « jj/mm HH:MM » ; nom du gagnant du Classement Cricket n'est plus échappé deux fois (« L'Ours »).

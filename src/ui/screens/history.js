@@ -14,7 +14,7 @@ import { drinksTimeline, drinkTally, drinksText, addTally } from '../../engine/a
 import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount } from '../drinks.js';
 import { sheetSection } from './printsheet.js';
 import { go, refresh, backFrom } from '../nav.js';
-import { resumeHtml, actions as resumeActions } from './resume.js';
+import { resumeHtml, tilesPlayer, actions as resumeActions } from './resume.js';
 import { detailFold, openFold } from '../statsui.js';
 
 const dl = d => { const f = formatDart(d); return f.replace(/^S/, ''); };
@@ -59,9 +59,11 @@ export function historyDetail(arg) {
   if (revealRow && openRow && openRow.startsWith(`${id}|`)) openFold(`rs-tour-${id}`);
   const sub = `${g.config.startScore} · ${OUT_LABEL[g.config.outMode]}${g.config.legsToWin > 1 ? ` · premier à ${g.config.legsToWin} manches` : ''}`;
   const resume = resumeHtml(g, { winnerId: w, sub });
-  const table = `<table class="score-table"><thead><tr><th>Joueur</th><th>Man.</th><th>Moy.</th><th>Fl.</th><th>Meil.</th></tr></thead><tbody>
+  // Les chiffres du joueur des tuiles ne sont pas répétés ici (moyenne et meilleure volée : « voir au-dessus »).
+  const shown = tilesPlayer(g, { winnerId: w });
+  const table = `<table class="score-table"><thead><tr><th>Joueur</th><th>Man.</th><th>Fl.</th><th>Moy.</th><th>Meil.</th></tr></thead><tbody>
     ${players.map((p, i) => { const sum = playerSummary(s, i); return `<tr${w === p.id ? ' class="win"' : ''}><td><div class="pl">${avatarHtml(p, 28)}<span class="nm">${esc(p.name)}</span></div></td>
-      <td>${s.legsWon[i]}</td><td>${avg(sum.average)}</td><td>${sum.darts}</td><td>${sum.best}</td></tr>`; }).join('')}
+      <td>${s.legsWon[i]}</td><td>${sum.darts}</td>${p.id === shown ? '<td colspan="2" class="dim">voir au-dessus</td>' : `<td>${avg(sum.average)}</td><td>${sum.best}</td>`}</tr>`; }).join('')}
     </tbody></table>`;
   const del = g.owner ? `<p class="note">${esc(receivedNote(g))}</p>` : askDetail === id
     ? `<div class="confirm" role="alert" data-reveal><p class="alert-h">SUPPRIMER CETTE PARTIE ?</p>
@@ -83,10 +85,12 @@ export function historyDetail(arg) {
     ${g.owner ? '' : drinkSizeSeg()}<ul class="drinks">${drinkRows}</ul>`;
   const tally = drinkTally(...g.config.players.map(pid => g.drinks && g.drinks[pid]));
   const nv = s.visits.length;
+  // En solo, « n volées » est déjà dans l'en-tête du résumé : le bloc replié ne le répète pas.
+  const solo = players.length === 1;
   return `<div class="screen spx rs">${topBar(`Partie · ${g.config.startScore}`, backFrom('#/historique'))}
     <div class="pad">${resume}
       <div class="sec"><span>Détail</span></div>
-      ${detailFold(`rs-tour-${id}`, 'Tour par tour', `${nv} volée${nv > 1 ? 's' : ''}${g.abandoned ? ' · abandonnée' : ''}`, gameLog(g, s, { abandoned: g.abandoned }))}
+      ${detailFold(`rs-tour-${id}`, 'Tour par tour', solo ? '' : `${nv} volée${nv > 1 ? 's' : ''}${g.abandoned ? ' · abandonnée' : ''}`, gameLog(g, s, { abandoned: g.abandoned, title: false }))}
       ${detailFold(`rs-joueurs-${id}`, 'Les joueurs', `${players.length} joueur${players.length > 1 ? 's' : ''}`, table)}
       ${detailFold(`rs-verres-${id}`, 'Verres', tally.units ? drinksText(tally) : 'aucun', drinks)}
       <div style="margin-top:22px">${sheetSection(g)}</div>
@@ -128,7 +132,7 @@ function detail(g, s, t, players) {
  *   reverse : manche en cours d'abord (panneau du jeu) ; details : fléchettes de la case touchée sous le tableau
  *   (le panneau du jeu les montre sur sa cible, au-dessus).
  */
-export function gameLog(g, s, { live = false, abandoned = false, reverse = false, details = true } = {}) {
+export function gameLog(g, s, { live = false, abandoned = false, reverse = false, details = true, title = true } = {}) {
   const players = g.config.players.map(playerById);
   const timeline = drinksTimeline(s, g.drinks, g.config.players, g.drinksBefore, beforeTallies(g)); // lot 7.1 : verres dans le tableau ; 0.11.2 : verres et pintes
   const defis = defiMap(g, s, live); // lot 7.8 : défi de chaque volée et son résultat
@@ -146,6 +150,8 @@ export function gameLog(g, s, { live = false, abandoned = false, reverse = false
     return `<div class="leg-h"><b>MANCHE ${l.number}</b><span>${info}</span></div>${table}`;
   }).join('');
   // Version 0.8.1 : l'explication est derrière le (i) du titre.
+  // `title: false` (détail d'une partie) : le bloc replié porte déjà le titre « Tour par tour » ; l'explication reste, sans titre répété.
+  if (!title) return `<div class="pad"><p class="note">Chaque case : les fléchettes du tour, le total de la volée en gros, le reste après la volée en petit. Touchez une case pour voir ses fléchettes sur la cible${details ? '' : ' au-dessus'}.</p></div>${legs}`;
   return `<div class="pad">${infoSec('Tour par tour', 'log')}${infoBox('log', `Chaque case : les fléchettes du tour, le total de la volée en gros, le reste après la volée en petit${g.drinks || g.drinksBefore ? ', les verres du joueur jusque-là (encadrés : pris pendant ce tour)' : ''}${g.drinksBefore ? ' — soirée comprise' : ''}${g.defis ? ' ; une volée avec un défi le rappelle en bas de sa case, avec une étoile rouge pleine s\'il est réussi, grise et vide s\'il est raté' : ''}${live ? ' ; la ligne en inverse est le tour en cours' : ''}. Touchez une case pour voir ses fléchettes sur la cible${details ? '' : ' au-dessus'}.`)}</div>${legs}`;
 }
 

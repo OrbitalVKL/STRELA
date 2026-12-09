@@ -2718,7 +2718,9 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .rs-head { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .rs-id { min-width: 0; display: grid; gap: 3px; }
 .rs-id .nm { font-size: 22px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-.rs-star { color: var(--red-text); }
+.rs-nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rs-nm .nm { min-width: 0; }
+.rs-star { flex: none; color: var(--red-text); }
 .rs-star .ico { width: 18px; height: 18px; vertical-align: -2px; }
 .rs-date { font-size: 11.5px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
 .rs-out { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
