@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ds, cfg, winLeg } from './helpers.js';
-import { comparePlayers, gapText, COMPARE_FAMILIES } from '../src/engine/compare.js';
+import { comparePlayers, gapText, duelOf, makeRow, COMPARE_FAMILIES } from '../src/engine/compare.js';
+import { finishLegs } from '../src/engine/resume.js';
 import { playerStats } from '../src/engine/stats.js';
 import { x01Indicators, x01Sources } from '../src/engine/indicators.js';
 import { label } from '../src/engine/glossary.js';
@@ -24,17 +25,17 @@ const row = (res, key) => res.families.flatMap(f => f.rows).find(r => r.key === 
 test('les familles suivent la spécification et les libellés viennent du glossaire', () => {
   assert.deepEqual(COMPARE_FAMILIES.map(f => f.key), ['score', 'finish', 'precision', 'busts', 'records', 'results', 'cricket']);
   const flat = COMPARE_FAMILIES.flatMap(f => f.rows);
-  assert.equal(flat.length, 19);
+  assert.equal(flat.length, 18, 'le nombre de parties n\'est plus un critère (déjà dans les cases joueur)');
+  assert.ok(!flat.some(r => r.key === 'played'));
   for (const r of flat) assert.equal(r.label, label(r.key));
   assert.equal(flat.find(r => r.key === 'offRate').dir, -1);
-  assert.equal(flat.find(r => r.key === 'played').dir, 0);
 });
 
 test('gagnant selon le sens, écart, score et critères décidés', () => {
   const r = comparePlayers({ games: [g1, g2, g3], a: 'A', b: 'B' });
   const avg = row(r, 'average');
   assert.equal(avg.winner, 'a');
-  assert.ok(Math.abs(avg.gap - Math.abs(avg.a - avg.b)) < 1e-12);
+  assert.ok(Math.abs(avg.gap - Math.abs(Math.round(avg.a * 10) - Math.round(avg.b * 10)) / 10) < 1e-12, 'écart sur les valeurs arrondies');
   assert.equal(avg.dir, 1);
   assert.equal(avg.fmt, 'dec1');
   // B perd plus d'ailleurs : sens ↓ (plus bas = mieux)
@@ -80,12 +81,6 @@ test('égalité : pas de gagnant ; sens 0 : jamais de gagnant', () => {
   assert.ok(r.families.flatMap(f => f.rows).every(x => x.winner === null));
   assert.equal(r.decided, 0);
   assert.deepEqual(r.score, [0, 0]);
-  const r2 = comparePlayers({ games: [g1, g2, g3], a: 'A', b: 'B' });
-  const played = row(r2, 'played');
-    assert.equal(played.winner, null);
-  const eq = comparePlayers({ games: [g1, g2], a: 'A', b: 'B' });
-  assert.equal(row(eq, 'played').a, 2);
-  assert.equal(row(eq, 'played').winner, null);
 });
 
 test('ligne omise quand les deux valeurs manquent, famille omise quand vide', () => {
@@ -146,7 +141,7 @@ test('Cricket : famille présente seulement si l\'un en a joué ; départ « cri
   assert.equal(row(r, 'mpr').winner, 'a');
   assert.equal(row(r, 'ckBestVisit').a, 9);
   const only = comparePlayers({ games: [g1], ckGames: [ck1], a: 'A', b: 'B', start: 'cricket' });
-  assert.deepEqual(only.families.map(x => x.key), ['results', 'cricket']);
+  assert.deepEqual(only.families.map(x => x.key), ['cricket']);
   assert.equal(only.a.x01Played, 0);
   // un seul des deux a joué au Cricket : famille gardée
   const ckC = { ...ck1, id: 'c2', config: { ...ck1.config, players: ['A', 'C'] } };
@@ -193,8 +188,8 @@ test('mêmes valeurs que playerStats et x01Indicators sur les mêmes parties', (
   assert.equal(row(r, 'checkoutRate').a, st.checkoutRate);
   assert.equal(row(r, 'tripleRate').a, st.tripleRate);
   assert.equal(row(r, 'doubleHitRate').a, st.doubleHitRate);
-  assert.equal(row(r, 'tonsPerGame').a, (st.ton + st.ton40 + st.max) / st.played);
-  assert.equal(row(r, 'bustsPerGame').a, st.busts / st.played);
+  assert.equal(row(r, 'tonsPerGame').a, ind.tons / ind.played);
+  assert.equal(row(r, 'bustsPerGame').a, ind.bustsPerGame);
   assert.equal(row(r, 'bestVisit').a, ind.bestVisit.value);
   assert.equal(row(r, 'bestAverage').a, ind.bestAverage.value);
   assert.equal(row(r, 'bestFinish').a, ind.bestFinish.value);
@@ -206,7 +201,58 @@ test('mêmes valeurs que playerStats et x01Indicators sur les mêmes parties', (
 test('gapText : décimal, pourcentage (en points), entier, sans gagnant', () => {
   assert.equal(gapText({ winner: 'a', gap: 6.14, fmt: 'dec1' }, 'Michel', 'Guillaume'), 'M. +6,1');
   assert.equal(gapText({ winner: 'b', gap: 0.09, fmt: 'pct' }, 'Michel', 'Guillaume'), 'G. +9 pts');
+  assert.equal(gapText({ winner: 'a', gap: 0.01, fmt: 'pct' }, 'Michel', 'Guillaume'), 'M. +1 pt', 'singulier');
   assert.equal(gapText({ winner: 'a', gap: 12, fmt: 'int' }, 'Michel', 'Guillaume'), 'M. +12');
   assert.equal(gapText({ winner: null, gap: 3, fmt: 'int' }, 'Michel', 'Guillaume'), '');
   assert.equal(gapText({ winner: 'a', gap: 1.5, fmt: 'dec1' }, 'Marc', 'Michel'), 'Mar +1,5', 'même initiale : trois lettres');
+});
+
+// ------------------------------------------------------------------ relecture du 09/12
+test('2. le duel suit le filtre de départ : parties de 301 seulement, départ 501 → pas de duel ; départ « cricket » → pas de duel', () => {
+  assert.ok(comparePlayers({ games: [g1, g2, g3], a: 'A', b: 'B', start: 301 }).duel);
+  assert.equal(comparePlayers({ games: [g1, g2, g3], a: 'A', b: 'B', start: 501 }).duel, null);
+  assert.equal(comparePlayers({ games: [g1, g2, g3], ckGames: [ck1], a: 'A', b: 'B', start: 'cricket' }).duel, null);
+  assert.equal(duelOf([g1, g2, g3], 'A', 'B', 301).games.length, 3);
+  assert.equal(duelOf([g1, g2, g3], 'A', 'B', 501), null);
+});
+
+test('4. courbe d\'un ami : le point ouvre la partie, pas une soirée', () => {
+  const s1 = x01('s1', 1000, 'T20 T20 T20  S20 S20 S20', 0);
+  s1.soiree = 'soirée-x';
+  const solo2 = { id: 's2', startedAt: 1000 + 86400000 * 3, config: cfg({ startScore: 301, players: ['A', 'C'] }), darts: ds('T20 T20 T20  S1 S1 S1'), abandoned: false };
+  const mine = comparePlayers({ games: [s1, solo2], a: 'A', b: 'B', friendA: true });
+  assert.ok(mine.curve.a.every(p => p.href.startsWith('#/partie/')), 'ami : jamais #/soiree/');
+  const loc = comparePlayers({ games: [s1], a: 'A', b: 'B' });
+  assert.match(loc.curve.a[0].href, /^#\/(soiree|partie)\//);
+  assert.ok(comparePlayers({ games: [s1], a: 'A', b: 'B', friendB: true }).curve.b.every(p => p.href.startsWith('#/partie/')));
+});
+
+test('arrondi : égalité et gagnant décidés sur la valeur affichée', () => {
+  assert.equal(makeRow({ fmt: 'dec1', dir: 1 }, 40.04, 40.01).winner, null, '40,0 et 40,0');
+  const w = makeRow({ fmt: 'dec1', dir: 1 }, 40.06, 40.04);
+  assert.equal(w.winner, 'a', '40,1 contre 40,0 : l\'écart affiché est 0,1');
+  assert.ok(Math.abs(w.gap - 0.1) < 1e-12, 'écart sur les valeurs arrondies, pas 0,02');
+  assert.equal(makeRow({ fmt: 'pct', dir: 1 }, 0.4204, 0.4249).winner, null, '42 % et 42 %');
+  const p = makeRow({ fmt: 'pct', dir: -1 }, 0.43, 0.4249);
+  assert.equal(p.winner, 'b');
+  assert.ok(Math.abs(p.gap - 0.01) < 1e-12);
+  assert.equal(makeRow({ fmt: 'int', dir: 1 }, 100, 100).winner, null);
+});
+
+test('fléchettes pour finir : total des manches gagnées ÷ manches gagnées (pas une moyenne de moyennes)', () => {
+  // Partie 1 : A gagne 2 manches (meilleure des 3) ; partie 2 : A gagne une manche, plus lentement.
+  const c1 = cfg({ startScore: 301, players: ['A', 'B'], legsToWin: 2 });
+  let d1 = winLeg(c1, ds('T20 T20 T20 0 0 0'), 0);
+  d1 = winLeg(c1, d1, 0);
+  const p1 = { id: 'd1', startedAt: 1, config: c1, darts: d1, abandoned: false };
+  const c2 = cfg({ startScore: 301, players: ['A', 'B'] });
+  const p2 = { id: 'd2', startedAt: 2, config: c2, darts: winLeg(c2, ds('S1 S1 S1 0 0 0 S1 S1 S1 0 0 0'), 0), abandoned: false };
+  const f1 = finishLegs(p1, 'A'), f2 = finishLegs(p2, 'A');
+  assert.equal(f1.legs, 2);
+  assert.equal(f2.legs, 1);
+  const pooled = (f1.darts + f2.darts) / (f1.legs + f2.legs);
+  const meanOfMeans = (f1.darts / f1.legs + f2.darts) / 2;
+  assert.notEqual(pooled, meanOfMeans, 'prémisse : les deux calculs diffèrent');
+  const r = comparePlayers({ games: [p1, p2], a: 'A', b: 'B', start: 301 });
+  assert.equal(row(r, 'dartsToFinish').a, pooled);
 });

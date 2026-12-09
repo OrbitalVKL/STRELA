@@ -2,6 +2,7 @@
 // difficiles à provoquer. Les états de jeu sont fabriqués avec le vrai moteur ; l'annonce « À TOI » et la loupe,
 // qui ne durent qu'un instant, restent figées jusqu'à la prochaine touche. Tout est en mémoire (données fictives de
 // maquette.js) : la base du téléphone n'est jamais ouverte. Chargé seulement avec ?maquette (import dynamique).
+import { presetCompare } from './compare.js';
 import { store, startGame, freshUi, currentState, deletePlayer, startCricket, freshCkUi, mergeFriend } from '../store.js';
 import { resetMock, ensureExtraPlayers, givePhoto, SAMPLE_PHOTO, SAMPLE_SIZE } from '../maquette.js';
 import { openCrop, PHOTO_ERRORS } from './photo.js';
@@ -823,6 +824,9 @@ export const SCENES = {
   secours: () => '#/secours',
   'stats-vide': () => { const p = store.players.find(q => q.id === 'p5'); store.games = store.games.filter(g => !g.config.players.includes('p5')); return p ? '#/stats/parties/p5' : '#/stats'; },
   'face-vide': () => { store.games = store.games.filter(g => !(g.config.players.includes('p1') && g.config.players.includes('p4'))); return '#/stats/comparer/p1/p4'; },
+  // Comparer (0.31.0) : feuille de choix ouverte ; toutes les familles ouvertes.
+  'comparer-feuille': () => { store.settings.compare = { a: 'p1', b: 'p2', together: false }; presetCompare({ sheet: 'b', seeded: true }); return '#/stats/comparer'; },
+  'comparer-ouvert': () => { store.settings.compare = { a: 'p1', b: 'p2', together: false }; presetCompare({ seeded: true, open: true }); return '#/stats/comparer'; },
   'nouvelle-archives': () => { store.current = null; store.setupDraft = null; store.players.forEach(p => { p.archived = true; }); return '#/nouvelle'; },
   'base-inaccessible': () => { mockIssue({ openCode: 'OPEN', error: 'base indisponible (UnknownError)' }); return '#/'; },
   'base-recente': () => { mockIssue({ openCode: 'NEWER', error: 'base plus récente que l\'appli' }); return '#/'; },
@@ -1050,6 +1054,8 @@ export function sommaire() {
       ${H('#/stats/parties/p1', '9 · Stats joueur')}
       ${H('#/stats/comparer/p1/p2', '9 · Comparer', 'Guillaume contre Mathilde')}
       ${H('#/stats/comparer/p3/p1', '9 · Comparer', 'à 3 et 4 joueurs')}
+      ${L('comparer-feuille', '9 · Comparer : choisir le joueur', 'feuille ouverte')}
+      ${L('comparer-ouvert', '9 · Comparer : toutes les familles', 'blocs ouverts')}
       ${H('#/reglages', '10 · Réglages')}
       ${L('reglages-apk', '10 · Réglages de l\'appli Android', 'mise à jour, désinstallation')}
       ${L('maj-disponible', '1 · Accueil : mise à jour disponible', 'repère discret')}

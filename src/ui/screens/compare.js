@@ -8,8 +8,8 @@ import { store, playerById, allGames, allCkGames, profilePlayer, saveSetting } f
 import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../dom.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
 import { go, backFrom, refresh } from '../nav.js';
-import { comparePlayers, gapText } from '../../engine/compare.js';
-import { applyFilters } from '../../engine/statsfilter.js';
+import { comparePlayers, gapText, duelOf, COMPARE_FAMILIES } from '../../engine/compare.js';
+import { applyFilters, activeCount } from '../../engine/statsfilter.js';
 import { faceToFace, isShell } from '../../engine/stats.js';
 import { isDeletedId } from '../../engine/players.js';
 import { shortLabel, defOf } from '../../engine/glossary.js';
@@ -28,6 +28,8 @@ function baseGames() {
 }
 const countOf = (base, id) => [...base.games, ...base.ckGames].filter(g => g.config.players.includes(id)).length;
 const together = (base, a, b) => [...base.games, ...base.ckGames].filter(g => g.config.players.includes(a) && g.config.players.includes(b)).length;
+/** Parties terminées ensemble, comme le duel direct (X01, même départ filtré pour chacun). */
+const duelCount = (base, a, b) => { const d = duelOf(base.games, a, b, currentFilters().start); return d ? d.games.length : 0; };
 
 /** Le joueur avec qui `a` a le plus de parties communes (toutes parties, toute période), sinon le premier autre. */
 function bestPartner(a, ids) {
@@ -105,7 +107,7 @@ function familyHtml(fam, names, colors, startLabel, pa, pb) {
   const key = `cmp-${fam.key}`;
   const defs = fam.rows.map(r => `<b>${esc(r.label)}</b> : ${esc(defOf(r.key))}`).join(' ');
   const info = infoToggle(`cmp-i-${fam.key}`, `${defs} L'écart sous chaque ligne est celui du meilleur (« M. +6,1 »). Une égalité, ou un chiffre qui ne dit ni mieux ni moins bien, ne compte pas dans le verdict.`, { title: fam.title });
-  const head = `<div class="cmp-fhead"><span>Critères gagnés <b class="cmp-sq" style="--c:${colors.a}"></b> <b>${fam.score[0]}</b> – <b>${fam.score[1]}</b> <b class="cmp-sq cmp-sqb" style="--c:${colors.b}"></b></span>${info.btn}</div>${info.body}`;
+  const head = info.wrap(`<div class="cmp-fhead"><span>Critères gagnés <b class="cmp-sq" style="--c:${colors.a}"></b> <b>${fam.score[0]}</b> – <b>${fam.score[1]}</b> <b class="cmp-sq cmp-sqb" style="--c:${colors.b}"></b></span>${info.btn}</div>`);
   const rows = fam.rows.map(r => rowHtml(r, names, colors, startLabel)).join('');
   return detailFold(key, fam.title, `${fam.score[0]} – ${fam.score[1]}`, `${head}${rows}`);
 }
@@ -163,7 +165,7 @@ function duelHtml(res, pa, pb, colors, filters) {
   const box = `<div class="cmp-duelbox" data-block="duel"><div class="cmp-big"><span class="cmp-sqav">${avatarHtml(pa, 32)}</span><b>${f.won}</b><span>VICTOIRES</span><b>${f.lost}</b><span class="cmp-sqav">${avatarHtml(pb, 32)}</span></div>
     <p>Manches <b>${f.legsWon} – ${f.legsLost}</b> · dernière : <b>${esc(ago(last.at))}</b>, ${lastWho}</p>${extra ? `<p>${esc(extra)}</p>` : ''}</div>`;
   const list = `<ul class="flist">${f.games.map(r => faceRow(r, pa, pb)).join('')}</ul>${abandonedList(f, pa, pb)}`;
-  return `${sec(words(f.games.length, 'partie ensemble', 'parties ensemble'))}${box}${detailFold('cmp-parties', `Les ${f.games.length} parties ensemble`, '', list)}`;
+  return `${sec(words(f.games.length, 'partie ensemble', 'parties ensemble'))}${box}${detailFold('cmp-parties', 'Les parties ensemble', '', list)}`;
 }
 const abandonedList = (f, pa, pb) => (f.abandoned.length
   ? `<div class="sec"><span>Abandonnées</span><span class="n">${f.abandoned.length}</span></div><p class="note">Elles ne comptent pas dans le bilan.</p><ul class="flist">${f.abandoned.map(r => faceRow(r, pa, pb)).join('')}</ul>` : '');
@@ -209,7 +211,7 @@ function sheetHtml(cur) {
   const { me, friends, locals } = pickerPlayers();
   const row = p => {
     const n = countOf(base, p.id);
-    const withOther = together(base, p.id, other.id);
+    const withOther = duelCount(base, p.id, other.id);
     const on = p.id === cur[side];
     return `<button type="button" class="sx-prow cmp-prow" data-act="cmp-choose" data-arg="${esc(p.id)}" aria-pressed="${on}"${n ? '' : ' disabled'}>${avatarHtml(p, 34)}<span class="sx-nm">${esc(p.name)}</span>
       <span class="cmp-cnt">${n ? `${plural(n, 'partie', 'parties')} · ${withOther} ensemble` : 'aucune partie'}</span></button>`;
@@ -218,7 +220,7 @@ function sheetHtml(cur) {
   return `<div class="sx-scrim" data-act="cmp-close" data-layer></div>
     <div class="sx-sheet" role="dialog" aria-label="Choisir le joueur à comparer" data-layer><div class="sx-grip"></div>
       <div class="sx-hd"><span>COMPARER ${esc(other.name.toUpperCase())} AVEC…</span><button type="button" class="sx-x" data-act="cmp-close" aria-label="Fermer">${ico('close')}</button></div>
-      ${group('Moi', me ? [me] : [])}${group('Amis', friends)}${group('Joueurs du téléphone', locals)}</div>`;
+      ${side === 'a' || (me && me.id !== cur.a) ? group('Moi', me ? [me] : []) : ''}${group('Amis', friends)}${group('Joueurs du téléphone', locals)}</div>`;
 }
 
 // ------------------------------------------------------------------ l'écran
@@ -235,7 +237,7 @@ export function compareScreen() {
   if (!ui.seeded) { ui.seeded = true; openFold('cmp-score'); }
   const f = currentFilters();
   const base = baseGames();
-  const res = comparePlayers({ games: base.games, ckGames: base.ckGames, a: cur.a, b: cur.b, together: cur.together, start: f.start });
+  const res = comparePlayers({ games: base.games, ckGames: base.ckGames, a: cur.a, b: cur.b, together: cur.together, start: f.start, friendA: !!pa.friend, friendB: !!pb.friend });
   const colors = colorsOf(pa, pb);
   const names = { a: pa.name, b: pb.name };
   const startLabel = Number.isFinite(Number(f.start)) && f.start !== 'tous' ? String(f.start) : '';
@@ -247,7 +249,7 @@ export function compareScreen() {
   let body;
   if (!res.families.length) {
     body = `<div class="empty cmp-empty" data-empty="filtres"><div class="big">RIEN À COMPARER</div><p>${cur.together ? 'Aucune partie jouée ensemble avec ces filtres.' : 'Aucune partie de ces deux joueurs avec ces filtres.'}</p>
-      <button type="button" class="btn primary" data-act="sf-reset">RÉINITIALISER LES FILTRES</button></div>${duelHtml(res, pa, pb, colors, f)}`;
+      ${activeCount(f) > 0 ? '<button type="button" class="btn primary" data-act="sf-reset">RÉINITIALISER LES FILTRES</button>' : ''}</div>${duelHtml(res, pa, pb, colors, f)}`;
   } else {
     body = `${verdictHtml(res, pa, pb, colors)}${duelHtml(res, pa, pb, colors, f)}
       <div class="sec"><span>Critère par critère</span></div>
@@ -273,7 +275,10 @@ export function compareRoute(sub) {
 /** Ferme la feuille de choix en changeant d'écran (appelée par app.js). */
 export function closeCompare(path) { if (path !== '/stats/comparer') ui.sheet = null; }
 /** Sommaire de maquette et tests : feuille de choix ouverte pour a ou b, blocs dans leur état de départ. */
-export function presetCompare({ sheet = null, seeded = false } = {}) { ui.sheet = sheet; ui.seeded = seeded; }
+export function presetCompare({ sheet = null, seeded = false, open = false } = {}) {
+  ui.sheet = sheet; ui.seeded = seeded;
+  if (open) for (const fam of COMPARE_FAMILIES) openFold(`cmp-${fam.key}`);
+}
 
 export const actions = {
   'cmp-open'(side) { ui.sheet = side === 'b' ? 'b' : 'a'; refresh(); },

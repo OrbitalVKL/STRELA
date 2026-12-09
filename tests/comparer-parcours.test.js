@@ -124,3 +124,51 @@ test('Comparer : entrée, joueurs, feuille, inverser, ensemble, blocs, chiffres,
     await srv.close();
   }
 });
+
+test('Comparer (relecture) : (i) d\'une famille, nom échappé, filtre Cricket, un seul joueur', { skip, timeout: 240e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const ctx = () => browser.newContext({ viewport: { width: 410, height: 914 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    // Un seul joueur : écran « IL FAUT DEUX JOUEURS ».
+    const solo = await (await ctx()).newPage();
+    await openApp(solo, srv.url);
+    await createPlayer(solo, 'Seul');
+    await solo.evaluate(() => { location.hash = '#/stats/comparer'; });
+    await solo.waitForSelector('.cmps .empty');
+    assert.match(await solo.innerText('.cmps .empty'), /IL FAUT DEUX JOUEURS/);
+
+    const page = await (await ctx()).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    const evil = '<b>x</b>';
+    for (const n of [evil, 'Delta']) await createPlayer(page, n);
+    await play(page, [evil, 'Delta']);
+    await page.evaluate(() => { location.hash = '#/stats/comparer'; });
+    await page.waitForSelector('.cmps .cmp-verdict');
+
+    // Nom échappé : du texte, jamais une balise.
+    assert.equal(await page.locator('.cmps .cmp-nm b, .cmps .cmp-verdict b.x').count(), 0);
+    assert.ok((await page.locator('.cmp-case .cmp-nm').allTextContents()).includes(evil));
+
+    // 1. (i) d'une famille : ouvre l'explication, le corps de la famille reste visible.
+    assert.equal(await page.isVisible('[data-fold="cmp-score"] .fold-body'), true, 'Score ouvert d\'office');
+    await page.click('[data-fold="cmp-score"] .ibtn');
+    assert.equal(await page.isVisible('[data-fold="cmp-score"] .spx-ibody'), true);
+    assert.equal(await page.isVisible('[data-fold="cmp-score"] .cmp-row'), true, 'le corps de Score reste visible');
+
+    // Filtre Cricket : aucune partie de Cricket, écran vide avec RÉINITIALISER (un filtre est actif).
+    await page.click('.sx-fbtn');
+    await page.click('.sx-sheet [data-act="sf-start"][data-arg="cricket"]');
+    await page.click('[data-act="sf-apply"]');
+    await page.waitForSelector('[data-empty="filtres"]');
+    assert.match(await page.innerText('[data-empty="filtres"]'), /RIEN À COMPARER/);
+    assert.equal(await page.locator('[data-empty="filtres"] [data-act="sf-reset"]').count(), 1);
+    assert.equal(await page.locator('.cmp-duelbox').count(), 0, 'pas de duel au filtre Cricket');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});

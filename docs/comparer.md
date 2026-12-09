@@ -17,8 +17,8 @@ choix). **Retenu** : A (barres en miroir) **regroupé en blocs repliables par fa
 ## En-tête de l'écran (de haut en bas)
 
 1. Deux cases joueur (avatar, nom, « n parties » sur les filtres), mention CHANGER ; entre les deux ⇄ (inverse a et b).
-   CHANGER ouvre une feuille « COMPARER <A> AVEC… » : sections AMIS puis JOUEURS DU TÉLÉPHONE (et MOI si on change a),
-   chaque ligne « n parties · m ensemble » ; joueur sans partie sur la période : grisé, non choisissable.
+   CHANGER ouvre une feuille « COMPARER <A> AVEC… » : sections AMIS puis JOUEURS DU TÉLÉPHONE (et MOI si on change a, ou si a n'est pas le profil principal),
+   chaque ligne « n parties · m ensemble » (m = parties terminées ensemble, même base que le DUEL DIRECT : X01, même départ filtré) ; joueur sans partie sur la période : grisé, non choisissable.
 2. Barre FILTRES commune des Stats (`statsFilterBar()` + `filtersSheet()` : période, départ, source), mêmes filtres
    mémorisés que Stats › Parties. Filtre de départ appliqué **à chaque joueur** (`applyFilters(…, pid)` par joueur, à
    cause du handicap).
@@ -26,7 +26,7 @@ choix). **Retenu** : A (barres en miroir) **regroupé en blocs repliables par fa
 4. Verdict : « <NOM> DEVANT » (ou « ÉGALITÉ »), les deux nombres de critères gagnés, une bande aux deux couleurs, une phrase
    « Sur n critères où l'un fait mieux que l'autre. <A> devant : … ». Une égalité ou un critère sans sens (·) ne compte pas.
 5. DUEL DIRECT (seulement s'ils ont une partie terminée ensemble, sur la période) : « 3 VICTOIRES 7 » avec les avatars,
-   manches, dernière partie, abandons et parties gagnées par un tiers ; bloc replié « Les n parties ensemble » = la liste
+   manches, dernière partie, abandons et parties gagnées par un tiers ; bloc replié « Les parties ensemble » (le nombre est déjà dans le titre) = la liste
    de l'ancien écran Face-à-face (`faceRow`, abandonnées à part) ; bouton JOUER UNE PARTIE ENTRE EUX (action `face-play`)
    quand ils n'ont jamais joué ensemble (comme l'ancien `faceEmpty`).
 
@@ -45,7 +45,7 @@ pas de gagnant. Une ligne sans valeur des deux côtés n'est pas affichée ; une
 | PRÉCISION | Fléchettes dans un triple (`tripleRate`) ↑, Fléchettes dans un double (`doubleHitRate`) ↑, Hors cible (`offRate`) ↓ | |
 | BUSTS | Busts par partie (`bustsPerGame`, nouveau) ↓, Moyenne perdue à cause des busts (`bustAvgLoss`) ↓ | |
 | RECORDS | Meilleure volée (`bestVisit`) ↑, Meilleure moyenne (`bestAverage`) ↑, Manche la plus courte (`shortestLeg`) ↓ | |
-| RÉSULTATS | Taux de victoire (`winRate`, X01 + Cricket, abandons exclus) ↑, Parties (`played`) · (ne compte pas) | |
+| RÉSULTATS | Taux de victoire (`winRate`, X01 + Cricket, abandons exclus) ↑ (le nombre de parties est déjà dans les cases joueur) | |
 | CRICKET (si l'un des deux en a joué) | MPR (`mpr`) ↑, Taux de victoire au Cricket (`ckWinRate`, nouveau) ↑, Meilleure volée de marques (`ckBestVisit`) ↑ | |
 
 Jamais de totaux bruts (180, bulls, nombre de 100+) : les deux joueurs n'ont pas le même nombre de parties. Toutes les
@@ -65,3 +65,12 @@ de statsparties.js), un appui ouvre la séance (comme la courbe de Stats › Par
   (`versusBlock`, `versusBody`, `VERSUS_METRICS`, `versusOf` s'ils ne servent plus ailleurs).
 - `#/face/<a>/<b>` → `#/stats/comparer/<a>/<b>` (src/ui/redirects.js, testé).
 - Bloc Face-à-face de Stats › Parties : chaque adversaire ouvre `#/stats/comparer/<joueur>/<adversaire>`.
+
+## Règles de calcul (relecture du 09/12)
+
+- Égalité, gagnant et écart se décident sur la valeur **arrondie comme à l'affichage** (pourcentage entier, une décimale, entier).
+- Duel direct : intersection des parties X01 filtrées par départ pour a et pour b ; départ « cricket » : pas de duel.
+- Fléchettes pour finir : fléchettes de toutes les manches gagnées ÷ nombre de manches gagnées (pas une moyenne de moyennes par partie).
+- Busts et volées à 100+ par partie : lus dans `x01Indicators` (`bustsPerGame`, `tons` ÷ `played`).
+- Courbe d'un ami : le point ouvre la partie (`friendA` / `friendB` de `comparePlayers`), jamais une soirée.
+- Scènes du sommaire : `comparer-feuille` (feuille de choix ouverte), `comparer-ouvert` (toutes les familles ouvertes), dans la grille de chevauchement.
