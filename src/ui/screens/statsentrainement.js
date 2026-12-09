@@ -8,9 +8,9 @@
 // Calculs dans src/engine/statsentrainement.js ; filtres (période, exercice, jeu de fléchettes) et sélecteur de joueur dans
 // src/ui/statsui.js, comme Stats › Parties. Joueur : le profil principal, ou un ami en lecture seule. Séances mises de côté exclues.
 // Un chiffre n'apparaît qu'une fois par écran : le résumé d'un bloc replié disparaît quand il est ouvert (detailFold).
-import { allTrainings, allGames, anySetById, setsOfPlayer, saveSetting } from '../store.js';
+import { allTrainings, allGames, anySetById, setsOfPlayer, saveSetting, playerById } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
-import { backFrom, refresh } from '../nav.js';
+import { backFrom, refresh, go } from '../nav.js';
 import { EXERCISES, levelOf, LEVELS, goalOf } from '../../engine/training.js';
 import { FUN_KEYS } from '../../engine/fun.js';
 import { gameState } from '../../engine/stats.js';
@@ -23,13 +23,16 @@ import {
   EXERCISE_KEYS, trainFilters, exerciseSessions, soloSessions, dayGroups, aimOf, exerciseFigures, dayCurve, lastSessionRows, exerciseTable, exerciseTrends,
   bySetRows, exerciseFlags, soloFigures, sessionCurve, precisionTrends, goalsHeld, dartsOfSet,
 } from '../../engine/statsentrainement.js';
-import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedTrainPlayer, currentFilters } from '../statsui.js';
+import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedTrainPlayer, currentFilters, setPickedPlayer } from '../statsui.js';
 import { dm, hhmm, fullDay, ago, sign, infoToggle } from './statsparties.js';
 import { heatBoard, goalText, levelCard } from './training.js';
 import { heatLegend } from '../heat.js';
 import { trainBadgesGrid, honoursOf } from '../trainhonours.js';
 import { sessionBannerHtml } from '../session-banner.js';
 import { dayWord } from './statsentry.js';
+import { exportBlock } from '../trainexport.js';
+import { refHref } from './infos.js';
+import { soloRecords, bySetGameRows } from '../../engine/statssolo.js';
 
 // ------------------------------------------------------------------ état de l'écran
 const se = { lastOpen: true, more: false, metric: null };
@@ -256,7 +259,7 @@ function trendsBlock(c) {
     : `<span class="tr ${r.sense === 'mieux' ? 'up' : r.sense === 'moins' ? 'down' : 'eq'}"><b>${senseText(r, r.label)}</b><small>habitude ${FMT[r.fmt](r.habit)}</small></span>`}</li>`;
   const cell = t => (t.mean === null ? '<td>—</td>' : `<td><b>${cm(t.mean)}</b> ${trd(t)}</td>`);
   const body = `${rows.length ? `<ul class="sxe-trl">${rows.map(line).join('')}</ul><p class="note">La dernière séance de chaque exercice comparée à l'habitude : ${esc(defOf('habit'))}</p>` : ''}
-    ${prec.length ? `<div class="sec"><span>Précision et groupement · 10 dernières séances</span></div><table class="sectab trtab trends"><thead><tr><th>Exercice</th><th>${esc(label('precision'))} (cm)</th><th>${esc(label('spread'))} (cm)</th></tr></thead><tbody>
+    ${prec.length ? `<div class="sec"><span>${esc(label('precision'))} et ${esc(label('spread').toLowerCase())} · 10 dernières séances</span></div><table class="sectab trtab trends"><thead><tr><th>Exercice</th><th>${esc(label('precision'))} (cm)</th><th>${esc(label('spread'))} (cm)</th></tr></thead><tbody>
       ${prec.map(r => `<tr${r.key ? '' : ' class="all"'}><th class="ell">${esc(r.name)} <small>${r.n}</small></th>${cell(r.prec)}${cell(r.spread)}</tr>`).join('')}</tbody></table>
       <p class="note">Moyenne des dix dernières séances de la période, et une flèche quand la progression dépasse 5 % (il en faut quatre). Plus bas = mieux : une flèche vers le bas est un progrès.</p>` : ''}`;
   return detailFold('se-tend', 'Tendances par exercice', sum, body);
@@ -266,8 +269,8 @@ function bestBlock(c, level) {
   if (!rows.length) return '';
   const fmtSv = (sv, fmt) => (sv ? FMT_SV({ ...sv, fmt: sv.fmt || fmt }) : '—');
   const body = `<table class="sectab trtab"><thead><tr><th>Exercice</th><th>Séances</th><th>Dernière</th><th>Meilleure</th></tr></thead><tbody>
-    ${rows.map(r => { const g = goalOf(r.key, level.level); return `<tr><th class="ell">${esc(r.name)}${g ? `<small class="goal">obj. ${esc(goalText(r.key, level.level))}</small>` : ''}</th><td>${r.count}</td><td>${fmtSv(r.last)}</td><td>${fmtSv(r.best)}</td></tr>`; }).join('')}</tbody></table>
-    <p class="note">Résultat clé de chaque exercice (le chiffre qui sert à son objectif) ; objectif de ton niveau sous le nom.</p>`;
+    ${rows.map(r => { const g = goalOf(r.key, level.level); return `<tr><th class="ell"><a href="#/indicateur/e/${encodeURIComponent(c.pid)}/ex-${r.key}/stats">${esc(r.name)}</a>${g ? `<small class="goal">obj. ${esc(goalText(r.key, level.level))}</small>` : ''}</th><td>${r.count}</td><td>${fmtSv(r.last)}</td><td>${r.bestId ? `<a href="${esc(refHref({ kind: 'training', id: r.bestId }))}">${fmtSv(r.best)}<small class="goal">${dm(r.bestAt)}</small></a>` : fmtSv(r.best)}</td></tr>`; }).join('')}</tbody></table>
+    <p class="note">Résultat clé de chaque exercice (le chiffre qui sert à son objectif) ; objectif de ton niveau sous le nom. La meilleure ouvre la séance où elle a été faite, avec sa date ; le nom de l'exercice ouvre sa fiche (les cinq meilleures, les cinq dernières).</p>`;
   return detailFold('se-best', 'Dernier et meilleur', 'par exercice, avec objectif', body);
 }
 function setsBlock(c) {
@@ -344,7 +347,7 @@ export function statsExercicesScreen() {
   const keyInfo = infoToggle('se-i-cles', 'La grande valeur porte sur les séances des filtres de l\'écran. Dessous : la dernière séance comparée à ton habitude (▲ ▼ : le sens du chiffre ; « mieux » ou « moins bien » : ce que ça vaut), puis l\'habitude elle-même. Précision et groupement : plus bas = mieux. Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
   const habInfo = infoToggle('se-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
   const curveInfo = infoToggle('se-i-courbe', 'Chaque point est une séance (les exercices d\'une même journée) : la précision, écart moyen à la cible en cm. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Plus bas = mieux. Un appui ouvre la première séance du jour.', { title: 'Courbe' });
-  const details = [trendsBlock(c), bestBlock(c, level), setsBlock(c), levelBlock(c, level), badgesBlock(c), impactsBlock(c), curveBlock(c), allSessionsBlock(c)].join('');
+  const details = [trendsBlock(c), bestBlock(c, level), setsBlock(c), levelBlock(c, level), badgesBlock(c), impactsBlock(c), curveBlock(c), allSessionsBlock(c), exportBlock(c)].join('');
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="exercices">${h.top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${h.bar}${h.note}
       ${lastCard(groups[0], level)}${previous(groups.slice(1), level)}
@@ -511,6 +514,29 @@ function funBlock(c) {
   const body = `${table}${h.sessions ? `<div class="sec"><span>Badges et petits défis</span></div>${trainBadgesGrid(c.pid)}` : ''}`;
   return detailFold('ss-jeux', 'Jeux de cible et badges', `${plural(rows.length, 'jeu', 'jeux')} · ${got} badge${got > 1 ? 's' : ''}`, body);
 }
+/** Comparaison des jeux de fléchettes sur les parties solo (lot D3 : ex-tableau « En jeu » des anciennes stats d'entraînement). */
+function soloSetsBlock(c) {
+  const rows = bySetGameRows(c.sessions, c.setId);
+  if (!rows.length) return '';
+  const cricket = c.kind === 'cricket';
+  const pc = v => (known(v) ? `${Math.round(v * 100)} %` : '—');
+  const body = `<table class="sectab trtab"><thead><tr><th>Jeu</th><th>${esc(label('darts'))}</th><th>${esc(cricket ? label('mpr') : label('average'))}</th><th>Triples</th><th>Doubles</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><th class="ell">${esc(setName(x.k))}</th><td>${x.n}</td><td>${cricket ? dec2(x.value) : dec1(x.value)}</td><td>${pc(x.triples)}</td><td>${pc(x.doubles)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">Pour comparer tes jeux de fléchettes sur les parties solo : fléchettes, ${cricket ? 'MPR' : 'moyenne sur 3 fléchettes'}, part de triples et de doubles. Une partie où le jeu a changé compte pour chacun, avec ses seules fléchettes.</p>`;
+  return detailFold('ss-sets', 'Par jeu de fléchettes', rows.map(x => setName(x.k)).join(' · '), body);
+}
+/** Records des parties solo (lot D3 : ex-Records d'entraînement) : seulement ce que les chiffres clés ne montrent pas, chacun avec sa date. */
+function soloRecordsBlock(c) {
+  const pool = soloPool(c.all, c.pid, { ...c.f, set: 'tous' }, { period: false, start: false });
+  const recs = soloRecords(pool, c.kind, c.pid);
+  if (!recs.length) return '';
+  const last = Math.max(...recs.map(x => x.at));
+  const name = x => (x.k === 'ckBestMpr' ? `Meilleur ${label('mpr')} d'une partie` : x.k === 'bestFirst9' ? `Meilleur départ (${label('first9').toLowerCase()})` : x.k === 'tons' ? `Le plus de ${label('tons').toLowerCase()} en une séance` : label(x.term));
+  const val = x => (x.fmt === 'mpr' ? dec2(x.value) : x.fmt === 'avg' ? dec1(x.value) : String(Math.round(x.value)));
+  const lines = recs.map(x => `<li><a href="${esc(refHref(x.ref))}"><span class="rl">${esc(name(x))}</span><b>${val(x)}</b><small>${dm(x.at)}</small>${ico('chev')}</a></li>`).join('');
+  return detailFold('ss-records', 'Records', `${plural(recs.length, 'record', 'records')} · dernier ${dm(last)}`, `<ul class="spx-recs">${lines}</ul>
+    <p class="note">${c.kind === 'cricket' ? 'Depuis toujours. Un appui ouvre la séance. Meilleure volée : dans les chiffres clés.' : 'Depuis toujours, tous départs. Meilleure moyenne, manche la plus courte et meilleur départ ne comptent que les départs de 301 et plus. Un appui ouvre la séance. Meilleure volée : dans les chiffres clés.'}</p>`);
+}
 function soloAllBlock(c) {
   const n = c.all.filter(r => r.player === c.pid && r.darts && r.darts.length && isGameSessionRec(r)).length;
   if (!n) return '';
@@ -547,7 +573,7 @@ export function statsSoloScreen() {
   const curveInfo = infoToggle('ss-i-courbe', `Chaque point est une séance (les parties d'une même journée) : ${cricket ? 'les marques par volée (MPR)' : 'la moyenne sur 3 fléchettes'}. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la première partie du jour.`, { title: 'Courbe' });
   const t = fg.tally;
   const tally = `<p class="note sxs-tally" data-block="issues">${plural(t.finished, 'partie finie', 'parties finies')}${t.abandoned ? ` · ${plural(t.abandoned, 'abandon', 'abandons')} à part (hors des moyennes de victoire)` : ''}</p>`;
-  const details = [evolutionBlock(c), triplesBlock(c), startsBlock(c), soloHeatBlock(c), funBlock(c), soloAllBlock(c)].join('');
+  const details = [soloRecordsBlock(c), evolutionBlock(c), triplesBlock(c), soloSetsBlock(c), startsBlock(c), soloHeatBlock(c), funBlock(c), soloAllBlock(c)].join('');
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="parties-solo" data-kind="${c.kind}">${h.top}
     <div class="pad">${lead}
       ${soloLastCard(groups[0], c)}${soloPrevious(groups.slice(1), c)}
@@ -572,6 +598,14 @@ export function statsEntrainementRoute(sub) {
 }
 
 export const actions = {
+  // Sélecteur Soirée / Entraînement du haut de certains écrans (modeband.js, lot 9.5 C1) : même joueur ; l'adresse est remplacée (pas empilée) :
+  // le retour ramène à l'écran d'où l'on est venu. (Lot D3 : ex-action de trainstats.js.)
+  'stats-mode'(arg) {
+    const [mode, pid] = String(arg).split(':');
+    saveSetting('statsMode', mode === 'train' ? 'train' : 'soiree');
+    if (mode === 'train') { if (pid) setPickedPlayer(pid); go('#/stats/entrainement', { replace: true }); }
+    else go(pid && playerById(pid) && !playerById(pid).remote ? `#/stats/parties/${pid}` : '#/stats', { replace: true });
+  },
   'se-last'() { se.lastOpen = !se.lastOpen; refresh(); },
   'se-more'() { se.more = true; refresh(); },
   'se-metric'(k) { se.metric = k; refresh(); },

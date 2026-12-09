@@ -44,7 +44,7 @@ export function setPart(r, setId = null, a = analysisOf(r)) {
 }
 
 /** Rangs des fléchettes d'une séance lancées avec le jeu `setId` (toutes sans filtre, ou sans changement de jeu). */
-const idxOfSet = (r, setId) => r.darts.map((_, i) => i).filter(i => setId === null || !(r.setChanges || []).length || (setAt(r, i) || '') === setId);
+export const idxOfSet = (r, setId) => r.darts.map((_, i) => i).filter(i => setId === null || !(r.setChanges || []).length || (setAt(r, i) || '') === setId);
 /** Fléchettes d'une séance lancées avec le jeu filtré. */
 export const dartsOfSet = (r, setId = null) => idxOfSet(r, setId).map(i => r.darts[i]);
 
@@ -170,10 +170,12 @@ export function exerciseTable(sessions) {
   return EXERCISE_KEYS.map(k => {
     const list = sessions.filter(r => r.exercise === k);
     if (!list.length) return null;
-    const vals = list.map(r => sessionValue(r, analysisOf(r))).filter(Boolean);
-    const lastV = vals[vals.length - 1] || null;
-    const best = vals.length ? vals.reduce((b, v) => ((v.dir > 0 ? v.v > b.v : v.v < b.v) ? v : b)) : null;
-    return { key: k, name: EXERCISES[k].name, count: list.length, last: lastV, best, label: lastV ? lastV.label : '', fmt: lastV ? lastV.fmt : 'pct', dir: lastV ? lastV.dir : 1 };
+    const pairs = list.map(r => ({ r, v: sessionValue(r, analysisOf(r)) })).filter(x => x.v);
+    const lastV = pairs.length ? pairs[pairs.length - 1].v : null;
+    const bestP = pairs.length ? pairs.reduce((b, x) => ((x.v.dir > 0 ? x.v.v > b.v.v : x.v.v < b.v.v) ? x : b)) : null;
+    // `bestAt` / `bestId` : date et séance du record (lot D3 : les Records d'entraînement sont ici, un record = une date).
+    return { key: k, name: EXERCISES[k].name, count: list.length, last: lastV, best: bestP ? bestP.v : null, bestAt: bestP ? bestP.r.startedAt : null, bestId: bestP ? bestP.r.id : null,
+      label: lastV ? lastV.label : '', fmt: lastV ? lastV.fmt : 'pct', dir: lastV ? lastV.dir : 1 };
   }).filter(Boolean);
 }
 

@@ -84,8 +84,9 @@ export function home2() {
     // Lot C4b : plus d'Historique à l'accueil ; ses parties sont dans Stats › Parties (bloc « Toutes les parties »).
     ? [['#/stats', 'stats', 'Stats'], ['#/records/p', 'trophy', 'Records'],
       [badges, 'star', 'Badges'], ['#/joueurs', 'players', 'Joueurs'], ['#/classement', 'glass', 'Classement']]
-    : [['#/seances', 'history', 'Séances'], ['#/stats', 'stats', 'Stats'], ['#/records/e', 'trophy', 'Records'],
-      [badges, 'star', 'Badges'], ['#/armurerie', 'wrench', 'Armurerie'], ['#/conseils', 'info', 'Conseils']];
+    // Lot D3 : plus de Séances ni de Records à l'accueil Entraînement (Stats › Entraînement : « Toutes les séances », Records, exports) ;
+    // la tuile Stats ouvre directement Stats › Entraînement.
+    : [['#/stats/entrainement', 'stats', 'Stats'], [badges, 'star', 'Badges'], ['#/armurerie', 'wrench', 'Armurerie'], ['#/conseils', 'info', 'Conseils']];
   const tiles = items.map(([href, icon, label]) => `<a class="tile3" href="${href}">${ico(icon)}<b data-shrink>${label}</b></a>`).join('');
   // Version en bas de page (demande de Guillaume), un appui ouvre les nouveautés.
   const foot = `<footer class="home-foot"><a class="hset" href="#/reglages">${ico('settings')} RÉGLAGES</a><span class="hver">${!newsSeen() ? newsDot() : ''}<a class="home-ver" href="#/nouveautes">v${esc(BUILD.version)}</a></span></footer>

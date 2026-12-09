@@ -33,7 +33,7 @@ import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets, s
 import { legacyRoute } from './redirects.js';
 import { rankingScreen, actions as stats2Actions } from './screens/statsblocks.js';
 import { history2List, leaveHistory2, actions as history2Actions } from './screens/v2/history2.js';
-import { dashboardScreen, indicatorScreen, recordsScreen, sessionsScreen, currentSpace, actions as infosActions } from './screens/infos.js';
+import { indicatorScreen, recordsScreen, sessionsScreen, currentSpace, actions as infosActions } from './screens/infos.js';
 import { home2, changelogScreen } from './screens/v2/home2.js';
 import { soireeDashScreen, actions as dashActions } from './screens/v2/soireedash.js';
 import { actions as infoActions } from './info.js';
@@ -43,7 +43,7 @@ import { honourScreen, badgeSheetHtml, closeBadgeSheet, actions as honourActions
 import { cricketScreen, cricketEnd, cricketDetail, cricketTurnFx, actions as cricketActions } from './screens/cricket.js';
 import { trainSortScreen, actions as trainSortActions } from './screens/trainsort.js';
 import { trainingHub, trainingScreen, trainingEnd, trainingDetail, mountTraining, actions as trainingActions, inputs as trainingInputs } from './screens/training.js';
-import { trainStatsScreen, actions as trainStatsActions, inputs as trainStatsInputs } from './screens/trainstats.js';
+import { actions as trainExportActions } from './trainexport.js';
 import { trainSheetHtml, closeTrainSheet, actions as trainHonourActions } from './trainhonours.js';
 import { arsenalList, arsenalForm, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
 import { adviceList, adviceSheet } from './screens/advice.js';
@@ -73,8 +73,7 @@ const ROUTES = [
   [/^\/manche$/, legEnd],
   [/^\/fin$/, matchEnd],
   [/^\/historique$/, history2List],
-  // 0.26.0 : refonte des infos (deux espaces : p = parties, e = entraînement)
-  [/^\/tableau(?:\/(.+))?$/, dashboardScreen],
+  // 0.26.0 : refonte des infos ; lots C4b et D3 : #/tableau, #/records/e, #/entrainement/stats et #/joueur/<id>/entrainement sont renvoyés par redirects.js
   [/^\/indicateur\/(.+)$/, indicatorScreen],
   [/^\/records(?:\/(.+))?$/, recordsScreen],
   [/^\/seances$/, sessionsScreen],
@@ -98,7 +97,6 @@ const ROUTES = [
   [/^\/entrainement\/tri$/, trainSortScreen], // 0.26.1 : séances à trier
   [/^\/entrainement\/jeu$/, trainingScreen],
   [/^\/entrainement\/fin$/, trainingEnd],
-  [/^\/entrainement\/stats$/, trainStatsScreen],
   [/^\/entrainement\/seance\/(.+)$/, trainingDetail],
   [/^\/armurerie$/, arsenalList],
   [/^\/armurerie\/nouveau\/(.+)$/, model => arsenalForm('nouveau', model)],
@@ -119,10 +117,10 @@ const ACTIONS = {
   ...playerActions, ...newGameActions, ...gameActions, ...resultActions,
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
-  ...trainingActions, ...trainSortActions, ...trainStatsActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
+  ...trainingActions, ...trainSortActions, ...trainExportActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
   ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions, ...statsEntrainementActions, ...sessionActions,
 };
-const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...trainStatsInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
+const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
 
 const app = document.getElementById('app');
 let lastPath = null;

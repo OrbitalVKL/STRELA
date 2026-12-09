@@ -86,3 +86,48 @@ test('tendances, dernier et meilleur, par jeu, courbes', () => {
   assert.equal(fl.darts, 45);
   assert.equal(fl.off, 5);
 });
+
+// ------------------------------------------------------------------ lot D3 : records et comparaison des jeux fusionnés dans Stats › Entraînement
+import { ds } from './helpers.js';
+import { soloPool, soloRecords, bySetGameRows } from '../src/engine/statssolo.js';
+
+const x301 = (id, at, darts, extra = {}) => ({ id, startedAt: at, endedAt: at + 900000, player: 'me', setId: 'sa', mode: 'jeu', exercise: 'x01', game: { startScore: 301, outMode: 'double', legs: 1 }, darts: ds(darts), ...extra });
+
+test('exerciseTable : la meilleure valeur de chaque exercice garde sa date et sa séance (Records fusionnés)', () => {
+  const rows = exerciseTable(exerciseSessions(all, 'me', {}));
+  const g = rows.find(r => r.key === 'groupement');
+  assert.equal(g.bestId, 'd', 'la meilleure séance (8 dans la cible)');
+  assert.equal(g.bestAt, NOON);
+  assert.ok(g.best && g.last);
+});
+
+test('soloRecords : un record = une date, la première partie qui l\'a atteint ; la meilleure volée reste une tuile', () => {
+  const a = x301('r1', NOON - 5 * DAY, 'T20 T20 T20 T20 T11 D14'); // 301 en 6 fléchettes : une manche de 6, finition de 121
+  const b = x301('r2', NOON - DAY, 'T20 T20 T20 T20 T11 D14'); // même chose, plus tard : n'égale pas le record, ne le bat pas
+  const c = x301('r3', NOON, 'T20 T20 T20 S1 S1 S1', { stopped: true }); // arrêtée : pas de moyenne de partie finie
+  const pool = soloPool([a, b, c], 'me', {}, { period: false, start: false });
+  const recs = soloRecords(pool, 'x01', 'me');
+  const by = Object.fromEntries(recs.map(r => [r.k, r]));
+  assert.ok(!('bestVisit' in by), 'la meilleure volée est une tuile des chiffres clés');
+  for (const k of ['bestAverage', 'bestFirst9', 'bestFinish', 'shortestLeg', 'tons']) assert.ok(by[k], k);
+  assert.equal(by.bestAverage.ref.id, 'r1', 'à valeur égale, la première partie');
+  assert.equal(by.bestAverage.at, a.startedAt);
+  assert.equal(by.bestFinish.value, 121, 'le reste fini en une volée (T20 T11 D14)');
+  assert.equal(by.shortestLeg.value, 6);
+  assert.ok(recs.every(r => Number.isFinite(r.at) && r.ref && r.ref.id), 'chaque record a sa date et sa source');
+  assert.deepEqual(soloRecords([], 'x01', 'me'), []);
+});
+
+test('bySetGameRows : un jeu par ligne, fléchettes, moyenne et parts de triples et de doubles', () => {
+  const a = x301('g1', NOON - DAY, 'T20 T20 T20 S1 S1 S1', { setId: 'sa' });
+  const b = x301('g2', NOON, 'S20 S20 S20 D10 D10 D10', { setId: 'sb' });
+  const rows = bySetGameRows([a, b], null);
+  assert.deepEqual(rows.map(r => r.k).sort(), ['sa', 'sb']);
+  const ra = rows.find(r => r.k === 'sa'), rb = rows.find(r => r.k === 'sb');
+  assert.equal(ra.n, 6);
+  assert.equal(Math.round(ra.triples * 100), 50);
+  assert.equal(Math.round(rb.doubles * 100), 50);
+  assert.ok(ra.value > rb.value - 100 && Number.isFinite(ra.value));
+  assert.deepEqual(bySetGameRows([a, b], 'sb').map(r => r.k), ['sb'], 'un seul jeu choisi');
+  assert.deepEqual(bySetGameRows([grp('z', NOON, 3)], null), [], 'un exercice n\'est pas une partie solo');
+});

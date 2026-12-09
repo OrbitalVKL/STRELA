@@ -1789,7 +1789,7 @@ button.hrow { width: 100%; border: 0; border-bottom: var(--rule); background: va
 /* Accueil */
 .tr-btn { margin-top: 8px; }
 /* Écran de choix */
-.trhub .chips, .trstats .chips { padding: 14px 0 4px; }
+.trhub .chips { padding: 14px 0 4px; }
 .trhub .resume { margin-top: 14px; flex-direction: column; gap: 4px; }
 .trhub .resume small { font-size: 11px; letter-spacing: 0.04em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btn.small-btn { min-height: 44px; font-size: 12px; margin-top: 2px; }
@@ -1912,7 +1912,6 @@ button.hrow { width: 100%; border: 0; border-bottom: var(--rule); background: va
 .ckline span.shut { background: var(--inv-bg); color: var(--inv-fg); border-color: var(--inv-bg); }
 .ckline span.shut small { color: var(--inv-fg); }
 .taim.tgame .tp b small { font-size: 0.32em; }
-.trstats .tsub { margin: 14px 0 6px; }
 .tlive { margin: 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tlive b { color: var(--fg); }
 .train .dart { font-size: 17px; }
@@ -1967,8 +1966,6 @@ button.hrow { width: 100%; border: 0; border-bottom: var(--rule); background: va
 .endbtns { display: grid; gap: 10px; margin-bottom: 24px; }
 .endbtns .propose { margin: 0; }
 /* Stats d'entraînement */
-.tsrc, .tper { margin-bottom: 10px; }
-.tsrc button, .tper button { font-size: 13px; padding: 0 4px; }
 .heatbox { display: grid; justify-items: center; }
 .heatbox svg { width: 100%; max-width: 380px; height: auto; }
 .trtab { table-layout: fixed; font-size: 11.5px; }
@@ -2088,13 +2085,6 @@ dl.rules dd { margin: 0; }
 .modeband.two .mb.train[aria-selected="true"] { background: var(--mode-train); }
 .modeband.two .mb.soiree[aria-selected="true"] { background: var(--mode-soiree); }
 /* Stats d'entraînement : période (3.3), tendances (3.1), mention d'approximation (1.4) */
-.trstats .tper { margin-top: 12px; }
-.trstats .tper button .ico { width: 18px; height: 18px; }
-.trange { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.trange label { display: grid; gap: 2px; min-width: 0; }
-.trange small { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: var(--dim); }
-.trange .input { width: 100%; min-width: 0; }
-.tperl { margin: 6px 0 0; }
 .trd { white-space: nowrap; font-weight: 800; }
 .trd small { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; }
 .trd.good { color: var(--good-text); }
@@ -2498,10 +2488,6 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 
 .dash .dhead { display: grid; gap: 10px; padding: 12px 16px 6px; }
 .dash .kchips { padding: 0; }
-.dash .kper button { min-height: 36px; font-size: 12px; }
-.kfams { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: var(--rule); padding: 0 8px; margin-top: 6px; }
-.kfams a { flex: 0 0 auto; padding: 10px 9px 8px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--dim); text-decoration: none; border-bottom: 3px solid transparent; }
-.kfams a[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); }
 .kgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 16px 0; border-top: var(--rule); border-left: var(--rule); }
 .ktile { display: flex; flex-direction: column; min-width: 0; min-height: 132px; padding: 10px 12px; border-right: var(--rule); border-bottom: var(--rule); color: var(--fg); text-decoration: none; }
 .ktile:active { background: var(--fg); color: var(--bg); }
@@ -2519,7 +2505,6 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .ktile .ksrc .ico { flex: 0 0 auto; width: 14px; height: 14px; }
 .ktile .ksrc.go { margin-top: auto; padding-top: 6px; border-top: var(--rule); color: var(--fg); font-weight: 700; letter-spacing: 0.06em; }
 .kgrid.recs .ktile { min-height: 120px; }
-.dmore { margin-top: 16px; }
 .khero { display: grid; gap: 4px; padding: 12px 14px; border: var(--rule); margin-top: 14px; }
 .khero > small { font-size: 10.5px; font-weight: 700; color: var(--dim); letter-spacing: 0.08em; }
 .khero > b { font-size: 54px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -2547,8 +2532,6 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .srow .g { display: flex; flex-direction: column; min-width: 0; color: var(--fg); font-size: 12px; font-weight: 700; }
 .srow .r b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .home-foot .newdot { position: static; padding: 2px 5px; }
-.dash .kfams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 16px; overflow: visible; }
-.dash .kfams a { text-align: center; padding: 9px 2px 7px; }
 .srow .g small { font-size: 10px; color: var(--dim); }
 .tvol .trvsel .vtxt > span { display: block; padding: 0; border: 0; font-size: 12px; font-weight: 600; white-space: normal; }
 .tvol .trvsel .vtxt > span.dim { font-size: 11px; color: var(--dim); letter-spacing: 0.06em; }
@@ -2816,3 +2799,6 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .sxs-off { list-style: none; margin: 0; padding: 0; }
 .sxs-off li { padding: 8px 0; border-bottom: var(--rule); font-size: 12.5px; }
 .sxs-off li:last-child { border-bottom: 0; }
+/* Lot D3 : bloc « Exporter » de Stats › Entraînement ; les deux boutons s'empilent (texte grossi : ils débordaient côte à côte) */
+.sxe .xbtns, .sxe .fold-body .btns.two { grid-template-columns: minmax(0, 1fr); }
+.sxe .fold-body .btns .btn { min-width: 0; white-space: normal; }

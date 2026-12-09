@@ -247,3 +247,51 @@ onglets Résumé, Entraînement (inchangé jusqu'au lot D), Badges.
   coach, manches, jeux de fléchettes, défis), note, jeu, mettre de côté, reprise et suppression sous « Note et autres actions » (ouvert d'office pendant
   une confirmation). Le détail d'un exercice est inchangé. Aucune migration.
 - Reste (D3) : exports FEUILLE À PARTAGER et EXPORT POUR UNE IA, ménage de trainstats.js, `#/tableau/e`, Records fusionnés.
+
+## Lot D3 (0.29.0) — le ménage de l'entraînement (09/12/2026)
+Liste à reprendre dans la description de la PR. Même règle qu'en C4b : on ne supprime que ce que Stats › Entraînement remplace vraiment ; tout ce qui
+restait unique a été déplacé dans un bloc replié, ou conservé.
+
+**Routes redirigées** (table pure `src/ui/redirects.js`, appliquée par `app.js › draw` avant `noteRoute`, testée par `tests/routes-redirections.test.js`,
+retour compris : aucune adresse de remplacement n'est redirigée à son tour) :
+| Ancienne adresse | Nouvelle |
+|---|---|
+| `#/tableau/e`, `#/tableau/e/<joueur>[/<famille>]` | `#/stats/entrainement` (ce joueur) |
+| `#/tableau` quand l'espace de l'accueil est Entraînement | `#/stats/entrainement` |
+| `#/entrainement/stats` | `#/stats/entrainement` |
+| `#/joueur/<joueur>/entrainement` (onglet Entraînement du profil) | `#/stats/entrainement` (ce joueur) |
+| `#/records/e[/<joueur>]`, `#/records` quand l'espace est Entraînement | `#/stats/entrainement` (ce joueur) |
+`#/tableau/p…`, `#/stats/<joueur>`, `#/joueur/<joueur>/parties` : inchangés (lot C4b).
+
+**Écrans et fichiers supprimés** : `src/ui/screens/trainstats.js` (écran « Stats d'entraînement » de l'onglet du profil : filtres source / jeu / exercice /
+période, chiffres, courbe, carte de chaleur, tendances, comparaison par jeu, liste des séances, exports) ; le tableau en tuiles `#/tableau`
+(`infos.js › dashboardScreen`, tuiles, familles, `exTile`, sélecteur de période) ; les Records d'entraînement (`#/records/e`) ; l'onglet Entraînement du
+profil ; les tuiles Séances et Records de l'accueil Entraînement. Scènes du sommaire retirées : `tr-stats`, `tr-stats-info`, `tr-stats-groupement`,
+`tr-stats-jeu`, `tr-stats-parties`, `tr-stats-deux`, `tr-stats-vide`, `tr-stats-x01`, `tr-stats-cricket`, `tr-stats-secteur`, `tr-stats-jeux-info`,
+`v96-stats-x01-busts`, `v24-profil-entr`, `v26-tableau-entr`, `v26-tableau-exos`, `v26-records-entr` (équivalents : `stats-exercices*`,
+`stats-parties-solo*`) ; `tr-stats-badges`, `tr-stats-badge-fenetre` et `l95-stats-train` pointent maintenant vers Stats › Entraînement.
+
+**Conservés (non remplacés)** :
+- `#/seances` (liste de **toutes** les séances de **tous** les joueurs, par jour, filtres joueur / type / mois, avec le même rangement que `#/historique`) :
+  le bloc « Toutes les séances » de Stats › Entraînement n'est qu'un accès à cette liste, qui n'est donc pas supprimée. Elle n'est plus à l'accueil
+  (accès : Stats › Entraînement, Exercices et Parties solo).
+- `#/indicateur/e/<joueur>/<clé>` (fiche d'un chiffre ; plus de tuile de tableau qui y mène, mais Stats › Entraînement, le résumé d'une partie solo et la
+  table « Dernier et meilleur » y mènent), `#/records/p`, `#/entrainement/seance/<id>` (détail d'une séance d'exercice), `#/entrainement/tri`,
+  `#/armurerie`, `#/conseils`, vitrine des badges (`#/joueur/<id>/badges`, `#/honneur`).
+
+**Informations déplacées dans Stats › Entraînement** (jamais perdues) :
+- **Exports FEUILLE À PARTAGER et EXPORT POUR UNE IA** → bloc replié « Exporter » de Exercices (`src/ui/trainexport.js`, actions `tx-…`). Contenu
+  inchangé (feuille A4 image ou PDF, fichier texte avec prompt) ; ils suivent les filtres de l'écran (période, exercice, jeu de fléchettes) et portent sur
+  les séances d'exercice et les parties solo du joueur choisi. **Écart** : l'option « parties de soirée » de l'ancien écran (source PARTIES / LES DEUX) n'y est plus,
+  elle a son écran (Stats › Parties) ; le bloc « parties » du fichier IA est donc vide.
+- **Records d'entraînement** : exercices → colonne « Meilleure » du bloc « Dernier et meilleur » (valeur, date, lien vers la séance ; le nom ouvre la fiche
+  de l'exercice : cinq meilleures et cinq dernières) ; X01 / Cricket en solo → nouveau bloc replié « Records » de Parties solo (meilleure moyenne, meilleur
+  départ, plus grosse finition, manche la plus courte, le plus de volées à 100+ en une séance ; meilleur MPR au Cricket ; la meilleure volée est une tuile),
+  même règle que Stats › Parties (`records.js › recordsFromIndicators`, départs ≥ 301, un record = une date). `engine/statssolo.js › soloRecords`.
+- **Comparaison des jeux de fléchettes sur les parties solo** (tableau « En jeu » de l'ancien écran) → bloc replié « Par jeu de fléchettes » de Parties solo
+  (`bySetGameRows`) : fléchettes, moyenne ou MPR, part de triples et de doubles.
+- Action `stats-mode` (sélecteur Soirée / Entraînement du haut de certains écrans) → `statsentrainement.js`.
+- Profil : « Voir ses stats d'entraînement » aussi pour un ami (lecture seule), comme l'onglet qu'il remplace.
+
+**Accueil Entraînement** : S'ENTRAÎNER (ou ENTRAÎNEMENT EN COURS), bandeau SÉANCE EN COURS, bandeau de tri ; quatre tuiles : Stats (ouvre directement
+Stats › Entraînement), Badges, Armurerie, Conseils. **Aucune migration, aucune donnée touchée.**

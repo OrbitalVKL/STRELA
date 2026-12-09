@@ -67,15 +67,23 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
     const se = await pairs(page, '.sxe .kpi, .sxe .ktile');
     assert.ok(se.length >= 8, `${se.length} paires`);
     noDup(se, 'Stats › Entraînement › Exercices');
+    // Lot D3 : les exports (bloc « Exporter ») et les records (colonne « Meilleure » avec sa date) sont ici, plus à part.
+    assert.equal(await page.locator('.sxe [data-fold="se-export"] [data-act="tx-export"]').count(), 2, 'FEUILLE À PARTAGER et EXPORT POUR UNE IA');
+    assert.ok(await page.locator('.sxe [data-fold="se-best"] a[href^="#/entrainement/seance/"]').count() >= 1, 'chaque meilleure valeur ouvre sa séance');
 
     // Parties solo (lot D2), X01 puis Cricket : tous blocs ouverts, aucune paire en double ni précision en cm.
     for (const scene of ['stats-parties-solo-ouvert', 'stats-parties-solo-cricket']) {
       await show(page, { scene });
       await page.waitForSelector('.sxe[data-space="parties-solo"]');
       await page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.sxe [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
-      const sol = await pairs(page, '.sxe .kpi, .sxe .ktile');
+      const sol = await pairs(page, '.sxe .kpi, .sxe .ktile, .sxe .spx-recs li');
       assert.ok(sol.length >= 4, `${scene} : ${sol.length} paires`);
       noDup(sol, `Parties solo (${scene})`);
+      // Lot D3 : Records (ex-Records d'entraînement) : ce que les tuiles ne donnent pas, chacun avec sa date.
+      assert.equal(await page.locator('.sxe [data-fold="ss-records"]').count(), 1, `${scene} : bloc Records`);
+      const recText = await page.$$eval('.sxe .spx-recs li', a => a.map(e => e.innerText).join(' '));
+      assert.doesNotMatch(recText, /Meilleure volée/, `${scene} : la meilleure volée est une tuile`);
+      assert.ok(await page.locator('.sxe .spx-recs li small').count() >= 1, `${scene} : chaque record a sa date`);
       assert.ok(!/précision|groupement/i.test(await page.innerText('.sxe')), `${scene} : pas de précision`);
     }
 
@@ -85,6 +93,7 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
     const resume = await pairs(page, '.pmini > div');
     noDup(resume, 'profil › Résumé');
     assert.ok(resume.length >= 1);
+    assert.equal(await page.locator('.ptabs a').count(), 2, 'onglets Résumé et Badges seulement (plus d\'onglet Entraînement, lot D3)');
     assert.equal(await page.locator('.presume .vrecs, .presume .vlist, .presume .h2h').count(), 0, 'les chiffres de parties ne sont plus au profil');
     assert.equal(await page.locator('.presume a[href^="#/stats/parties/"]').count(), 1, 'un seul raccourci vers Stats › Parties');
     await show(page, { scene: 'v24-profil-badges' });
@@ -100,6 +109,12 @@ test('un indicateur une seule fois par écran : Stats › Parties, profil, accue
       const labels = await page.$$eval('.tile3 b', a => a.map(x => x.innerText.trim().toLowerCase()));
       assert.equal(new Set(labels).size, labels.length, `${scene} : libellé répété`);
       assert.equal(await page.locator('.home2 .kpi, .home2 .ktile').count(), 0, `${scene} : pas de chiffre de stats`);
+      if (scene === 'v26-accueil-entr') {
+        // Lot D3 : S'ENTRAÎNER, Stats › Entraînement, Badges, Armurerie, Conseils ; plus de Séances ni de Records à l'accueil.
+        assert.equal(await page.locator('.home2 .tile3').count(), 4, 'quatre tuiles');
+        assert.ok(hrefs.includes('#/stats/entrainement') && hrefs.includes('#/armurerie') && hrefs.includes('#/conseils'), hrefs.join(' '));
+        assert.ok(!hrefs.includes('#/seances') && !hrefs.some(h => /^#\/records/.test(h)) && !hrefs.some(h => /^#\/tableau/.test(h)), 'plus de stats en doublon');
+      }
       if (scene === 'v26-accueil') assert.ok(!hrefs.includes('#/historique') && !hrefs.includes('#/seances'), 'Historique et Séances ne sont plus à l\'accueil des Parties');
     }
     assert.deepEqual(errors, []);

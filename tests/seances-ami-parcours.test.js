@@ -44,6 +44,16 @@ async function session(page, { set = 'ds-torpedo-22', finish = true } = {}) {
   await settle(page);
 }
 
+
+/** Lot D3 : nombre de séances d'un joueur dans Stats › Entraînement › Exercices (bloc « Toutes les séances »), qui remplace l'onglet Entraînement du profil. */
+async function trainingCount(page, id) {
+  await page.evaluate(i => { location.hash = `#/stats/entrainement/${i}`; }, id); // choisit le joueur, ouvre l'entrée
+  await page.waitForSelector('.sx-entry.train');
+  await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
+  await page.waitForSelector('.sxe[data-space="exercices"] [data-fold="se-toutes"] .fold');
+  return Number(/(\d+)\s+séance/.exec(await page.textContent('[data-fold="se-toutes"] .fold'))[1]);
+}
+
 /** Écrit dans la base du téléphone (comme une version d'avant l'aurait laissée), puis recharge. */
 async function patchDb(page, fn) {
   await settle(page);
@@ -126,9 +136,7 @@ test('séances d\'un ami lié : rattachement d\'avant réparé, finies, hors lig
     });
     assert.deepEqual((await friendTrs(A.page)).map(r => r.player), [local.id], 'réparée au lancement, hors ligne');
     await logged(A.page, /réparation : 0 partie\(s\) et 1 séance\(s\) reçues de « Patrick »/);
-    await A.page.evaluate(id => { location.hash = `#/joueur/${id}/entrainement`; }, local.id);
-    await A.page.waitForSelector('.trl > li.tcard');
-    assert.equal(await A.page.locator('.trl > li.tcard').count(), 1, 'sa séance dans son profil');
+    assert.equal(await trainingCount(A.page, local.id), 1, 'sa séance dans ses stats d\'entraînement');
     await online(A.ctx);
 
     // 2. Séance finie mais laissée sur l'écran de fin (sans TERMINER), appli quittée : elle part quand même.
@@ -154,9 +162,7 @@ test('séances d\'un ami lié : rattachement d\'avant réparé, finies, hors lig
     await logged(A.page, /réception : 0 partie\(s\), 1 séance\(s\) \(tout repris\)/); // une fois, au lancement
     await logged(A.page, /réception : 0 partie\(s\), 1 séance\(s\)"/);
     await A.page.evaluate(() => { location.hash = '#/'; }); // même adresse qu'avant : sinon pas redessiné
-    await A.page.evaluate(id => { location.hash = `#/joueur/${id}/entrainement`; }, local.id);
-    await A.page.waitForSelector('.trl > li.tcard');
-    assert.equal(await A.page.locator('.trl > li.tcard').count(), 3);
+    assert.equal(await trainingCount(A.page, local.id), 3);
     // Fiche de l'ami (Résumé) : séances reçues, RESYNCHRONISER (rien en double).
     await A.page.evaluate(id => { location.hash = `#/joueur/${id}`; }, local.id);
     await A.page.waitForSelector('.frsync');

@@ -8,12 +8,15 @@
 //   soloRows(group, pid)                   une ligne par partie d'une séance (jour)
 //   soloCurve(sessions, kind, pid)         un point par séance : moyenne / 3 fl. (X01) ou MPR (Cricket)
 //   soloStarts(trainings, pid, raw)        nombre de parties X01 de chaque départ (raccourcis « parties par départ »)
+//   bySetGameRows(sessions, onlySet)       comparaison des jeux de fléchettes sur les parties solo (lot D3, ex-tableau « En jeu » de trainstats.js)
+//   soloRecords(sessions, kind, pid)       records datés (lot D3) : ce que les chiffres clés ne montrent pas, chacun avec sa date et sa source
 // Une « séance » est une journée de parties solo (jour décalé de 6 h : statsentrainement.js › dayGroups). Séances mises de côté exclues.
-import { countedTrainings, isGameSession, setsUsed, gameConfig, gameLabel } from './training.js';
+import { countedTrainings, isGameSession, setsUsed, gameConfig, gameLabel, gamePart } from './training.js';
 import { normalizeFilters, filterPeriod, STARTS } from './statsfilter.js';
 import { asGame, x01Indicators, cricketIndicators } from './indicators.js';
-import { dayGroups } from './statsentrainement.js';
+import { dayGroups, analysisOf, idxOfSet } from './statsentrainement.js';
 import { habit, compare } from './habit.js';
+import { recordsFromIndicators } from './records.js';
 
 /** Filtres lus pour les parties solo : la source (locale / en ligne) et l'exercice n'y ont pas de sens. */
 export const soloFilters = raw => ({ ...normalizeFilters(raw), exercise: 'tous', source: 'toutes' });
@@ -115,4 +118,55 @@ export function soloStarts(trainings, pid, raw, opts = {}) {
   const list = soloPool(trainings, pid, { ...f, start: 'tous' }, { ...opts, start: false });
   const x01 = list.filter(r => r.exercise === 'x01');
   return { total: x01.length, starts: STARTS.map(s => ({ start: s, n: x01.filter(r => startOf(r) === s).length })).filter(x => x.n) };
+}
+
+/**
+ * Records datés des parties solo (lot D3 : les Records d'entraînement sont fusionnés dans Stats › Entraînement). `sessions` : toutes les
+ * parties solo du joueur pour ce jeu, sans filtre de période (« depuis toujours »). Une seule règle : `recordsFromIndicators` (records.js,
+ * un record = une date, la première partie qui l'a atteint). Seulement ce que les chiffres clés ne donnent pas : meilleure moyenne,
+ * meilleur départ, plus grosse finition, manche la plus courte, le plus de volées à 100+ en une séance (X01) ; meilleur MPR (Cricket).
+ * [{ k, term, value, fmt ('avg' | 'int' | 'mpr'), at, ref }] ; `ref` : { kind: 'training', id } (source ouverte par infos.js › refHref).
+ */
+export function soloRecords(sessions, kind, pid) {
+  const ind = indicatorsOf(sessions, kind, pid);
+  const out = [];
+  const add = (k, term, fmt, x, value = x && x.value) => { if (x && value !== null && value !== undefined) out.push({ k, term, value, fmt, at: x.at, ref: x.ref }); };
+  if (kind === 'cricket') {
+    const best = ind.series.filter(s => s.mpr !== null && s.mpr !== undefined).reduce((m, s) => (!m || s.mpr > m.mpr ? s : m), null);
+    add('ckBestMpr', 'mpr', 'mpr', best, best && best.mpr);
+    return out;
+  }
+  const r = recordsFromIndicators(ind);
+  add('bestAverage', 'bestAverage', 'avg', r.avg);
+  add('bestFirst9', 'first9', 'avg', r.first9);
+  add('bestFinish', 'bestFinish', 'int', r.fin);
+  add('shortestLeg', 'shortestLeg', 'int', r.leg);
+  const tons = ind.series.filter(s => s.tons > 0).reduce((m, s) => (!m || s.tons > m.tons ? s : m), null);
+  add('tons', 'tons', 'int', tons, tons && tons.tons);
+  return out;
+}
+
+/**
+ * Parties solo par jeu de fléchettes (lot D3) : [{ k (id ou ''), n (fléchettes), value (moyenne sur 3 fl. en X01, MPR au Cricket, pondérée par les
+ * fléchettes comptées), triples, doubles (parts des fléchettes) }] — un jeu par ligne, ou seulement `onlySet`. Quand le jeu a changé en cours de
+ * partie, chaque jeu ne compte que ses fléchettes.
+ */
+export function bySetGameRows(sessions, onlySet = null) {
+  const rows = new Map();
+  for (const r of sessions) {
+    if (!isGameSession(r)) continue;
+    const a = analysisOf(r);
+    for (const k of setsUsed(r).map(x => x || '')) {
+      if (onlySet && k !== onlySet) continue;
+      const idx = idxOfSet(r, (r.setChanges || []).length ? k : null);
+      const part = gamePart(r.exercise, idx.map(i => r.darts[i]), idx.map(i => a.extra.credit[i]));
+      const x = rows.get(k) || { k, n: 0, t: 0, d: 0, parts: [] };
+      x.n += part.n; x.t += part.triples; x.d += part.doubles; x.parts.push(part);
+      rows.set(k, x);
+    }
+  }
+  return [...rows.values()].map(x => {
+    const counted = x.parts.reduce((n, p) => n + p.counted, 0);
+    return { k: x.k, n: x.n, value: counted ? x.parts.reduce((n, p) => n + (p.value || 0) * p.counted, 0) / counted : null, triples: x.n ? x.t / x.n : null, doubles: x.n ? x.d / x.n : null };
+  });
 }

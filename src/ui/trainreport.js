@@ -2,7 +2,7 @@
 // de soirée (papier blanc, encre et rouge de la DA) : joueur, période, chiffres clés (précision, groupement, dans la
 // cible, séances, fléchettes), courbe de la précision, tendances par exercice, badges, carte de chaleur dans l'échelle
 // choisie (Réglages › Affichage). IMAGE (PNG) ou PDF, partagée comme les autres feuilles. Données : écran des stats
-// (mêmes filtres de période et de source), voir trainstats.js › exportData.
+// (mêmes filtres de période, d'exercice et de jeu), voir trainexport.js › exportData (bloc « Exporter » de Stats › Entraînement › Exercices, lot D3).
 import { PAGE_W, PAGE_H } from './sheet.js';
 import { mix, heatColor } from './theme.js';
 import { SECTORS, RINGS, polar } from '../engine/board.js';

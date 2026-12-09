@@ -1,6 +1,5 @@
-// 0.24.0 : profil d'un joueur (#/joueur/<id>) — vraie appli : statut dans la liste, trois onglets (Résumé, Entraînement,
-// Badges ; lot C4b : l'onglet Parties est remplacé par Stats › Parties), MODIFIER et retour au profil, anciennes adresses (#/stats/<id>, #/entrainement/stats) menant au
-// profil, tableau des badges (vitrine par familles, chronologie). Puis la fenêtre d'un badge gagné dans une partie à
+// 0.24.0 : profil d'un joueur (#/joueur/<id>) — vraie appli : statut dans la liste, deux onglets (Résumé, Badges ; lots C4b et D3 :
+// les onglets Parties et Entraînement sont remplacés par Stats › Parties et Stats › Entraînement), MODIFIER et retour au profil, anciennes adresses (#/stats/<id>, #/entrainement/stats, #/joueur/<id>/entrainement) menant à Stats, tableau des badges (vitrine par familles, chronologie). Puis la fenêtre d'un badge gagné dans une partie à
 // 5 joueurs (maquette) : plus rien de plus large que l'écran (vu par Guillaume le 25/11). Playwright (sauté s'il est absent).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -96,8 +95,13 @@ test('profil : statut, onglets, MODIFIER, anciennes adresses, badges en vitrine 
     await page.evaluate(i => { location.hash = `#/stats/${i}`; }, alpha.id);
     await page.waitForFunction(() => location.hash === '#/stats/parties'); // lot C1b : l'ancien lien mène à Stats › Parties
     await page.evaluate(() => { location.hash = '#/entrainement/stats'; });
-    await page.waitForFunction(() => /^#\/joueur\/[^/]+\/entrainement$/.test(location.hash));
-    await page.waitForSelector('.profile .trstats');
+    await page.waitForFunction(() => location.hash === '#/stats/entrainement'); // lot D3 : plus d'onglet Entraînement au profil
+    await page.evaluate(i => { location.hash = `#/joueur/${i}/entrainement`; }, alpha.id);
+    await page.waitForFunction(() => location.hash === '#/stats/entrainement');
+    await page.evaluate(i => { location.hash = `#/joueur/${i}`; }, alpha.id);
+    await page.waitForSelector('.profile .ptabs');
+    assert.equal(await page.locator('.ptabs a[data-tab="entrainement"]').count(), 0, 'plus d\'onglet Entraînement');
+    assert.equal(await page.locator('.ptabs a').count(), 2, 'Résumé et Badges');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

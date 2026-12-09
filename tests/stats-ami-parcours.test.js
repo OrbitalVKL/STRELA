@@ -104,27 +104,35 @@ test('ami vu d\'un autre téléphone : ses jeux au filtre, sa séance ouverte, s
 
     // Chez Guillaume : filtre sur un de SES jeux (torpedo), puis Mathilde choisie.
     const me = (await players(A.page)).find(p => p.name === 'Guillaume');
-    await A.page.evaluate(id => { location.hash = `#/joueur/${id}/entrainement`; }, me.id); // 0.24.0 : profil, onglet Entraînement
-    await A.page.click('[data-act="ts-set"][data-arg="ds-torpedo-22"]');
-    await A.page.waitForSelector('[data-act="ts-set"][data-arg="ds-torpedo-22"][aria-pressed="true"]');
-    assert.equal(await A.page.locator('[data-act="ts-set"][data-arg="ds-droit-22"]').count(), 0, 'Guillaume n’a plus le fût droit');
-    await A.page.evaluate(id => { location.hash = `#/joueur/${id}/entrainement`; }, mathilde.id);
-    await A.page.waitForSelector('.trl li');
-    assert.equal(await A.page.locator('.trl > li.tcard').count(), 1, 'la séance de Mathilde');
-    assert.equal(await A.page.getAttribute('[data-act="ts-set"][data-arg=""]', 'aria-pressed'), 'true', 'filtre retombé sur TOUS');
-    const chip = A.page.locator('[data-act="ts-set"][data-arg="ds-droit-22"]');
+    // Lot D3 : Stats › Entraînement › Exercices (la feuille FILTRES propose les jeux du joueur affiché) remplace l'onglet Entraînement du profil.
+    const openSheet = async () => { await A.page.click('[data-act="sf-open"]'); await A.page.waitForSelector('.sx-sheet [data-act="sf-set"]'); };
+    const gotoExercices = async id => {
+      await A.page.evaluate(i => { location.hash = `#/stats/entrainement/${i}`; }, id); // choisit le joueur, ouvre l'entrée
+      await A.page.waitForSelector('.sx-entry.train');
+      await A.page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
+      await A.page.waitForSelector('.sxe[data-space="exercices"]');
+    };
+    await gotoExercices(me.id);
+    await openSheet();
+    assert.equal(await A.page.locator('.sx-sheet [data-act="sf-set"][data-arg="ds-droit-22"]').count(), 0, 'Guillaume n’a plus le fût droit');
+    await A.page.click('.sx-sheet [data-act="sf-set"][data-arg="ds-torpedo-22"]');
+    await A.page.click('[data-act="sf-apply"]');
+    await gotoExercices(mathilde.id);
+    await openSheet();
+    const chip = A.page.locator('.sx-sheet [data-act="sf-set"][data-arg="ds-droit-22"]');
     assert.equal(await chip.count(), 1, 'son jeu proposé au filtre');
     assert.match(await chip.innerText(), /fût droit/i);
     // Son jeu choisi : la séance reste, le tableau par jeu porte son nom (pas « ? »).
     await chip.click();
-    await A.page.waitForSelector('[data-act="ts-set"][data-arg="ds-droit-22"][aria-pressed="true"]');
-    assert.equal(await A.page.locator('.trl > li.tcard').count(), 1);
-    const tabs = (await A.page.locator('.trtab').allInnerTexts()).join('\n');
+    await A.page.click('[data-act="sf-apply"]');
+    await A.page.waitForSelector('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]');
+    assert.equal(await A.page.locator('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]').count(), 1, 'la séance de Mathilde');
+    await A.page.click('[data-act="sx-fold"][data-arg="se-sets"]');
+    const tabs = (await A.page.locator('[data-fold="se-sets"] .trtab').allInnerTexts()).join('\n');
     assert.match(tabs, /fût droit/i, 'tableau par jeu au nom de son jeu');
     assert.doesNotMatch(tabs, /\?/);
     // Sa séance s'ouvre (avant : introuvable, retour à l'entraînement), en lecture seule.
-    await A.page.click('.trl li [data-act="tr-card"]');
-    await A.page.click('.trl li a[href^="#/entrainement/seance/"]');
+    await A.page.click('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]');
     await A.page.waitForSelector('.screen.trend .trhead');
     assert.match(await A.page.innerText('.trhead'), /Mathilde/);
     assert.match(await A.page.innerText('#app'), /vient du téléphone de Mathilde/);
@@ -155,9 +163,11 @@ test('ami vu d\'un autre téléphone : ses jeux au filtre, sa séance ouverte, s
     assert.equal(merged.id, math.id, 'le joueur local garde son identifiant');
     const trPlayers = async () => (await A.page.evaluate(() => window.__strelaGames())).friendTrainings.map(r => r.player);
     assert.deepEqual(await trPlayers(), [math.id], 'sa séance reçue suit le rattachement');
-    await A.page.evaluate(id => { location.hash = `#/joueur/${id}/entrainement`; }, math.id);
-    await A.page.waitForSelector('.trl li');
-    assert.equal(await A.page.locator('.trl > li.tcard').count(), 1);
+    await gotoExercices(math.id);
+    await A.page.click('[data-act="sf-open"]');
+    await A.page.click('.sx-sheet [data-act="sf-draft-reset"]');
+    await A.page.click('[data-act="sf-apply"]');
+    assert.equal(await A.page.locator('.sxe [data-block="derniere"] a[href^="#/entrainement/seance/"]').count(), 1, 'sa séance suit le rattachement');
     await A.page.evaluate(id => { location.hash = `#/joueur/${id}`; }, math.id);
     await A.page.click('[data-act="fr-unmerge"]');
     await settle(A.page);
