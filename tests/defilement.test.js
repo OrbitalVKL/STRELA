@@ -63,7 +63,7 @@ test('défilements gardés d’un rendu à l’autre et au retour ; liens sans b
     const y0 = (await pos()).y;
     assert.ok(y0 > 300);
     await page.evaluate(() => document.querySelector('.worst a').click());
-    await page.waitForSelector('.score-table');
+    await page.waitForSelector('.rs .ktile');
     assert.equal(await page.evaluate(() => Math.round(window.scrollY)), 0, 'écran nouveau : en haut');
     await page.click('header.top a.back');
     await page.waitForSelector('.stats2');

@@ -14,6 +14,7 @@ import { recordsOfPlayer } from '../engine/records.js';
 import { gameState } from '../engine/stats.js';
 import { formatDart } from '../engine/darts.js';
 import { selectLogCell } from './screens/history.js';
+import { presetResumePlayer } from './screens/resume.js';
 import { refresh, backFrom, go } from './nav.js';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -235,6 +236,7 @@ export const actions = {
   'badge-close'() { sheet = null; refresh(); },
   'badge-game'(arg) {
     const [gid, visit] = String(arg).split('|');
+    if (sheet && sheet.pid) presetResumePlayer(gid, sheet.pid); // le résumé de la partie s'ouvre sur le joueur du badge (s'il y a joué)
     sheet = null;
     selectLogCell(visit === '' || visit === undefined ? null : `${gid}|${visit}`, true);
     go(`#/partie/${gid}`);

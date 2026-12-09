@@ -40,6 +40,8 @@ export const GLOSSARY = Object.freeze({
     def: 'Le plus grand reste fini en une seule volée.' },
   shortestLeg: { label: 'Manche la plus courte', short: 'Manche courte', unit: 'fl.', dir: -1, src: 'indicators.js › x01Indicators.shortestLeg',
     def: 'Le moins de fléchettes lancées par le joueur dans une manche qu\'il a gagnée.' },
+  dartsToFinish: { label: 'Fléchettes pour finir', short: 'Pour finir', unit: 'fl.', dir: -1, src: 'resume.js › dartsToFinish',
+    def: 'Fléchettes lancées par le joueur dans la manche qu\'il a gagnée (moyenne par manche gagnée s\'il y en a plusieurs ; au Cricket : toutes ses fléchettes de la partie gagnée). Comparé aux parties du même départ.' },
   tons: { label: 'Volées à 100+', short: '100+ au total', unit: '', dir: 1, src: 'indicators.js › x01Indicators.tons',
     def: 'Volées de 100 points et plus, 140+ et 180 compris (ton + ton40 + max).' },
   ton: { label: '100+', short: '100+', unit: '', dir: 1, src: 'stats.js › playerStats.ton',

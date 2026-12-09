@@ -15,6 +15,7 @@ import { BUILD } from '../../build.js';
 import { storageBanner, updateBadge } from '../settings.js';
 import { CHANGELOG } from '../../changelog.js';
 import { resumeButtonHtml, welcomeHtml } from '../home.js';
+import { sessionBannerHtml, bannerOn } from '../../session-banner.js';
 
 const NEWS_KEY = 'strela.news';
 const newsSeen = () => { try { return localStorage.getItem(NEWS_KEY) === BUILD.version; } catch (e) { return true; } };
@@ -61,16 +62,17 @@ export function home2() {
   let actions;
   if (sp === 'p') {
     const newGame = `<a class="btn ${strong ? 'accent-line' : 'accent'} big" href="#/nouvelle">${ico('target')} NOUVELLE PARTIE</a>`;
+    // 0.27.4 : le bandeau SÉANCE EN COURS (OUVRIR, TERMINER) remplace les boutons « en cours » (jamais deux fois la même chose).
     const soiree = store.soiree
-      ? `<a class="btn soiree-btn on" href="#/soiree"><span class="t">${ico('glass')} SOIRÉE EN COURS</span><small>${plural(store.soiree.players.length, 'JOUEUR', 'JOUEURS')} · ${drinksText(soireeTotal()).toUpperCase()}</small><span class="go">${ico('chev')}</span></a>`
+      ? (bannerOn() ? '' : `<a class="btn soiree-btn on" href="#/soiree"><span class="t">${ico('glass')} SOIRÉE EN COURS</span><small>${plural(store.soiree.players.length, 'JOUEUR', 'JOUEURS')} · ${drinksText(soireeTotal()).toUpperCase()}</small><span class="go">${ico('chev')}</span></a>`)
       : welcome.first ? '' : `<a class="btn ghost" href="#/soiree">${ico('glass')} SOIRÉE</a>`;
     const online = og ? onlineEntry(og) : modes.online && onlineSupport().ok && !welcome.first ? `<a class="btn ghost" href="#/enligne">${ico('phone')} EN LIGNE</a>` : '';
     // Une séance d'entraînement en cours reste à un appui, même dans l'espace Parties.
-    const tr = store.tr && modes.train ? `<a class="btn tr-btn on" href="#/entrainement"><span class="t">${ico('sniper')} ENTRAÎNEMENT EN COURS</span><small>${plural(store.tr.darts.length, 'FLÉCHETTE', 'FLÉCHETTES')}</small><span class="go">${ico('chev')}</span></a>` : '';
+    const tr = store.tr && modes.train && !bannerOn() ? `<a class="btn tr-btn on" href="#/entrainement"><span class="t">${ico('sniper')} ENTRAÎNEMENT EN COURS</span><small>${plural(store.tr.darts.length, 'FLÉCHETTE', 'FLÉCHETTES')}</small><span class="go">${ico('chev')}</span></a>` : '';
     actions = `${newGame}${store.soiree || og ? `${soiree}${online}` : soiree || online ? `<div class="btns two hduo">${soiree}${online}</div>` : ''}${tr}`;
   } else {
     actions = store.tr
-      ? `<a class="btn tr-btn on" href="#/entrainement"><span class="t">${ico('sniper')} ENTRAÎNEMENT EN COURS</span><small>${plural(store.tr.darts.length, 'FLÉCHETTE', 'FLÉCHETTES')}</small><span class="go">${ico('chev')}</span></a>`
+      ? (bannerOn() ? '' : `<a class="btn tr-btn on" href="#/entrainement"><span class="t">${ico('sniper')} ENTRAÎNEMENT EN COURS</span><small>${plural(store.tr.darts.length, 'FLÉCHETTE', 'FLÉCHETTES')}</small><span class="go">${ico('chev')}</span></a>`)
       : `<a class="btn ${strong ? 'accent-line' : 'accent'} big tr-btn" href="#/entrainement">${ico('sniper')} S'ENTRAÎNER</a>`;
     // 0.26.1 : séances d'entraînement au nom d'un autre profil local, à trier (disparaît quand tout est trié).
     const toSort = trainingsToSort().length;
@@ -90,7 +92,7 @@ export function home2() {
   return `<div class="screen home2 v-tableau">
     <header class="t-head"><h1 class="home-title" data-shrink>STRELA</h1><p>${sp === 'p' ? 'Compteur de fléchettes · X01 · Cricket' : 'Entraînement aux fléchettes'}</p></header>
     <main class="t-main">${storageBanner()}${updateBadge()}
-      ${lead}${welcome.html}${spaceSwitch(sp)}${resume}${actions}
+      ${sessionBannerHtml()}${lead}${welcome.html}${spaceSwitch(sp)}${resume}${actions}
       <nav class="tiles3" aria-label="Menu">${tiles}</nav>
     </main>${foot}</div>`;
 }

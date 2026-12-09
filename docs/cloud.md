@@ -82,6 +82,15 @@ parties (envoi, suppressions, réception), présence.
   l'APK (la suppression est refusée si elle échoue). Une séance en cours lancée avant la 0.26.1 au nom d'un autre profil
   garde son joueur : close, elle apparaît dans le tri et n'est pas envoyée.
 
+### Clôture automatique (0.27.4)
+
+- Une séance d'entraînement restée ouverte 6 h sans activité est rangée à l'ouverture de l'appli : fin = dernière activité,
+  `stopped` si elle n'était pas finie, champ facultatif `autoClosed: true`. Elle part comme n'importe quelle séance rangée
+  (même identifiant : le contenu change, l'empreinte aussi, elle est renvoyée une fois). `fmt` inchangé : un ancien client
+  relit la séance par sa liste blanche de champs et ignore `autoClosed` (tests/cloture-auto.test.js). ROUVRIR la remet « en cours »
+  comme REPRENDRE (la copie rangée reste en ligne jusqu'à la prochaine fin). `activeAt` (séance ou partie ouverte) n'est jamais
+  envoyé : seules les copies closes partent. Les soirées ne sont pas synchronisées (rien à ajouter).
+
 ### Fin de partie (0.26.0)
 
 - **Cause du 26/11** (journal du téléphone de Patrick) : un 501 en solo, volée de 135, laissé sur « SÉANCE FINIE » sans

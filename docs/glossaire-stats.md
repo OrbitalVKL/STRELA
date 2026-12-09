@@ -23,6 +23,7 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 | `misses` | Fléchettes hors cible | ↓ | Nombre de fléchettes tombées hors de la cible (à côté, sur le bord ou par terre). | `indicators.js › x01Indicators.misses` |
 | `bestFinish` | Plus grosse finition | ↑ | Le plus grand reste fini en une seule volée. | `indicators.js › x01Indicators.bestFinish` |
 | `shortestLeg` | Manche la plus courte | ↓ | Le moins de fléchettes lancées par le joueur dans une manche qu'il a gagnée. | `indicators.js › x01Indicators.shortestLeg` |
+| `dartsToFinish` | Fléchettes pour finir | ↓ | Fléchettes lancées par le joueur dans la manche qu'il a gagnée (moyenne par manche gagnée s'il y en a plusieurs ; au Cricket : toutes ses fléchettes de la partie gagnée). Comparé aux parties du même départ. | `resume.js › dartsToFinish` |
 | `tons` | Volées à 100+ | ↑ | Volées de 100 points et plus, 140+ et 180 compris (ton + ton40 + max). | `indicators.js › x01Indicators.tons` |
 | `ton` | 100+ | ↑ | Volées de 100 à 139 points. | `stats.js › playerStats.ton` |
 | `ton40` | 140+ | ↑ | Volées de 140 à 179 points. | `stats.js › playerStats.ton40` |

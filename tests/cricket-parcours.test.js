@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, loadPlaywright } from '../tools/lib/serve.mjs';
-import { openApp, reload, readDb, settle, createPlayer, newGame } from '../tools/lib/app.mjs';
+import { openApp, reload, readDb, settle, createPlayer, newGame, openResumeFolds } from '../tools/lib/app.mjs';
 
 const pw = await loadPlaywright();
 const skip = !pw && 'Playwright absent';
@@ -71,6 +71,7 @@ test('Cricket de bout en bout : saisie, rechargement, VALIDER, fin, historique',
     await page.click('[data-act="h2-all"][data-arg="1"]'); // lot 8 du 23/11 : parties repliées par défaut
     await page.waitForSelector('a.hrow[href^="#/cricket/partie/"]');
     await page.click('a.hrow[href^="#/cricket/partie/"]');
+    await openResumeFolds(page);
     await page.waitForSelector('.ckvis');
     assert.equal(await page.locator('.ckvis li').count(), 5);
     // Un X01 ensuite : rien de cassé.

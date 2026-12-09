@@ -4,7 +4,7 @@
 // les parties gardent leurs verres et le cumul de la soirée (store.js, « soirée »).
 import {
   store, activePlayers, playerById, currentState, resumeRoute, startSoiree, endSoiree, joinSoiree, leaveSoiree,
-  soireeDrinks, soireeTotal, soireeAddDrink, soireeRemoveDrink, soireeDrinkTally,
+  soireeDrinks, soireeTotal, soireeAddDrink, soireeRemoveDrink, soireeDrinkTally, soireeEndBlocked,
 } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
@@ -12,6 +12,7 @@ import { go, refresh, buzz, BUZZ } from '../nav.js';
 import { autoBackup } from '../autobackup.js';
 import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount, drinkPair } from '../drinks.js';
 
+let blockedMsg = null; // fin refusée : message d'une ligne
 let ending = false; // confirmation de TERMINER LA SOIRÉE
 
 const hhmm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')} H ${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -71,11 +72,12 @@ function running() {
       <button type="button" class="mv add" data-act="soiree-plus" data-arg="${esc(id)}" aria-label="${esc(plusLabel(p.name))}">${plusDrink()}</button>
       <button type="button" class="mv out" data-act="soiree-leave" data-arg="${esc(id)}" aria-label="${esc(p.name)} quitte la soirée">${ico('close')}</button></li>`;
   }).join('');
+  if (blockedMsg && !soireeEndBlocked()) blockedMsg = null; // le refus ne reste pas affiché une fois la cause levée
   const end = ending
     ? `<div class="confirm" role="alertdialog" aria-label="Terminer la soirée ?"><p class="alert-h">TERMINER LA SOIRÉE ?</p>
         <p class="small">Les parties restent dans l'historique avec leurs verres. La prochaine partie repartira de zéro verre.</p>
         <div class="btns two"><button type="button" class="btn" data-act="soiree-end-no">NON</button><button type="button" class="btn alert" data-act="soiree-end-yes">TERMINER</button></div></div>`
-    : '<button type="button" class="btn danger" data-act="soiree-end">TERMINER LA SOIRÉE</button>';
+    : `${blockedMsg ? `<p class="small" role="alert">${esc(blockedMsg)}</p>` : ''}<button type="button" class="btn danger" data-act="soiree-end">TERMINER LA SOIRÉE</button>`;
   const s = currentState();
   const playing = s && store.current.darts.length && s.status === 'playing';
   const main = store.current
@@ -106,8 +108,13 @@ export const actions = {
   'soiree-leave'(id) { leaveSoiree(id); store.setupDraft = null; refresh(); },
   'soiree-plus'(id) { soireeAddDrink(id, Date.now(), pintMode()); buzz(BUZZ.dart); refresh(); },
   'soiree-minus'(id) { soireeRemoveDrink(id); buzz(BUZZ.undo); refresh(); },
-  'soiree-end'() { ending = true; refresh(); },
+  'soiree-end'() { ending = true; blockedMsg = null; refresh(); },
   'soiree-end-no'() { ending = false; refresh(); },
   // Lot 9 : la fin de soirée écrit une sauvegarde automatique (appli Android, réglage OUI).
-  'soiree-end-yes'() { ending = false; endSoiree(); autoBackup(); go('#/'); },
+  'soiree-end-yes'() {
+    ending = false;
+    const r = endSoiree();
+    if (r && r.blocked) { blockedMsg = r.message; refresh(); return; } // rien n'est fait : aucun verre perdu
+    blockedMsg = null; autoBackup(); go('#/');
+  },
 };

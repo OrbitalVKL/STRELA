@@ -2,7 +2,7 @@
 // Adresses internes en « #/… » ; « ?maquette » ouvre le sommaire de maquette (données fictives en mémoire, la base du
 // téléphone n'est pas ouverte ; sommaire et données fictives ne sont chargés que dans ce cas).
 import { trainingState } from '../engine/training.js';
-import { store, loadSettings, animationsOn, openStorage, requestPersistence, saving, setStorageListener, exportBackup } from './store.js';
+import { store, loadSettings, animationsOn, openStorage, autoCloseSweep, watchAutoClose, requestPersistence, saving, setStorageListener, exportBackup } from './store.js';
 import { BUILD } from './build.js';
 import { setRenderer, noteRoute, keepAwake, go } from './nav.js';
 import { playersList, avatarBank, actions as playerActions, inputs as playerInputs } from './screens/players.js';
@@ -27,6 +27,7 @@ import { soireeScreen, actions as soireeActions } from './screens/soiree.js';
 import { settings2Screen } from './screens/settings.js';
 import { statsRoute } from './screens/statsentry.js';
 import { actions as statsPartiesActions } from './screens/statsparties.js';
+import { actions as sessionActions } from './session-banner.js';
 import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets } from './statsui.js';
 import { stats2Screen, rankingScreen, actions as stats2Actions } from './screens/v2/stats2.js';
 import { history2List, leaveHistory2, actions as history2Actions } from './screens/v2/history2.js';
@@ -117,7 +118,7 @@ const ACTIONS = {
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
   ...trainingActions, ...trainSortActions, ...trainStatsActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
-  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions,
+  ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions, ...sessionActions,
 };
 const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...trainStatsInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
 
@@ -394,6 +395,9 @@ if (new URLSearchParams(location.search).has('maquette')) {
   setJournal(store.settings.journal);
   log('appli', `démarrage v${BUILD.version} (${isApk() ? 'APK' : 'web'}, base v${store.db.version ?? '?'}${store.db.error ? `, ${store.db.error}` : ''})`);
   requestPersistence();
+  // 0.27.4 : soirées et séances restées 6 h sans activité closes à l'ouverture, puis à chaque retour au premier plan.
+  await autoCloseSweep();
+  watchAutoClose(() => render());
   // Écritures en cours (lu par les tests de parcours avant un rechargement : 0 = tout est sur le disque).
   window.__strelaSaving = () => saving.pending;
   // Annonces vocales et sons joués (lus par les tests).

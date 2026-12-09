@@ -24,6 +24,7 @@ import { seasonMock } from '../maquette.js';
 import { presetStats2 } from './v2/stats2.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
+import { presetResumePlayer } from './resume.js';
 import { presetHonour, presetBadgeSheet } from '../honours.js';
 import { presetDashFolds, presetDashTourAsk } from './v2/soireedash.js';
 import { presetHistory2 } from './v2/history2.js';
@@ -32,6 +33,7 @@ import { startTraining, freshTrUi } from '../store.js';
 import { trainingState as trainingStateFn } from '../../engine/training.js';
 import { presetTraining, presetDetail, presetCards, presetFocus } from './training.js';
 import { presetTrainSort } from './trainsort.js';
+import { presetSessionUi } from '../session-banner.js';
 import { log as jlog, clearJournal } from '../journal.js';
 import { presetTrainStats } from './trainstats.js';
 import { presetTrainSheet } from '../trainhonours.js';
@@ -382,6 +384,16 @@ export const SCENES = {
   'conseils-lancer': () => '#/conseils/lancer',
   'conseils-types': () => '#/conseils/types',
 
+  // Lot C3 (0.27.4) : bandeau « séance en cours » (maquette 07) et avis de clôture automatique.
+  'seance-en-cours': () => { seasonMock(); store.current = null; mockSoiree(); store.mockSessions = true; presetSessionUi(); return '#/'; },
+  'seance-en-cours-stats': () => { seasonMock(); store.current = null; mockSoiree(); store.mockSessions = true; presetSessionUi(); return '#/stats'; },
+  'seance-en-cours-terminer': () => { seasonMock(); store.current = null; mockSoiree(); store.mockSessions = true; presetSessionUi({ asking: 'soiree' }); return '#/'; },
+  'seance-cloturee': () => {
+    seasonMock(); store.current = null; store.mockSessions = true; presetSessionUi();
+    const at = Date.now() - 7 * 3600e3;
+    store.autoNotices = [{ kind: 'soiree', id: 'soiree-1', closedAt: at, at: Date.now(), soiree: { id: 'soiree-1', startedAt: at - 2 * 3600e3, players: ['p1', 'p2'], drinks: {} }, claims: [] }];
+    return '#/';
+  },
   // Lot C1a : socle des écrans Stats (entrée, feuille FILTRES, liste des joueurs).
   'stats-entree': () => { seasonMock(); return '#/stats'; },
   'stats-filtres': () => { seasonMock(); presetStatsUi({ filters: { period: '30j', start: 301 }, open: true, folds: ['essai-score'] }); return '#/stats/essai'; },
@@ -642,6 +654,9 @@ export const SCENES = {
   'v26-seance-volee': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'x01').id}/v2`; },
   'v26-enligne': () => { mockFriends(); delete pres.map['b2c3d4e5-0000-4000-8000-00000000000b']; return '#/enligne'; },
   'v26-partie-volee': () => { seasonMock(); presetStats2(); presetHistory2(); return `#/partie/${store.games[0].id}/v3`; },
+  // Lot C2 (0.27.3) : résumé d'une partie (maquette 04), X01 sur une saison fictive (habitude) et Cricket
+  'resume-partie': () => { seasonMock(); presetResumePlayer(); return `#/partie/${(store.games.find(g => !g.abandoned && g.config.players.includes('p1')) || store.games[0]).id}`; },
+  'resume-partie-cricket': () => { presetResumePlayer(); return '#/cricket/partie/c2'; },
   'v96-stats-x01-busts': () => { presetTrainStats({ exercise: 'x01', metric: 'ev_busts' }); presetInfo(['ts-evo']); return '#/entrainement/stats'; },
   'v96-cible-comparee': () => {
     store.tr = null; presetInfo(); presetDetail();

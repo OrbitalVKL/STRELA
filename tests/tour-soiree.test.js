@@ -197,8 +197,10 @@ test('soirée : joueurs repris, verres cumulés d’une partie à l’autre, jou
     await reload(page);
     assert.equal((await page.locator('.rest .meta .dk').textContent()).trim(), 'x3');
     await page.evaluate(() => { location.hash = '#/'; });
-    await page.waitForSelector('.soiree-btn.on');
-    assert.match(await page.locator('.soiree-btn').textContent(), /3\sJOUEURS · 4\sVERRES/);
+    // 0.27.4 : le bandeau SÉANCE EN COURS remplace le bouton « SOIRÉE EN COURS » (OUVRIR mène à la soirée).
+    await page.waitForSelector('.sess[data-sess="soiree"]');
+    assert.equal(await page.locator('.soiree-btn').count(), 0, 'plus de doublon du bandeau');
+    assert.equal(await page.locator('.sess[data-sess="soiree"] a.btn[href="#/soiree"]').count(), 1, 'OUVRIR mène à la soirée');
     // Fin de soirée : la prochaine partie repart de zéro, les parties gardent leurs verres.
     await page.evaluate(() => { location.hash = '#/soiree'; });
     await page.waitForSelector('[data-act="soiree-end"]');

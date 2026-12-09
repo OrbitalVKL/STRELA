@@ -107,7 +107,8 @@ test('première ouverture : bienvenue, modes, mise en place, accueil selon les m
     await page.evaluate(() => { location.hash = '#/'; });
     await page.waitForSelector('.t-main');
     assert.equal(await page.locator('.welcome.w2, .setup-card').count(), 0);
-    assert.equal(await page.locator('a.tr-btn.on[href="#/entrainement"]').count(), 1, 'séance en cours en tête de l\'accueil');
+    assert.equal(await page.locator('.sess[data-sess="training"] a.btn[href="#/entrainement"]').count(), 1, 'séance en cours en tête de l\'accueil (bandeau)');
+    assert.equal(await page.locator('a.tr-btn.on').count(), 0, 'plus de bouton « en cours » en double');
     // Réglages : mode soirée allumé → partie et joueurs reviennent ; Développement replié.
     await page.evaluate(() => { location.hash = '#/reglages'; });
     await page.waitForSelector('.settings2');

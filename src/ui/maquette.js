@@ -40,6 +40,8 @@ export function resetMock() {
   store.trSetup = null;
   store.trDraft = null;
   // Lot 4 : problème d'enregistrement simulé remis à zéro
+  store.mockSessions = false; // 0.27.4 : bandeau « séance en cours » et avis de clôture automatique montrés
+  store.autoNotices = [];
   store.mockIssue = false;
   store.mockApk = false; // true : APK « github » simulé ; 'play' : variante Google Play (lot 6)
   store.mockUpdate = null; // état de mise à jour simulé (lot 6)

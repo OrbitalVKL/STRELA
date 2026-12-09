@@ -2,6 +2,16 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.27.4', date: '2026-12-09', title: 'Séance en cours, clôture automatique', items: [
+    'Tant qu\'une soirée ou une séance d\'entraînement est ouverte, un bandeau « SÉANCE EN COURS » le dit sur l\'accueil et dans Stats : durée, nombre de parties (ou d\'exercices) et un gros bouton TERMINER (une confirmation d\'une ligne).',
+    'Une soirée ou une séance oubliée ouverte est close toute seule après 6 h sans rien jouer, au moment où tu rouvres l\'appli. Sa fin est l\'heure de la dernière fléchette ou du dernier verre, pas celle où l\'appli s\'en aperçoit.',
+    'Un message l\'annonce (« Soirée du 07/12 terminée automatiquement ») avec ROUVRIR, qui annule la clôture sans rien perdre. Une partie commencée dans la soirée reste à reprendre.',
+  ] },
+  { v: '0.27.3', date: '2026-12-09', title: 'Résumé d\'une partie', items: [
+    'Quand tu ouvres une partie (X01 ou Cricket), un résumé s\'affiche en haut : six chiffres (cinq au Cricket) avec une flèche mieux / moins bien, l\'écart et ton « habitude », une phrase de progression et la carte de chaleur de cette partie. Une partie en cours de soirée se compare aux parties d\'avant la soirée.',
+    'Plusieurs joueurs dans la partie : un appui sur un nom change le résumé. Un appui sur un chiffre ouvre sa fiche.',
+    'Le tour par tour, les joueurs et les verres sont dessous, repliés. Les parties et séances d\'un ami restent en lecture seule.',
+  ] },
   { v: '0.27.2', date: '2026-12-09', title: 'Stats : une entrée, un écran par joueur', items: [
     'Stats s\'ouvre sur deux entrées, Parties et Entraînement, avec le dernier événement de chacune.',
     'Stats › Parties : le joueur se choisit en haut (toi par défaut, amis en lecture seule), la dernière séance est dépliée avec ses parties, six chiffres clés avec flèche et « habitude », une courbe par séance, puis des blocs repliés (score, finition, défis, verres, Cricket, carte de chaleur, face-à-face, classement, records, badges).',

@@ -85,7 +85,7 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     assert.match(await page.innerText('[data-block="derniere"] .spx-hd'), /#\s*VAINQ\.\s*MOY\.\s*MEILL\.\s*FL\./);
     for (const r of await page.$$('[data-block="derniere"] .spx-r')) assert.ok((await r.boundingBox()).height >= 44);
     await page.click('[data-block="derniere"] .spx-r >> nth=1');
-    await page.waitForSelector('.screen:not(.spx)');
+    await page.waitForSelector('.screen.rs');
     assert.match(await hash(page), /^#\/partie\//);
     await page.evaluate(() => history.back());
     await page.waitForSelector('.spx [data-block="derniere"]');

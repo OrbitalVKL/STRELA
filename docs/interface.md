@@ -1277,3 +1277,73 @@ sur maquettes : **A « deux espaces »**, avec « un menu d'accueil clair avec l
 
 Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l'entraînement X01) ; libellé du jeu
 « 101 à 701 » ; le handicap par joueur fait le tour des 5 départs. Rien d'autre ne change à l'écran.
+
+## Version 0.27.3 (09/12 : lot C2, résumé d'une partie)
+
+- **Où** : en haut du détail d'une partie X01 (`#/partie/<id>`, src/ui/screens/history.js) et de Cricket
+  (`#/cricket/partie/<id>`, cricket.js). Bloc : src/ui/screens/resume.js ; calculs purs : src/engine/resume.js
+  (tests/resume-partie-parcours.test.js). Maquette : docs/maquettes-refonte-stats/04-resume-partie.html.
+- **Contenu** : en-tête (avatar, étoile si victoire, date, « Victoire contre … · n volées » / défaite / abandon), sélecteur de
+  joueur s'ils sont plusieurs (profil principal par défaut, sinon le gagnant), six tuiles X01 (Moyenne / 3 fl., Meilleure
+  volée, Fléchettes dans un double, Fléchettes dans un triple, Fléchettes pour finir, Réussite au double de fin) ou cinq au
+  Cricket (MPR, Marques, Meilleure volée de marques, Fléchettes pour finir, Victoires). Chaque tuile : valeur, flèche, écart,
+  « habitude X » (engine/habit.js : moyenne des parties précédentes du joueur, hors la soirée en cours et les parties
+  postérieures ; « Fléchettes pour finir » ne compte que les parties du même départ), fiche indicateur au toucher (sauf
+  « Fléchettes pour finir », sans fiche). Sans habitude : « pas encore d'habitude », pas de flèche. Phrase de progression
+  (evolution.js › summaryLine), (i) « Habitude : c'est quoi ? » replié, carte de chaleur de la partie.
+- **Dessous, repliés** (detailFold) : Tour par tour (s'ouvre d'office pour `/v<n>` et la fenêtre d'un badge), Les joueurs
+  (ancien tableau), Verres ; Fiche de score et suppression restent visibles. Une partie reçue d'un ami : ni suppression ni
+  correction des verres. Cricket : Classement, Tableau final, Volées repliés.
+- **Un chiffre une fois** : l'ancien en-tête (date, nombre de fléchettes, tableau des joueurs) a disparu du haut ; le nombre de
+  fléchettes est dans la légende de la carte, les joueurs sont dans un bloc replié. Libellés : glossaire (clé nouvelle
+  `dartsToFinish`).
+- **Chemin d'un ami** : Stats › PARTIES › sélecteur › ami › ligne de la dernière séance › résumé = 4 appuis après l'accueil de
+  Stats. Séance d'entraînement d'un ami : détail en lecture seule (mention « vient du téléphone de … »), aucune action.
+- Sommaire : scènes `resume-partie`, `resume-partie-cricket`. Aucune migration.
+
+## Version 0.27.4 (09/12 : lot C3, clôture automatique et bandeau « séance en cours »)
+
+- **Règle** (moteur pur src/engine/autoclose.js, tests/cloture-auto.test.js) : une soirée (mode soirée) ou une séance
+  d'entraînement ouverte est close après **6 h d'inactivité** (6 h 00 pile compte ; une horloge qui recule ne clôt rien),
+  constatée à l'ouverture de l'appli (app.js, après `openStorage`) et à chaque `visibilitychange` visible
+  (store.js › `autoCloseSweep`, `watchAutoClose`) ; **jamais par minuterie**. Fin enregistrée = dernière activité.
+- **Activité** : début, dernier verre (hors partie et dans les parties), fin / dernière fléchette (`finishedAt`) et
+  `activeAt` (dernière écriture, posée par `stampFinish` à chaque fléchette, ANNULER, VALIDER d'une partie, d'un Cricket ou
+  d'une séance) des parties de la soirée, des parties de Cricket jouées depuis son début, et `activeAt` de la soirée
+  (`saveSoiree` : verre, joueur ajouté ou retiré). Les fléchettes n'ont pas d'horodatage : d'où `activeAt`.
+- **Champs facultatifs, aucune migration** : `activeAt` (partie ouverte, séance ouverte, soirée), `autoClosed: true` (séance
+  rangée par la clôture automatique), réglage `autoclose` (avis à montrer : { kind, id, closedAt, at, soiree?, claims? }, 3 jours
+  au plus). Un enregistrement ouvert d'avant la 0.27.4 n'a pas d'`activeAt` : à la première ouverture on le note à
+  « maintenant » (jamais de clôture à l'aveugle), il ne peut donc se clore qu'au lancement suivant, 6 h plus tard.
+  Sauvegarde : `activeAt` (partie ouverte, séance ouverte, soirée) et `autoClosed` voyagent ; l'avis, lui, n'est pas exporté.
+- **Soirée close** : l'état de la soirée disparaît comme à TERMINER LA SOIRÉE (même code : `endSoireeCore`, désormais en une
+  seule transaction), les verres pris hors partie vont dans la dernière partie de chacun. **Décision non destructive** : une
+  partie à moitié jouée de la soirée n'est ni supprimée ni abandonnée, elle reste « en cours » et se reprend par REPRENDRE ;
+  elle garde son identifiant de soirée (elle reste rangée dans la soirée close). La soirée n'a pas de champ « fin » durable
+  (comme à la fin manuelle : elle se lit dans ses parties) ; la fin automatique est dans l'avis et au journal.
+- **Séance close** : `closeTraining({ auto: true }, dernièreActivité)` : fin = dernière activité, `stopped` si elle n'était pas
+  finie, `autoClosed: true` ; une séance sans fléchette est supprimée sans message (comme TERMINER).
+- **ROUVRIR** (`reopenAuto`) : séance : redevient la séance en cours (fin effacée, `finishedAt` = l'ancienne fin si elle était
+  finie, `activeAt` = maintenant) ; soirée : la copie gardée dans l'avis revient, et les verres déplacés dans les parties à la
+  clôture leur sont repris (un pour un, par instant). Impossible (bouton absent) si une autre soirée / séance est ouverte entre
+  temps. Une seule transaction avec la mise à jour des avis. Journal (catégorie APPLI) : clôture, réouverture.
+- **Bandeau** (src/ui/session-banner.js, maquette 07) : « SÉANCE EN COURS · durée · n parties (ou exercices) · Soirée /
+  Entraînement · depuis hh:mm », TERMINER (52 px) puis « Terminer la soirée ? NON / OUI » sur une ligne (retour d'Android :
+  `sess-end-no`). Même fin que les écrans (`endSoiree` + sauvegarde automatique ; `closeTraining`), fin = maintenant. Sur
+  l'accueil (les deux espaces), Stats (#/stats) et Stats › Parties. **Revue du 09/12** : le bandeau REMPLACE les boutons « SOIRÉE EN COURS » /
+  « ENTRAÎNEMENT EN COURS » de l'accueil (plus de doublon) ; il porte un lien OUVRIR (soirée ou séance) à côté de TERMINER ; dans
+  Stats il n'affiche pas le nombre de parties (durée et heure de début seulement : il contredirait « Dernier événement » / la
+  carte Dernière séance). Compte : séance de jeu « 1 partie solo », exercices : nombre de séries.
+  Avis : bandeau inverse « … du 07/12 terminée automatiquement (6 h d'inactivité) », ROUVRIR, fermer.
+- **Aucune perte de données** (revue du 09/12, tests/cloture-donnees.test.js) : à la clôture automatique les verres hors partie
+  ET ceux d'une partie en cours encore vide vont dans la dernière partie close de la soirée (celle du joueur, sinon la dernière
+  partie X01 ou Cricket de la soirée : spectateur, soirée de Cricket) ; sans partie pour les accueillir, la soirée n'est PAS
+  clôturée (jamais de verre seulement dans l'avis). `archiveCurrent` d'une partie vide d'une soirée déjà close rend aussi ses verres
+  à la dernière partie de la soirée. Avant d'écrire, la base est relue (`verifyAgainstDb`) : si `activeAt`, les fléchettes, les
+  verres ou les parties de la soirée ont changé (autre onglet), rien n'est clos ni écrit (la mémoire n'est jamais remplacée par la base) ; la
+  clôture est asynchrone (`autoCloseSweep` rend { notices, changed }). `resaveAll` retire les clés `soiree` / `autoclose` vides ;
+  REMPLACER TOUT vide les avis ; une soirée sans `activeAt` reçoit « maintenant » à la première ouverture comme une séance ;
+  les parties de Cricket reçues d'un ami ne comptent pas dans l'activité ; ROUVRIR une séance restitue `setId` / `setChanges`
+  d'avant le rangement (gardés dans l'avis) et rend les verres d'une partie vide à cette partie (pintes comprises).
+- Sommaire : scènes `seance-en-cours`, `seance-en-cours-stats`, `seance-en-cours-terminer`, `seance-cloturee`. Tests :
+  tests/cloture-auto.test.js (moteur, champs, sauvegarde, synchro), tests/cloture-parcours.test.js (vraie appli).

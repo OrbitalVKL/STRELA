@@ -143,6 +143,7 @@ src/engine/habit.js       habitude et comparaison uniques (lot B, 0.27.0) ; src/
 src/engine/statsfilter.js filtres des Stats (période, départ, source ; pur) ; src/engine/statsparties.js : séances, chiffres clés, courbe ;
                           src/ui/statsui.js : barre FILTRES, sélecteur de joueur, blocs repliés ; screens/statsentry.js (#/stats),
                           screens/statsparties.js (#/stats/parties) — refonte des stats, lot C (0.27.2)
+src/engine/autoclose.js   clôture automatique des soirées et séances (6 h) ; src/engine/resume.js : résumé d'une partie
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -245,6 +246,16 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.27.4 : lots C2 et C3 — résumé de partie, clôture automatique)
+
+- **0.27.3** : résumé en haut du détail d'une partie (src/engine/resume.js, screens/resume.js), tour par tour replié.
+- **0.27.4** : clôture automatique à 6 h d'inactivité (src/engine/autoclose.js, constatée à l'ouverture et au retour au premier
+  plan, jamais par minuterie ; champs facultatifs `activeAt`, `autoClosed`, avis `autoclose`), bandeau « SÉANCE EN COURS »
+  (src/ui/session-banner.js) sur l'accueil et dans Stats, ROUVRIR. Règles de sûreté (docs/decisions-refonte-stats.md « Lot C3 ») :
+  les verres ne disparaissent jamais (rangés dans la dernière partie ; sans hôte, pas de clôture), la base est relue avant
+  de clore (deux onglets), une partie à moitié jouée reste reprenable. Aucune migration.
+- Suite : C4 (soirée alignée sur le glossaire, ménage des anciens écrans avec redirections, Profil = identité), puis lot D.
 
 ## État (version 0.27.2 : lot C1, Stats › Parties)
 

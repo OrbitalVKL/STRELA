@@ -2708,3 +2708,50 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .spx-details .kpi.king { grid-column: 1 / -1; }
 .spx-last.closed { padding-bottom: 0; }
 .spx-last.closed h2 { margin-bottom: 0; border-bottom: 0; }
+
+/* Résumé d'une partie (lot C2, 0.27.3) : détail d'une partie X01 et de Cricket, jetons seulement */
+.rs .pad { padding-top: 6px; }
+.rs-who { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 0; }
+.rs-p { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 0 12px 0 8px; border: 1px solid transparent; background: none; color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.rs-p[aria-pressed="true"] { border-color: var(--fg); color: var(--fg); }
+.rs-p .nm { min-width: 0; }
+.rs-head { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.rs-id { min-width: 0; display: grid; gap: 3px; }
+.rs-id .nm { font-size: 22px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.rs-nm { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rs-nm .nm { min-width: 0; }
+.rs-star { flex: none; color: var(--red-text); }
+.rs-star .ico { width: 18px; height: 18px; vertical-align: -2px; }
+.rs-date { font-size: 11.5px; color: var(--dim); letter-spacing: 0.06em; text-transform: uppercase; overflow-wrap: anywhere; }
+.rs-out { margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: var(--dim); overflow-wrap: anywhere; }
+.rs-out b { color: var(--fg); }
+.rs-grid .rs-wide { grid-column: 1 / -1; min-height: 96px; }
+.rs-prog { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; margin: 12px 0 0; padding: 10px 12px; border: var(--rule); border-left: 3px solid var(--red); font-size: 13px; line-height: 1.5; }
+.rs-prog .ico { width: 20px; height: 20px; margin-top: 2px; color: var(--red-text); }
+.rs-heat { padding-top: 12px; }
+.rs-heat svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 0 auto; }
+.rs-leg { margin-top: 8px; text-align: center; }
+/* Le tour par tour garde la pleine largeur de l'écran (comme avant le résumé) */
+.rs [data-fold^="rs-tour"] > .fold-body { margin: 0 -16px; padding: 0 0 12px; border-left: 0; border-right: 0; }
+/* 0.27.4 (lot C3) : bandeau « SÉANCE EN COURS » (maquette 07) et avis de clôture automatique. Jetons seulement. */
+.sessions { display: grid; gap: 10px; margin: 0 0 12px; }
+.sess { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--fg); border-left: 6px solid var(--red); }
+.sess-go { display: grid; gap: 4px; min-width: 0; min-height: 44px; align-content: center; color: var(--fg); text-decoration: none; }
+.sess small { font-size: 10px; font-weight: 700; color: var(--dim); letter-spacing: 0.1em; }
+.sess b { display: block; font-size: 14px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.sess .live { display: inline-block; width: 8px; height: 8px; background: var(--red); margin-right: 6px; }
+.sess .d { font-size: 11.5px; color: var(--dim); letter-spacing: 0.02em; }
+.sess > .btn { width: auto; min-height: 52px; padding: 0 12px; font-size: 13px; }
+.sess-block { grid-column: 1 / -1; margin: 0; font-size: 12px; font-weight: 700; }
+.sess-btns { grid-column: 1 / -1; display: flex; gap: 8px; }
+.sess-btns .btn { flex: 1; width: auto; min-height: 44px; padding: 0 12px; font-size: 13px; display: grid; place-items: center; text-decoration: none; }
+.sess-ask { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; border-top: var(--rule); padding-top: 10px; font-size: 12.5px; }
+.sess-ask span { flex: 1; min-width: 0; }
+.sess-ask .btn { width: auto; min-height: 44px; padding: 0 14px; font-size: 12px; }
+.sess-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; padding: 10px 12px; background: var(--inv-bg); color: var(--inv-fg); font-size: 12.5px; line-height: 1.45; }
+.sess-note span { grid-column: 1; min-width: 0; overflow-wrap: anywhere; padding-top: 12px; }
+.sess-note .reopen { grid-column: 1; grid-row: 2; justify-self: start; }
+.sess-note .x { grid-column: 2; grid-row: 1; }
+.sess-note button { min-height: 44px; border: 1px solid var(--inv-fg); background: none; color: var(--inv-fg); font: inherit; font-weight: 800; font-size: 12px; letter-spacing: 0.08em; padding: 0 12px; white-space: nowrap; }
+.sess-note button.x { min-width: 44px; padding: 0; display: grid; place-items: center; border-color: transparent; }
+.sess-note button.x .ico { width: 18px; height: 18px; }

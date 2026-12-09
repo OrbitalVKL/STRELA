@@ -35,7 +35,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { serve, loadPlaywright } from '../tools/lib/serve.mjs';
-import { openApp, readDb, settle, throwDarts, validate, createPlayer, newGame, ack } from '../tools/lib/app.mjs';
+import { openApp, readDb, settle, throwDarts, validate, createPlayer, newGame, ack, openResumeFolds } from '../tools/lib/app.mjs';
 
 const pw = await loadPlaywright();
 
@@ -110,6 +110,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     assert.match(rows[2], /301(?! S).*ALPHA/i);
     assert.equal(await page.locator('.hrow >> nth=0').locator('.av.gone').count(), 1, 'Charlie : avatar de joueur supprimé');
     await page.click('.hrow >> nth=2');
+    await openResumeFolds(page);
     await page.waitForSelector('.lt');
     const cells = await page.$$eval('.lt td.c:not(.none)', tds => tds.map(td => td.getAttribute('aria-label')));
     assert.deepEqual(cells, [
@@ -119,7 +120,7 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
       '1, D10 : 21, manche gagnée',
     ]);
     const summary = await page.$$eval('.score-table tbody tr', trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.innerText.trim())));
-    assert.deepEqual(summary.map(r => r.slice(1)), [['1', '100,3', '9', '180'], ['0', '80,7', '9', '120']], 'manches, moyenne, fléchettes, meilleure volée');
+    assert.deepEqual(summary.map(r => r.slice(1)), [['1', '9', 'voir au-dessus'], ['0', '9', '80,7', '120']], 'manches, fléchettes, moyenne, meilleure volée (Alpha : chiffres dans les tuiles du résumé, 100,3 et 180)');
     assert.match(await page.innerText('.leg-h'), /ALPHA en 9 fl\./i);
 
     // Stats d'Alpha, toutes périodes.

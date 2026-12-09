@@ -71,3 +71,52 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   première partie de la séance.
 - **Un seul format de date** dans l'écran : « jj/mm » (« 07/12 21:18 » quand l'heure compte, « Lun. 07/12 » pour une séance).
 - Onglets des écrans de stats : « Stats · Classement · Honneur » (l'onglet « Profil » et « Joueur » devient « Stats »).
+
+## Lot C2 (0.27.3) — résumé d'une partie : décisions de la revue (09/12/2026)
+- **Cricket par manche** : « Marques » = marques ÷ manches jouées (au moins une volée du joueur) ; « Fléchettes pour finir » = moyenne
+  des fléchettes du joueur dans les manches qu'il a gagnées (même sans gagner la partie, comme au X01). Les deux ne se comparent
+  qu'aux parties de même mode et de même `legsToWin` : 42 marques en 2 manches ≠ « mieux » que 21 en une. MPR et meilleure volée
+  n'en dépendent pas (déjà par fléchette ou par volée).
+- **Chiffre une seule fois** : la légende de la carte de chaleur tait le nombre de fléchettes quand la tuile « Fléchettes pour
+  finir » le montre (valeur = fléchettes lancées) ; dans « Les joueurs » (X01) et « Classement » (Cricket), le joueur des tuiles a
+  « voir au-dessus » à la place de ses moyenne / meilleure volée / MPR (colonnes X01 : Man., Fl., Moy., Meil., pour fusionner Moy.
+  et Meil.) ; en solo, « n volées » reste dans l'en-tête du résumé, pas dans le bloc replié ; un seul titre « Tour par tour »
+  (l'explication du (i) devient une phrase sous le bloc ouvert).
+- **Tuile sans fiche** : si le joueur n'est pas dans `statsPlayers()` (distant, supprimé, inconnu), la tuile est un `div`, sans lien.
+- **Cache** : `engine/resume.js` garde un `playerStats` par (partie, joueur) dans un `WeakMap`, refait si les fléchettes, la
+  config, l'abandon ou les volées validées changent ; mêmes valeurs qu'avant.
+- **Joueur par défaut** : choix de l'écran (sélecteur) > joueur choisi dans Stats (ami compris) ou joueur du badge, s'il a joué la
+  partie > profil principal > gagnant > premier. Limite : le joueur choisi dans Stats reste « le contexte » tant qu'on ne
+  recharge pas l'appli.
+- **Joueur autre que le profil principal** : phrase de progression à la 3e personne (« sa plus forte volée », « son habitude »).
+- **Partie abandonnée** : valeurs et habitude affichées, jamais de flèche « mieux / moins bien ».
+- Détails : « Fléchettes pour finir » sans décimale quand entier (8, pas 8,0) ; étoile de victoire hors de l'ellipse du nom ; date
+  du Cricket « jj/mm HH:MM » ; nom du gagnant du Classement Cricket n'est plus échappé deux fois (« L'Ours »).
+
+## Lot C3 (0.27.4) — clôture automatique : décisions des revues (09/12/2026)
+- **Principe** : jamais de suppression ni d'adoption destructive. Sans endroit sûr pour des verres, l'action est refusée
+  (clôture automatique : sautée, journal ; fin manuelle : bloquée avec un message d'une ligne, soirée et verres intacts).
+- **Hôte d'un verre hors partie** (3e revue, 0.27.5) : dernière partie X01 de la soirée du joueur, sinon dernière partie X01 de
+  la soirée (spectateur) ; **à défaut de X01, la dernière partie de Cricket de la soirée** (comme avant la 0.27.4 : rien ne se perd,
+  même si le tableau de bord ne montre pas les verres d'un Cricket) ; puis la partie en cours (X01, sinon Cricket) qui les garde ;
+  refus seulement s'il n'y a vraiment aucun hôte. Même repli pour la partie vide avec verres (`archiveCurrent`) et la clôture auto.
+- **Partie en cours vide qui porte des verres** : à la clôture ils vont dans un hôte X01 s'il y en a un, sinon ils y restent ;
+  `archiveCurrent` (soirée close ou sans soirée) les rend à un hôte, sinon la partie vide est rangée **abandonnée avec ses
+  verres** au lieu d'être supprimée. **Partie-coquille (0 fléchette) : jamais comptée** (`isShell`, engine/stats.js : playerStats,
+  faceToFace, séances des Stats › Parties) **ni envoyée aux amis** (`ownRecords`) ; elle reste visible dans l'historique (ABANDON)
+  et ses verres restent comptés dans les verres. Une partie abandonnée AVEC fléchettes compte comme avant.
+- **Deux onglets / écriture refusée** : on relit la base avant de clore ; si elle diffère de la mémoire (activeAt, fléchettes,
+  verres, parties X01 et Cricket de la soirée), rien n'est clos ni écrit cette fois-ci, et la mémoire n'est JAMAIS remplacée par la
+  base. Le marqueur `store.db.unsaved` (écriture refusée) n'est effacé que par RÉESSAYER (`resaveAll`), pas par une écriture
+  réussie quelconque ; tant qu'il est posé, rien n'est clos. Une seule vérification à la fois (`autoCloseSweep` partage sa promesse).
+- **Bandeau** : remplace les boutons « en cours » de l'accueil (lien OUVRIR) ; sans nombre de parties dans Stats ; compte d'une
+  soirée = parties X01 + Cricket jouées depuis son début (hors amis) ; séance : « 1 partie solo » (jeu) ou nombre de séries ;
+  pas de bandeau d'entraînement si le mode Entraînement est coupé.
+- **Dates** : `activeAt` ou avis daté d'après maintenant (horloge qui a reculé) ramené à maintenant au contrôle suivant.
+- Mineurs : resaveAll et REMPLACER TOUT nettoient `soiree` / `autoclose` ; soirée sans `activeAt` = maintenant ; Cricket d'ami
+  ignoré ; séance vide supprimée = écran redessiné ; ROUVRIR restitue les changements de jeu (et rend les verres, pintes comprises).
+- **Alerte d'enregistrement** (0.27.5) : `storageIssue()` reste active tant que `store.db.unsaved` est posé (pas seulement
+  `writeFail`) : une petite écriture réussie n'enlève plus RÉESSAYER. Refus de fin de soirée (`blockedMsg`) effacé au rendu quand
+  la cause est levée (`soireeEndBlocked`). La remise à « maintenant » d'une activité datée du futur n'est écrite qu'après
+  relecture de la base (autre onglet).
+- **Limite connue** : la partie-coquille (cas sans hôte) garde une ligne à 0 fléchette dans l'historique.
