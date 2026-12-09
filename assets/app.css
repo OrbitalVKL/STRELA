@@ -3005,6 +3005,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .cmp-lab { text-align: center; font-size: 11.5px; line-height: 1.4; color: var(--dim); letter-spacing: 0.03em; overflow-wrap: anywhere; }
 .cmp-lab small { font-size: 10px; letter-spacing: 0.03em; color: var(--dim); }
 .cmp-line { display: grid; grid-template-columns: 68px minmax(0, 1fr) 1px minmax(0, 1fr) 68px; align-items: center; column-gap: 4px; margin-top: 4px; }
+.cmp-line.cm { grid-template-columns: 88px minmax(0, 1fr) 1px minmax(0, 1fr) 88px; }
 .cmp-v { font-size: 13.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cmp-v.a { text-align: left; }
 .cmp-v.b { text-align: right; }

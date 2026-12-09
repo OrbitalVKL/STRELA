@@ -2,6 +2,11 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.32.0', date: '2026-12-09', title: 'Comparer aussi à l\'entraînement', items: [
+    'Stats › Comparer a maintenant deux onglets sous les joueurs : PARTIES et ENTRAÎNEMENT. À l\'entraînement, tu compares deux joueurs sur leurs séances, avec la période de ton choix.',
+    'Les exercices ne sont comparés que sur ceux que les deux ont faits : précision et groupement en cm, part dans la cible, puis un bloc par exercice. Viennent ensuite le X01 et le Cricket joués seul, et le rythme (séances par semaine).',
+    'Même présentation que pour les parties : barres face à face, écart du meilleur, verdict en haut, courbe de précision par séance. La carte COMPARER est aussi là quand seul l\'Entraînement est allumé.',
+  ] },
   { v: '0.31.0', date: '2026-12-09', title: 'Stats › Comparer : deux joueurs, critère par critère', items: [
     'Nouvelle carte COMPARER dans les Stats : choisis deux joueurs (toi, un ami, un joueur du téléphone), avec les mêmes filtres que Stats › Parties, et vois qui est devant critère par critère : score, finition, précision, busts, records, résultats, Cricket.',
     'Chaque critère est en barres face à face, avec l\'écart du meilleur ; chaque famille se replie et affiche combien de critères chacun gagne. Un verdict en haut, le duel direct (leurs parties ensemble) et une courbe de la moyenne par séance à deux lignes.',

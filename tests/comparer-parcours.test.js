@@ -172,3 +172,105 @@ test('Comparer (relecture) : (i) d\'une famille, nom échappé, filtre Cricket, 
     await srv.close();
   }
 });
+
+test('Comparer : bascule ENTRAÎNEMENT, chiffres de compareTraining, réglage gardé', { skip, timeout: 240e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 410, height: 914 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    for (const n of ['Alpha', 'Bravo']) await createPlayer(page, n);
+    const db = await readDb(page);
+    const id = n => db.players.find(p => p.name === n).id;
+    const [A, B] = [id('Alpha'), id('Bravo')];
+    // Séances d'entraînement posées directement dans le store (Alpha et Bravo), puis écran ouvert.
+    await page.evaluate(async ([a, b]) => {
+      const { store } = await import('/src/ui/store.js');
+      const now = Date.now(), day = 86400000;
+      const dart = (seg) => ({ segment: seg, multiplier: 1 });
+      const grp = (id, p, n, d) => ({ id, startedAt: now - d * day, endedAt: now - d * day + 600000, player: p, setId: 's', mode: 'coach', exercise: 'groupement',
+        darts: Array.from({ length: 9 }, (_, i) => dart(i < n ? 20 : 5)) });
+      store.trainings = [grp('ta1', a, 8, 3), grp('ta2', a, 7, 1), grp('tb1', b, 4, 2), grp('tb2', b, 3, 1)];
+      store.settings.compare = { a, b, together: false, space: 'p' };
+    }, [A, B]);
+    await page.evaluate(() => { location.hash = '#/stats/comparer'; });
+    await page.waitForSelector('.cmps .cmp-space');
+    assert.equal(await page.getAttribute('.cmps', 'data-space'), 'p');
+    await page.click('[data-act="cmp-space"][data-arg="e"]');
+    await page.waitForFunction(() => document.querySelector('.cmps').dataset.space === 'e');
+    assert.match(await page.innerText('.cmp-case[data-side="a"]'), /2\sséances/);
+    assert.equal(await page.locator('[data-act="cmp-together"]').count(), 0, 'pas de bascule ensemble en Entraînement');
+    assert.equal(await page.locator('.cmp-duelbox').count(), 0);
+    await page.waitForSelector('[data-fold="cmp-ex-groupement"] .cmp-row[data-k="hitRate"]');
+    const shown = await page.$$eval('[data-fold="cmp-ex-groupement"] .cmp-row[data-k="hitRate"] .cmp-v', els => els.map(e => e.textContent.replace(/[▸◂\s]/g, '')));
+    const expected = await page.evaluate(async ([a, b]) => {
+      const { store } = await import('/src/ui/store.js'); const { compareTraining } = await import('/src/engine/compare.js');
+      const r = compareTraining({ trainings: store.trainings, a, b, filters: store.settings.statsFilters });
+      const row = r.families.find(f => f.key === 'ex-groupement').rows.find(x => x.key === 'hitRate');
+      return [row.a, row.b].map(v => `${Math.round(v * 100)}%`);
+    }, [A, B]);
+    assert.deepEqual(shown, expected);
+    // Réglage gardé après rechargement.
+    await reload(page);
+    await page.waitForSelector('.cmps');
+    assert.equal(await page.getAttribute('.cmps', 'data-space'), 'e', 'espace gardé après rechargement (les séances posées à la main, elles, ne le sont pas : écran vide propre)');
+    assert.match(await page.innerText('.cmps [data-empty="seances"]'), /AUCUNE SÉANCE/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
+
+test('Comparer (relecture) : Entraînement, joueur b par défaut, départ 301, écran sans ami, bascule cachée', { skip, timeout: 240e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 410, height: 914 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })).newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    for (const n of ['Alpha', 'Bravo', 'Charlie']) await createPlayer(page, n);
+    const db = await readDb(page);
+    const id = n => db.players.find(p => p.name === n).id;
+    const [A, B, C] = [id('Alpha'), id('Bravo'), id('Charlie')];
+    await page.evaluate(async ([a, b, c]) => {
+      const { store } = await import('/src/ui/store.js');
+      const now = Date.now(), day = 86400000;
+      const d = (segment, multiplier) => ({ segment, multiplier });
+      const finish = [d(20, 3), d(20, 3), d(20, 3), d(20, 3), d(17, 3), d(5, 2)]; // 301 en 6 fléchettes
+      const solo = (id, p, ago) => ({ id, startedAt: now - ago * day, endedAt: now - ago * day + 900000, player: p, setId: 's', mode: 'jeu', exercise: 'x01',
+        game: { startScore: 301, outMode: 'double', legs: 1 }, darts: finish });
+      // Alpha 1 séance, Bravo 1, Charlie 3 : Charlie est le joueur b par défaut en Entraînement.
+      store.trainings = [solo('sa', a, 1), solo('sb', b, 2), solo('sc1', c, 1), solo('sc2', c, 2), solo('sc3', c, 3)];
+      store.settings.profile = a;
+      store.settings.compare = { a, together: false, space: 'e' };
+    }, [A, B, C]);
+    await page.evaluate(() => { location.hash = '#/stats/comparer'; });
+    await page.waitForSelector('.cmps[data-space="e"]');
+    assert.deepEqual(await ids(page), [A, C], 'b = le joueur qui a le plus de séances');
+    assert.equal(await page.locator('.cmp-space').count(), 1, 'les deux modes sont allumés : bascule montrée');
+    // « Fléchettes pour finir » porte le départ.
+    await page.waitForSelector('[data-fold="cmp-x01"] .cmp-row[data-k="dartsToFinish"]');
+    assert.match(await page.innerText('[data-fold="cmp-x01"] .cmp-row[data-k="dartsToFinish"] .cmp-lab'), /301/);
+    // Un seul mode allumé : plus de bascule, espace imposé.
+    await page.evaluate(async () => {
+      const { store } = await import('/src/ui/store.js');
+      store.settings.modes = { train: false, soiree: true, online: true };
+      location.hash = '#/stats'; location.hash = '#/stats/comparer';
+    });
+    await page.waitForSelector('.cmps[data-space="p"]');
+    assert.equal(await page.locator('.cmp-space').count(), 0);
+    // Écran sans ami en Entraînement : AJOUTER UN AMI.
+    const html = await page.evaluate(async () => (await import('/src/ui/screens/compare.js')).emptyPlayers('e'));
+    assert.match(html, /href="#\/amis"/);
+    assert.match(html, /AJOUTER UN AMI/);
+    assert.doesNotMatch(html, /CRÉER UN JOUEUR/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});

@@ -21,6 +21,11 @@ import { x01Indicators, cricketIndicators, x01Sources, cricketSources } from './
 import { winRate, groupSessions, sessionAverages } from './statsparties.js';
 import { finishLegs } from './resume.js';
 import { label } from './glossary.js';
+import { EXERCISES, countedTrainings } from './training.js';
+import { filterPeriod } from './statsfilter.js';
+import { EXERCISE_KEYS, trainFilters, exerciseSessions, dayGroups, aimOf, dayCurve } from './statsentrainement.js';
+import { soloPool, indicatorsOf, soloCurve } from './statssolo.js';
+import { asGame } from './indicators.js';
 
 /** Familles et critères (clé du glossaire, sens, format). `onlyStart` : critère montré seulement pour un départ précis. */
 export const COMPARE_FAMILIES = Object.freeze([
@@ -40,8 +45,9 @@ export const COMPARE_FAMILIES = Object.freeze([
     { key: 'mpr', dir: 1, fmt: 'dec1' }, { key: 'ckWinRate', dir: 1, fmt: 'pct' }, { key: 'ckBestVisit', dir: 1, fmt: 'int' }] },
 ].map(f => Object.freeze({ ...f, rows: Object.freeze(f.rows.map(r => Object.freeze({ ...r, label: label(r.key) }))) })));
 
+// 'cm' : valeur en centimètres, une décimale (la précision et le groupement de l'entraînement, calculés en mm, sont divisés par 10).
 // Valeur arrondie comme à l'affichage, en entier (pourcentage : points entiers ; décimal : dixièmes) ; l'échelle donne l'unité de l'entier.
-const SCALE = { dec1: 10, pct: 100, int: 1 };
+const SCALE = { dec1: 10, pct: 100, int: 1, cm: 10 };
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** Moyenne perdue à cause des busts (glossaire) : moyenne sans les volées bust (fléchettes comprises) moins la vraie moyenne ; 0 sans bust. */
@@ -171,6 +177,118 @@ export function gapText(row, nameA, nameB) {
   const name = row.winner === 'a' ? nameA : nameB;
   const other = row.winner === 'a' ? nameB : nameA;
   const who = initialOf(name) === initialOf(other) ? String(name).trim().slice(0, 3) : `${initialOf(name)}.`;
-  const g = row.fmt === 'dec1' ? nf1.format(row.gap) : row.fmt === 'pct' ? `${nf0.format(row.gap * 100)} ${Math.round(row.gap * 100) === 1 ? 'pt' : 'pts'}` : nf0.format(row.gap);
+  const g = row.fmt === 'cm' ? `${nf1.format(row.gap)} cm` : row.fmt === 'dec1' ? nf1.format(row.gap) : row.fmt === 'pct' ? `${nf0.format(row.gap * 100)} ${Math.round(row.gap * 100) === 1 ? 'pt' : 'pts'}` : nf0.format(row.gap);
   return `${who} +${g}`;
+}
+
+// ------------------------------------------------------------------ entraînement comparé (0.32.0)
+// compareTraining({ trainings, a, b, filters, now }) : même forme que comparePlayers (families, score, decided), plus
+//   a / b = { sessions (séances = jours d'entraînement, dayGroups), exercises, solo }, curve = { kind ('prec' | 'avg' | null), a, b }.
+// Seule la période des filtres compte (exercice, jeu, départ, source : neutres). Séances mises de côté exclues (countedTrainings).
+// Les exercices ne se comparent que sur ceux faits par les DEUX joueurs. Précision et groupement : mm → cm.
+
+const WEEK = 7 * 86400e3;
+const COMPARE_TRAINING = Object.freeze({
+  exercise: [
+    { key: 'precision', dir: -1, fmt: 'cm' }, { key: 'hitRate', dir: 1, fmt: 'pct' }, { key: 'spread', dir: -1, fmt: 'cm' },
+  ].map(r => Object.freeze({ ...r, label: label(r.key) })),
+  x01: [
+    { key: 'average', dir: 1, fmt: 'dec1' }, { key: 'first9', dir: 1, fmt: 'dec1' }, { key: 'checkoutRate', dir: 1, fmt: 'pct' },
+    { key: 'dartsToFinish', dir: -1, fmt: 'dec1' }, { key: 'bestVisit', dir: 1, fmt: 'int' }, { key: 'bustsPerGame', dir: -1, fmt: 'dec1' },
+  ].map(r => Object.freeze({ ...r, label: label(r.key) })),
+  cricket: [{ key: 'mpr', dir: 1, fmt: 'dec1' }, { key: 'ckBestVisit', dir: 1, fmt: 'int' }].map(r => Object.freeze({ ...r, label: label(r.key) })),
+  rhythm: [{ key: 'sessionsPerWeek', dir: 1, fmt: 'dec1' }].map(r => Object.freeze({ ...r, label: label(r.key) })),
+});
+/** Au plus ce nombre de familles « un exercice » (les plus pratiqués à deux). */
+export const MAX_EXERCISE_FAMILIES = 6;
+
+/** Toutes les séances comptées du joueur (exercices et parties solo), avec au moins une fléchette, dans la période. */
+function trainingsOf(trainings, pid, f, now) {
+  const mine = countedTrainings(trainings).filter(r => r.player === pid && Array.isArray(r.darts) && r.darts.length > 0);
+  return filterPeriod(mine, f.period, now).sort((x, y) => x.startedAt - y.startedAt);
+}
+
+/**
+ * Séances par semaine : séances (jours, dayGroups) ÷ semaines de la période. 7 jours : 1 semaine ; 30 jours : 30 ÷ 7 ; plage : sa durée ;
+ * « tout » : de la première séance du joueur (toute période) à maintenant. Toujours au moins 1 semaine ; null sans séance.
+ */
+export function sessionsPerWeek(trainings, pid, filters, now = Date.now()) {
+  const n = dayGroups(trainingsOf(trainings, pid, trainFilters(filters), now)).length;
+  if (!n) return null;
+  return n / weeksOf(trainings, pid, filters, now);
+}
+
+/** Durée retenue en semaines (au moins 1) : 7 j = 1 ; 30 j ; plage ; « tout » = de la première séance du joueur à maintenant. */
+export function weeksOf(trainings, pid, filters, now = Date.now()) {
+  const f = trainFilters(filters);
+  let span;
+  if (f.period === '7j') span = WEEK;
+  else if (f.period === '30j') span = 30 * 86400e3;
+  else if (typeof f.period === 'object') span = f.period.to - f.period.from;
+  else { const all = trainingsOf(trainings, pid, { ...f, period: 'tout' }, now); span = all.length ? now - all[0].startedAt : 0; }
+  return Math.max(1, span / WEEK);
+}
+
+/** Nombre de séances (jours) du joueur sur la période : sert aux cases joueur et à la feuille de choix. */
+export function trainingSessionCount(trainings, pid, filters, now = Date.now()) {
+  return dayGroups(trainingsOf(trainings, pid, trainFilters(filters), now)).length;
+}
+
+const cm = v => (v === null || v === undefined ? null : v / 10);
+
+/** Compare deux joueurs à l'entraînement (voir le bloc ci-dessus). */
+export function compareTraining({ trainings = [], a, b, filters = {}, now = Date.now() }) {
+  const f = { ...trainFilters(filters), exercise: 'tous', set: 'tous' };
+  const read = pid => {
+    const ex = exerciseSessions(trainings, pid, f, { now });
+    const x01 = soloPool(trainings, pid, f, { kind: 'x01', now });
+    const ck = soloPool(trainings, pid, f, { kind: 'cricket', now });
+    return { pid, ex, x01, ck, sessions: dayGroups(trainingsOf(trainings, pid, f, now)).length };
+  };
+  const ra = read(a), rb = read(b);
+  const mk = (defs, va, vb) => defs.map(d => makeRow(d, va[d.key], vb[d.key])).filter(r => r.a !== null || r.b !== null);
+  const aimValues = x => ({ precision: cm(x.prec), hitRate: x.rate, spread: cm(x.spread) });
+  const families = [];
+  const push = (key, title, rows, detail = false) => {
+    if (!rows.length) return;
+    families.push({ key, title, rows, ...(detail ? { detail: true } : {}), score: [rows.filter(r => r.winner === 'a').length, rows.filter(r => r.winner === 'b').length] });
+  };
+
+  // Exercices faits par les deux, du plus pratiqué à deux au moins pratiqué.
+  const count = (r, k) => r.ex.filter(s => s.exercise === k).length;
+  const common = EXERCISE_KEYS.filter(k => count(ra, k) && count(rb, k)).sort((p, q) => (count(ra, q) + count(rb, q)) - (count(ra, p) + count(rb, p)));
+  const only = (r, keys) => r.ex.filter(s => keys.includes(s.exercise));
+  // Un seul exercice commun : pas d'agrégat (il répéterait la famille de l'exercice et doublerait le score).
+  // Plusieurs : l'agrégat compte dans le verdict, les familles par exercice sont du détail (`detail: true`, hors score).
+  if (common.length > 1) push('exercises', 'EXERCICES', mk(COMPARE_TRAINING.exercise, aimValues(aimOf(only(ra, common))), aimValues(aimOf(only(rb, common)))));
+  for (const k of common.slice(0, MAX_EXERCISE_FAMILIES)) {
+    push(`ex-${k}`, String((EXERCISES[k] || EXERCISES.libre).name).toUpperCase(), mk(COMPARE_TRAINING.exercise, aimValues(aimOf(only(ra, [k]))), aimValues(aimOf(only(rb, [k])))), common.length > 1);
+  }
+
+  // X01 solo : « fléchettes pour finir » seulement si toutes leurs parties ont le même départ.
+  const starts = new Set([...ra.x01, ...rb.x01].map(r => asGame(r)).filter(Boolean).map(g => g.config.startScore));
+  const toFinish = r => { let d = 0, l = 0; for (const s of r.x01) { const g = asGame(s); const x = g && finishLegs(g, r.pid); if (x) { d += x.darts; l += x.legs; } } return l ? d / l : null; };
+  const xv = r => { const i = indicatorsOf(r.x01, 'x01', r.pid); return { average: i.average, first9: i.first9, checkoutRate: i.checkoutRate, bestVisit: i.bestVisit ? i.bestVisit.value : null, bustsPerGame: i.bustsPerGame, dartsToFinish: starts.size === 1 ? toFinish(r) : null }; };
+  if (ra.x01.length || rb.x01.length) push('x01', 'X01 SOLO', mk(COMPARE_TRAINING.x01, xv(ra), xv(rb)));
+  const cv = r => { const i = indicatorsOf(r.ck, 'cricket', r.pid); return { mpr: i.mpr, ckBestVisit: i.bestVisit ? i.bestVisit.value : null }; };
+  if (ra.ck.length || rb.ck.length) push('cricket', 'CRICKET SOLO', mk(COMPARE_TRAINING.cricket, cv(ra), cv(rb)));
+  // Régularité : pas montrée quand la durée retenue est exactement une semaine (elle répéterait le nombre de séances).
+  if (weeksOf(trainings, a, f, now) !== 1 || weeksOf(trainings, b, f, now) !== 1) {
+    push('rhythm', 'RÉGULARITÉ', mk(COMPARE_TRAINING.rhythm,
+      { sessionsPerWeek: sessionsPerWeek(trainings, a, f, now) }, { sessionsPerWeek: sessionsPerWeek(trainings, b, f, now) }));
+  }
+
+  const score = families.filter(x => !x.detail).reduce((s, x) => [s[0] + x.score[0], s[1] + x.score[1]], [0, 0]);
+
+  // Courbe : précision par séance (exercices) si les deux en ont, sinon la moyenne des parties X01 solo.
+  const withHref = pts => pts.map(p => ({ at: p.at, v: p.v, href: `#/entrainement/seance/${p.id}` }));
+  const pa = dayCurve(only(ra, common), 'prec').map(p => ({ ...p, v: p.v / 10 })), pb = dayCurve(only(rb, common), 'prec').map(p => ({ ...p, v: p.v / 10 }));
+  let curve;
+  if (pa.length && pb.length) curve = { kind: 'prec', a: withHref(pa), b: withHref(pb) };
+  else {
+    const xa = soloCurve(ra.x01, 'x01', a), xb = soloCurve(rb.x01, 'x01', b);
+    curve = xa.length && xb.length ? { kind: 'avg', a: withHref(xa), b: withHref(xb) } : { kind: null, a: [], b: [] };
+  }
+  const summary = r => ({ sessions: r.sessions, exercises: r.ex.length, solo: r.x01.length + r.ck.length });
+  return { space: 'e', a: summary(ra), b: summary(rb), x01Start: starts.size === 1 ? [...starts][0] : null, families, score, decided: score[0] + score[1], curve };
 }

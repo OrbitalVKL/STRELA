@@ -311,6 +311,25 @@ export function mockTrainings(now = Date.now()) {
   }).reverse().concat(mockGameSessions(now)).sort((a, b) => b.startedAt - a.startedAt);
 }
 
+/** 0.32.0 : séances fictives d'un second joueur (Mathilde, p2), pour comparer deux joueurs à l'entraînement : mêmes exercices que p1, un peu moins précise. */
+export function mockTrainingsP2(now = Date.now()) {
+  const r = rng(3232);
+  const day = 86400e3;
+  const plan = [[9.5, 'groupement'], [7.2, 'hautbas'], [5.1, 'groupement'], [3.3, 'bull'], [1.4, 'groupement']];
+  const blocks = { groupement: [{ s: 20, z: 'any', n: 9 }], hautbas: [20, 3, 20, 3, 20, 3].map(s => ({ s, z: 'any', n: 3 })), bull: [{ s: 25, z: 'any', n: 9 }] };
+  const out = plan.map(([days, ex], i) => {
+    const startedAt = now - days * day - 18 * 3600e3;
+    const opt = { bias: [0.04, 0.03], spread: 0.3 - 0.03 * i, pos: true };
+    const darts = [];
+    for (const b of blocks[ex]) for (let j = 0; j < b.n; j++) darts.push(aimedDart(r, b, opt));
+    return { id: `tm${i + 1}`, startedAt, endedAt: startedAt + 800e3, player: 'p2', setId: 'ds-torpedo-22', mode: 'coach', exercise: ex, darts };
+  });
+  const startedAt = now - 2.2 * day;
+  out.push({ id: 'tmg1', startedAt, endedAt: startedAt + 1200e3, player: 'p2', setId: 'ds-torpedo-22', mode: 'jeu', exercise: 'x01', game: { startScore: 501, outMode: 'double', legs: 1 },
+    darts: simulateSoloX01({ startScore: 501, outMode: 'double', legs: 1 }, r, { bias: [0.03, 0.03], spread: 0.5, pos: false }) });
+  return out;
+}
+
 /** 0.14.0 : jeux en solo fictifs de p1 (deux 501, un Cricket), entre les séances d'exercices. */
 function mockGameSessions(now) {
   const r = rng(1414);

@@ -93,7 +93,7 @@ src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
 tools/animations.mjs      captures des animations de tour figées à plusieurs instants (lot 7.4)
 src/ui/sheet.js           fiche de score : modèle, dessin sur canvas (demi-page A5 paysage ou A4, lot 7.3), PDF (lot 7.1) ; screens/printsheet.js : boutons et envoi
-src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face)
+src/engine/compare.js     comparer deux joueurs (0.31.0, docs/comparer.md ; entraînement 0.32.0) ; src/ui/screens/compare.js : Stats › Comparer (#/stats/comparer, remplace Face-à-face) ; src/ui/comparespace.js : espace Parties / Entraînement
 src/engine/records.js     records personnels (lot 9) ; src/ui/autobackup.js : sauvegarde automatique (APK, lot 9)
 src/engine/defis.js       défis de soirée (lot 9, tirage déterministe) ; src/engine/badges.js : badges, tableau d'honneur
 src/ui/screens/cricket.js écrans du Cricket (lot 10) : jeu (face à face / grille), fin, détail d'une partie
@@ -252,6 +252,13 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.32.0 : entraînement comparé)
+
+- **0.32.0** (09/12) : Stats › Comparer a une bascule PARTIES | ENTRAÎNEMENT (réglage `compare.space`, sans migration). Moteur : `compareTraining` (src/engine/compare.js,
+  familles Exercices communs, un exercice par bloc, X01 solo, Cricket solo, Régularité = `sessionsPerWeek`, nouvelle clé du glossaire) ; écran : screens/compare.js ; spécification : docs/comparer.md.
+- Choix faits sans Guillaume (à lui dire) : seule la période se filtre ; au plus 6 exercices communs ; « fléchettes pour finir » seulement si toutes leurs parties solo ont le même départ ; sans réglage, l'espace est Entraînement si seul ce mode est allumé.
+- Tests : tests/comparer.test.js, tests/comparer-parcours.test.js ; scène du sommaire `comparer-entrainement`.
 
 ## État (version 0.31.0 : comparer deux joueurs)
 
