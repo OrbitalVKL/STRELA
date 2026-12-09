@@ -1,5 +1,5 @@
-// 0.24.0 : profil d'un joueur (#/joueur/<id>) — vraie appli : statut dans la liste, quatre onglets (Résumé, Parties,
-// Entraînement, Badges), MODIFIER et retour au profil, anciennes adresses (#/stats/<id>, #/entrainement/stats) menant au
+// 0.24.0 : profil d'un joueur (#/joueur/<id>) — vraie appli : statut dans la liste, trois onglets (Résumé, Entraînement,
+// Badges ; lot C4b : l'onglet Parties est remplacé par Stats › Parties), MODIFIER et retour au profil, anciennes adresses (#/stats/<id>, #/entrainement/stats) menant au
 // profil, tableau des badges (vitrine par familles, chronologie). Puis la fenêtre d'un badge gagné dans une partie à
 // 5 joueurs (maquette) : plus rien de plus large que l'écran (vu par Guillaume le 25/11). Playwright (sauté s'il est absent).
 import { test } from 'node:test';
@@ -53,23 +53,20 @@ test('profil : statut, onglets, MODIFIER, anciennes adresses, badges en vitrine 
     assert.equal(await page.$('#name'), null, 'pas de formulaire');
     assert.match(await page.textContent('.phead'), /Alpha[\s\S]*1\spartie/);
     assert.equal(await page.getAttribute('.ptabs a[aria-selected="true"]', 'data-tab'), 'resume');
+    // Lot C4b : le profil est l'identité (niveau, badges, jeux de fléchettes) ; plus de chiffres de parties ni d'onglet Parties.
     const mini = await page.$$eval('.pmini [data-k]', els => Object.fromEntries(els.map(e => [e.dataset.k, e.querySelector('b').textContent.replace(/\s+/g, ' ').trim()])));
-    assert.equal(mini.played, '1');
-    assert.equal(mini.won, '1');
-    assert.equal(mini.bestVisit, '180');
-    assert.match(await page.textContent('.vrecs'), /Meilleure volée\s*180/i, 'records');
-    assert.match(await page.textContent('.presume .vlist'), /180/, 'meilleures volées');
+    assert.match(mini.badges, /^\d+\s*\/\s*\d+$/);
+    assert.equal(mini.played, undefined);
+    assert.equal(await page.locator('.ptabs a[data-tab="parties"]').count(), 0, 'plus d\'onglet Parties');
+    assert.equal(await page.locator('.vrecs, .presume .vlist, .presume .h2h').count(), 0, 'records, volées et rivaux sont dans Stats › Parties');
     assert.ok(await page.locator('.presume .badges li.on').count() >= 2, 'derniers badges');
-    assert.match(await page.textContent('.presume .h2h'), /Bravo/, 'rivaux');
-
-    // Onglet Parties : chiffres clés visibles, le reste replié (la courbe ouverte).
-    await page.click('.ptabs a[data-tab="parties"]');
-    await page.waitForSelector('.pfolds');
-    assert.ok(await page.locator('.kpi[data-k="average"]').count());
-    assert.equal(await page.getAttribute('[data-act="v2-fold"][data-arg="pp-courbe"]', 'aria-expanded'), 'true');
-    assert.equal(await page.getAttribute('[data-act="v2-fold"][data-arg="pp-score"]', 'aria-expanded'), 'false');
-    await page.click('[data-act="v2-fold"][data-arg="pp-score"]');
-    assert.equal(await page.textContent('.kpi[data-k="bestVisit"] b'), '180');
+    // Raccourci « Voir ses stats » : Stats › Parties sur ce joueur.
+    await page.click(`.presume a[href="#/stats/parties/${alpha.id}"]`);
+    await page.waitForSelector('.spx[data-player]');
+    assert.equal(location(await page.url()), '#/stats/parties');
+    assert.equal(await page.getAttribute('.spx', 'data-player'), alpha.id);
+    await page.evaluate(i => { location.hash = `#/joueur/${i}`; }, alpha.id);
+    await page.waitForSelector('.profile .phead');
 
     // Onglet Badges : vitrine par familles, médailles ; chronologie ; un badge ouvre sa fenêtre.
     await page.click('.ptabs a[data-tab="badges"]');

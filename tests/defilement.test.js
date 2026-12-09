@@ -19,12 +19,11 @@ test('défilements gardés d’un rendu à l’autre et au retour ; liens sans b
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${srv.url}?maquette#/sommaire`);
     await page.waitForFunction(() => window.__strela);
-    await show(page, { scene: 'v78-stats-zoom' }); // courbe zoomée ×4 : elle défile
-    await page.click('[data-act="period"][data-arg="30j"]'); // lot B : la période par défaut est « tout » ; ce test veut la courbe de 30 jours
+    await show(page, { scene: 'v78-stats-zoom' }); // courbe zoomée ×4 (Stats › Parties, bloc « Courbe partie par partie », lot C4b) : elle défile
     await page.waitForSelector('.chscroll');
     const pos = () => page.evaluate(() => ({
       y: Math.round(window.scrollY),
-      chips: Math.round(document.querySelector('.chips2').scrollLeft),
+      chips: Math.round(document.querySelector('.spx .chips2').scrollLeft),
       chart: Math.round(document.querySelector('.chscroll').scrollLeft),
       chartMax: document.querySelector('.chscroll').scrollWidth - document.querySelector('.chscroll').clientWidth,
     }));
@@ -33,14 +32,14 @@ test('défilements gardés d’un rendu à l’autre et au retour ; liens sans b
     assert.equal(p.chart, p.chartMax, 'première fois : calée à droite');
     // On fait défiler la page, la rangée d'indicateurs et la courbe, puis on change d'indicateur (le dernier de la rangée).
     await page.evaluate(() => {
-      const chips = document.querySelector('.chips2');
+      const chips = document.querySelector('.spx .chips2');
       chips.scrollLeft = chips.scrollWidth;
       document.querySelector('.chscroll').scrollLeft = 120;
-      window.scrollTo(0, document.querySelector('.chips2').getBoundingClientRect().top + window.scrollY - 80);
+      window.scrollTo(0, document.querySelector('.spx .chips2').getBoundingClientRect().top + window.scrollY - 80);
     });
     const before = await pos();
     assert.ok(before.chips > 40, 'la rangée des indicateurs défile');
-    await page.click('.chips2 button >> nth=-1');
+    await page.click('.spx .chips2 button >> nth=-1');
     p = await pos();
     assert.equal(p.chips, before.chips, 'rangée des indicateurs : même position');
     assert.equal(p.y, before.y, 'page : même position');
@@ -51,14 +50,15 @@ test('défilements gardés d’un rendu à l’autre et au retour ; liens sans b
     assert.ok(p.chart > 120 && p.chart < p.chartMax, `courbe recentrée après le zoom (${p.chart} / ${p.chartMax})`);
     assert.equal(p.y, before.y);
     // Autre joueur : même écran, la page ne remonte pas ; sa courbe à lui repart à droite.
-    await page.evaluate(() => { location.hash = '#/joueur/p2/parties'; }); // 0.24.0 : profil d'un autre joueur, même onglet
+    await page.click('.sx-psel'); // lot C4b : un autre joueur par le sélecteur de la barre de titre
+    await page.click('.sx-prow[data-arg="p2"]');
     await page.waitForFunction(() => document.querySelector('.chscroll')?.dataset.hscroll === 'courbe:p2');
     p = await pos();
     assert.equal(p.y, before.y, 'autre joueur : la page ne remonte pas');
     assert.equal(p.chart, p.chartMax, 'courbe d’un autre joueur : calée à droite');
     // Une partie ouverte depuis la courbe, puis retour : la page reprend où elle était.
-    await page.click('[data-act="v2-fold"][data-arg="pp-volees"]'); // 0.24.0 : bloc « Meilleures et pires volées »
-    await page.click('[data-act="v2-fold"][data-arg="worst"]');
+    await page.click('[data-act="sx-fold"][data-arg="sp-score"]'); // bloc Score, puis « Pire volée de chaque partie »
+    await page.click('[data-act="sx-fold"][data-arg="sp-worst"]');
     await page.evaluate(() => document.querySelector('.worst a').scrollIntoView({ block: 'center' }));
     const y0 = (await pos()).y;
     assert.ok(y0 > 300);
@@ -66,7 +66,7 @@ test('défilements gardés d’un rendu à l’autre et au retour ; liens sans b
     await page.waitForSelector('.rs .ktile');
     assert.equal(await page.evaluate(() => Math.round(window.scrollY)), 0, 'écran nouveau : en haut');
     await page.click('header.top a.back');
-    await page.waitForSelector('.stats2');
+    await page.waitForSelector('.spx[data-player]');
     assert.equal((await pos()).y, y0, 'retour : la page reprend où elle était');
 
     // Liens : jamais le bleu du navigateur.

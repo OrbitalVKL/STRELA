@@ -2406,6 +2406,7 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .pnear .bprog { width: 100%; margin-top: 6px; }
 .pvhint { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 11.5px; color: var(--dim); }
 .pvhint .ibtn { order: 0; margin: 0; }
+.pvhint + .infobox { margin-top: 6px; } /* l'explication ouverte ne touche pas le bouton (i) (0.28.0) */
 .pfam .sec { margin-top: 20px; }
 .pbadges .honour-link { margin-top: 22px; }
 .ptl { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--fg); }
@@ -2486,6 +2487,8 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .tile3 .ico { width: 26px; height: 26px; }
 .tile3 > b { font-size: 14px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; }
 .tile3:active { background: var(--fg); color: var(--bg); }
+.tiles3 .tile3:last-child:nth-child(odd) { grid-column: 1 / -1; } /* nombre impair de tuiles : la dernière prend la largeur (0.28.0) */
+.spx-soi { margin-top: 8px; min-height: 48px; }
 .hduo .btn { min-height: 52px; font-size: 13px; }
 .home-foot .hset { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); text-decoration: none; letter-spacing: 0.08em; }
 .home-foot .hset .ico { width: 16px; height: 16px; }

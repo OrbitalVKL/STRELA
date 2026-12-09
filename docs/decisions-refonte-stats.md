@@ -135,3 +135,43 @@ stockée ne change, aucune migration. Définitions : `docs/glossaire-stats.md`, 
   dernière partie n'y est pas.
 - **Premier niveau** : 6 chiffres par joueur (au lieu de 19 cases) ; forme du soir et habitude en en-tête ; défis, badges, verres retirés de la
   carte (leurs blocs les donnent) ; moyenne retirée du podium (une fois par écran).
+
+## Lot C4b (0.28.0) — le ménage de la refonte Parties (09/12/2026)
+Liste à reprendre dans la description de la PR. Règle : on ne supprime que ce que Stats › Parties remplace vraiment ; tout ce qui
+restait unique a été déplacé dans un bloc replié de Stats › Parties ou conservé.
+
+**Routes redirigées** (table pure `src/ui/redirects.js`, appliquée par `app.js › draw`, testée par `tests/routes-redirections.test.js`) :
+| Ancienne adresse | Nouvelle |
+|---|---|
+| `#/tableau` (espace Parties), `#/tableau/p`, `#/tableau/p/<joueur>[/<famille>]` | `#/stats/parties` (ce joueur) |
+| `#/stats/<joueur>` | `#/stats/parties` (ce joueur) |
+| `#/joueur/<joueur>/parties` (onglet Parties du profil) | `#/stats/parties` (ce joueur) |
+| `#/stats/entrainement` | `#/tableau/e` (inchangé, jusqu'au lot D) |
+Nouvelle adresse de lien direct : `#/stats/parties/<joueur>` (choisit le joueur puis ouvre `#/stats/parties`). Tous les liens internes
+(soirée, classement, badges, face-à-face, fiches, profil, entraînement) l'utilisent ; plus aucun ne pointe une route supprimée.
+
+**Écrans et fichiers supprimés** : `src/ui/screens/v2/stats2.js` (écran « Stats d'un joueur » = déjà une redirection, onglet Parties du
+profil `playerGamesHtml`) ; l'onglet Parties du profil ; l'écran en tuiles des Parties (`#/tableau/p`, le code de `infos.js` ne sert plus
+qu'à l'entraînement) ; l'entrée Historique de l'accueil des Parties. Ce qui restait utile de `stats2.js` (courbe d'un chiffre, face à mes amis,
+classement par chiffre, blocs de volées, cible, défis, verres, Cricket) vit dans `src/ui/screens/statsblocks.js`.
+
+**Conservés (non remplacés, donc pas supprimés)** :
+- `#/historique` (history2.js) : seul écran qui regroupe les parties en soirée, ajoute à une soirée, sort d'une soirée et supprime plusieurs
+  parties, avec les parties de **tous** les joueurs. Il n'est plus à l'accueil : accès par le bloc replié **Toutes les parties** de
+  Stats › Parties (aussi quand le joueur n'a aucune partie) et par « Tableau de bord de la soirée » dans la dernière séance d'une soirée.
+- `#/classement` (palmarès et classement complet par chiffre, ~20 chiffres) : Stats › Parties n'a que le classement des victoires ;
+  accès par le bloc Classement (« CLASSEMENT PAR CHIFFRE ») et par le profil. Tuile Classement de l'accueil gardée.
+- `#/face/<a>/<b>` (bilan, parties communes, abandonnées) : détail du bloc Face-à-face, qui ne donne que 3 chiffres par adversaire.
+- Entraînement (lot D) : `trainstats.js`, `#/tableau/e`, onglet Entraînement du profil, `#/seances` (tuile Séances de l'accueil Entraînement).
+
+**Informations déplacées dans Stats › Parties** (blocs repliés des détails) : « Courbe partie par partie » (courbe de n'importe quel
+chiffre, zoom, comparaison avec un autre joueur, phrase de tendance) ; « Face à mes amis » (tableau comparatif). **Abandonnée** :
+la ligne « Forme du soir » du profil (c'est la tuile « dernière séance ▲ / ▼ contre l'habitude », un chiffre une seule fois par écran).
+Records, meilleures volées et rivaux du Résumé du profil : déjà dans les blocs Records, Score et Face-à-face.
+
+**Profil = identité** : avatar, nom, statut, niveau d'entraînement, nombre de badges, derniers badges, jeux de fléchettes (les siens ; ceux de
+son téléphone pour un ami), raccourcis « Voir ses stats » (Stats › Parties sur ce joueur) et « Voir ses stats d'entraînement » (profil principal) ;
+onglets Résumé, Entraînement (inchangé jusqu'au lot D), Badges.
+
+**Accueil des Parties** : 5 tuiles (Stats, Records, Badges, Joueurs, Classement), la dernière sur toute la largeur.
+**Tests** : retirés ou réécrits sur Stats › Parties — voir la liste dans le compte rendu du lot ; nouveaux : `routes-redirections`, `indicateur-unique`.

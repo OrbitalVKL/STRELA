@@ -86,8 +86,8 @@ src/ui/vowels.js          voyelles qui tombent quand Tsia lance (lot 7)
 src/ui/turnfx.js          animations de tour par joueur (lot 7.4) : ours, cravate, carabine, planète, étoile rouge ; sons et voix (lot 7.5)
 src/ui/pictofx.js         une animation par pictogramme d'avatar (lot 7.9) : 37 saynètes ; tools/pictos.mjs : leurs captures
 src/ui/screens/soiree.js  soirée (lot 7.6) : joueurs de la soirée, verres cumulés d'une partie à l'autre
-src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la 0.8.0) : home2.js, stats2.js (+ classement), history2.js,
-                          soireedash.js (tableau de bord d'une soirée) ; engine/soiree.js : son modèle (pur, testé) ;
+src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la 0.8.0) : home2.js, history2.js (historique complet, via Stats ›
+                          Parties › Toutes les parties), soireedash.js (tableau de bord d'une soirée) ; engine/soiree.js : son modèle (pur, testé) ;
                           src/ui/soireereport.js : rapport de soirée en 4 feuilles A4 (A podium, B chronologie, C duels,
                           D chiffres, défis et badges — 0.11.1)
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
@@ -126,8 +126,10 @@ src/net/supabase.js       client Supabase maison (connexion anonyme, jeton, rpc)
 tools/lib/pg.mjs          Postgres local jetable des tests (Supabase imité) ; tools/lib/fake-supabase.mjs : faux Supabase
                           (mêmes adresses, fonctions jouées dans ce Postgres) ; tools/supabase.mjs : réveil, copie, remise ;
                           .github/workflows/supabase.yml : réveil tous les 3 jours, copie chiffrée chaque lundi
-src/ui/screens/profile.js profil d'un joueur (0.24.0) : #/joueur/<id>[/parties|entrainement|badges], statut (synchronisé,
-                          local, ami), Résumé, tableau des badges (vitrine, chronologie) ; formulaire sous /modifier
+src/ui/screens/profile.js profil d'un joueur = identité (0.24.0, 0.28.0) : #/joueur/<id>[/entrainement|badges], statut (synchronisé,
+                          local, ami), niveau, badges (vitrine, chronologie), jeux de fléchettes, raccourcis vers les stats ; formulaire sous /modifier
+src/ui/redirects.js       anciennes adresses → écran de remplacement (table pure, tests/routes-redirections.test.js) ; lien direct
+                          #/stats/parties/<joueur> ; screens/statsblocks.js : blocs communs des Stats (ex v2/stats2.js, 0.28.0)
 src/engine/evolution.js   stats contextuelles (lot 9.6 B) : fiche Évolution du X01 solo, exercices à cible, forme du soir,
                           résumé en clair ; src/ui/evolution.js : leur affichage
 src/engine/verdict.js     verdict de chaque fléchette (lot 9.6 C) → son (feedback.js › verdictSound, familles, priorités)
@@ -254,6 +256,16 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   résumé, 6 chiffres par joueur au premier niveau. Détail : docs/interface.md « Version 0.28.0 », écarts de chiffres :
   docs/decisions-refonte-stats.md « Lot C4a ». Test : tests/soiree-glossaire.test.js. Aucune migration.
 - Suite : C4b (ménage des anciens écrans avec redirections, Profil = identité), puis lot D.
+
+## État (version 0.28.0 : lots C4a et C4b — soirée alignée, ménage de la refonte Parties)
+
+- **C4b** (09/12) : anciens écrans remplacés par Stats › Parties supprimés et redirigés (liste : docs/decisions-refonte-stats.md « Lot C4b ») :
+  onglet Parties du profil, `#/tableau/p`, `#/stats/<joueur>`, stats2.js (blocs gardés dans screens/statsblocks.js), Historique de l'accueil.
+  Conservés car non remplacés : `#/historique` (regrouper / supprimer des parties ; accès par Stats › Parties › « Toutes les parties »),
+  `#/classement` (palmarès par chiffre), `#/face/<a>/<b>` (détail du bloc Face-à-face), et tout l'entraînement (lot D : trainstats.js,
+  `#/tableau/e`, onglet Entraînement du profil, `#/seances`). Profil = identité. Aucune migration. Tests : routes-redirections,
+  indicateur-unique ; chiffres, profil-parcours, defilement et autres réécrits sur Stats › Parties.
+- Suite : lot D (Stats › Entraînement et ménage de l'entraînement).
 
 ## État (version 0.27.4 : lots C2 et C3 — résumé de partie, clôture automatique)
 

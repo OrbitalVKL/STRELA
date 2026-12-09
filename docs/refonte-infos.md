@@ -141,3 +141,10 @@ pictogramme et nom seulement, sans chiffre). Codé en 0.26.0 : docs/interface.md
    - mêmes chiffres pour une partie et une séance X01 identiques ;
    - parcours stat → déroulé → volée des deux côtés ;
    - sommaire, chevauchement, captures.
+
+## 6. Ce que le lot C4b (0.28.0) a remplacé
+- **Profil › Parties** (`stats2.js › playerGamesHtml`) et **#/tableau/p** (stats en tuiles des parties) : remplacés par Stats › Parties
+  (`#/stats/parties`) ; anciennes adresses redirigées (docs/decisions-refonte-stats.md « Lot C4b »).
+- **Historique** n'est plus à l'accueil des Parties : bloc « Toutes les parties » de Stats › Parties → `#/historique` (conservé : regrouper
+  en soirée, supprimer). Classement et face-à-face restent (écrans de détail, atteints depuis les blocs de Stats › Parties).
+- Séances (entraînement) et `#/tableau/e` : inchangés jusqu'au lot D.

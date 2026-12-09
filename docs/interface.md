@@ -1366,3 +1366,10 @@ Sélecteur de départ à 5 valeurs (Nouvelle partie `.seg`, En ligne, puces de l
   du tableau de bord sont devenus une note en pied de chaque bloc. Hauteur de la page de la soirée de maquette : ~4300 px → ~2700 px (blocs fermés).
 - **Un chiffre une fois** : chaque case porte `data-ind` (clé du glossaire) et `data-who` (joueur, `ck:` + joueur, ou « soirée ») ; le test
   tests/soiree-glossaire.test.js vérifie les libellés et l'absence de doublon écran ouvert.
+
+## Version 0.28.0 (09/12 : lot C4b, le ménage de la refonte Parties)
+- Accueil des Parties : plus d'Historique (5 tuiles). Profil = identité (voir docs/decisions-refonte-stats.md « Lot C4b »), onglet Parties retiré.
+- Stats › Parties : nouveaux blocs repliés « Courbe partie par partie », « Face à mes amis », « Toutes les parties » (→ `#/historique`), lien
+  « Tableau de bord de la soirée » dans une séance de soirée, « Classement par chiffre » dans le bloc Classement.
+- Routes : `src/ui/redirects.js` (table pure), `#/stats/parties/<joueur>` (lien direct). Fichier `screens/statsblocks.js` (ex `v2/stats2.js`).
+- Scènes du sommaire « Stats joueur » : maintenant Stats › Parties (`v78-stats-*`, `ck-stats`, `v96-profil-face`) ; retirées : `v24-profil-parties*`, `v26-tableau*`.

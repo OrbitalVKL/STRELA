@@ -10,7 +10,7 @@ import { store, saveSetting, profilePlayer } from './store.js';
 import { esc, ico } from './dom.js';
 import { avatarHtml } from './avatars.js';
 import { refresh } from './nav.js';
-import { statsPlayers } from './screens/v2/stats2.js';
+import { statsPlayers } from './screens/statsblocks.js';
 import {
   normalizeFilters, isDefault, describeFilters, activeCount, periodText, startText, STARTS, dayBounds, isoDay, DEFAULT_FILTERS,
 } from '../engine/statsfilter.js';

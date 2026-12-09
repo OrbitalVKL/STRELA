@@ -1,0 +1,68 @@
+// Lot C4b (0.28.0) : « un indicateur n'apparaît qu'une fois par écran » — étendu à Stats › Parties (tous blocs ouverts), au profil
+// (Résumé et Badges) et à l'accueil (les deux espaces). Pour chaque écran : toutes les paires (libellé, valeur) écrites en tuile,
+// en chiffre ou en médaille, sans doublon ; sur l'accueil, aucune tuile deux fois et aucun chiffre. Playwright (sauté s'il est absent),
+// données fictives d'une saison de 14 soirées (maquette).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { serve, loadPlaywright } from '../tools/lib/serve.mjs';
+import { show } from '../tools/lib/layout.mjs';
+
+const pw = await loadPlaywright();
+const skip = !pw && 'Playwright absent';
+
+/** Paires « libellé | valeur » des éléments de chiffre d'un écran (le libellé est le premier <small>, la valeur le premier <b>). */
+const pairs = (page, sel) => page.$$eval(sel, els => els.map(e => {
+  const l = e.querySelector('small, .rl'); const v = e.querySelector('b');
+  return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`;
+}));
+const noDup = (list, what) => assert.equal(new Set(list).size, list.length, `${what} : paire répétée ${list.filter((x, i) => list.indexOf(x) !== i).join(' ; ')}`);
+const openAllFolds = page => page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx .fold.fs[aria-expanded="false"]')) b.click(); });
+
+test('un indicateur une seule fois par écran : Stats › Parties, profil, accueil', { skip, timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 410, height: 914 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`${srv.url}?maquette#/sommaire`);
+    await page.waitForFunction(() => window.__strela);
+
+    // Stats › Parties : tous les blocs repliés ouverts, tuiles + chiffres des blocs + records.
+    await show(page, { scene: 'stats-parties' });
+    await page.waitForSelector('.spx[data-player]');
+    await openAllFolds(page);
+    const sp = await pairs(page, '.spx .kpi, .spx .ktile, .spx-recs li');
+    assert.ok(sp.length > 25, `${sp.length} paires`);
+    noDup(sp, 'Stats › Parties');
+    // Le bloc Records ne reprend pas ce que les tuiles et les blocs Score / Finition donnent.
+    assert.doesNotMatch((await page.$$eval('.spx-recs li', a => a.map(e => e.innerText).join(' '))), /Meilleure volée|Plus grosse finition|Manche la plus courte/);
+    // « Toutes les parties » : un seul accès à l'historique complet.
+    assert.equal(await page.locator('.spx a[href="#/historique"]').count(), 1);
+
+    // Profil : Résumé (niveau, badges), puis la vitrine des badges (médailles, familles) : aucune paire en double.
+    await show(page, { scene: 'v24-profil' });
+    await page.waitForSelector('.profile .presume');
+    const resume = await pairs(page, '.pmini > div');
+    noDup(resume, 'profil › Résumé');
+    assert.ok(resume.length >= 1);
+    assert.equal(await page.locator('.presume .vrecs, .presume .vlist, .presume .h2h').count(), 0, 'les chiffres de parties ne sont plus au profil');
+    assert.equal(await page.locator('.presume a[href^="#/stats/parties/"]').count(), 1, 'un seul raccourci vers Stats › Parties');
+    await show(page, { scene: 'v24-profil-badges' });
+    await page.waitForSelector('.medals');
+    noDup([...(await pairs(page, '.medals > div')), ...(await pairs(page, '.pbadges .pfam li'))], 'profil › Badges');
+
+    // Accueil, deux espaces : chaque tuile une fois, aucun chiffre de stats (« le minimum d'infos »).
+    for (const scene of ['v26-accueil', 'v26-accueil-entr']) {
+      await show(page, { scene });
+      await page.waitForSelector('.home2 .tiles3');
+      const hrefs = await page.$$eval('.tile3', a => a.map(x => x.getAttribute('href')));
+      assert.equal(new Set(hrefs).size, hrefs.length, `${scene} : tuile répétée`);
+      const labels = await page.$$eval('.tile3 b', a => a.map(x => x.innerText.trim().toLowerCase()));
+      assert.equal(new Set(labels).size, labels.length, `${scene} : libellé répété`);
+      assert.equal(await page.locator('.home2 .kpi, .home2 .ktile').count(), 0, `${scene} : pas de chiffre de stats`);
+      if (scene === 'v26-accueil') assert.ok(!hrefs.includes('#/historique') && !hrefs.includes('#/seances'), 'Historique et Séances ne sont plus à l\'accueil des Parties');
+    }
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await srv.close(); }
+});

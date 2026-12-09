@@ -435,7 +435,7 @@ export const actions = {
     const [mode, pid] = String(arg).split(':');
     saveSetting('statsMode', mode === 'train' ? 'train' : 'soiree');
     if (mode === 'train') { if (pid) ui.player = pid; go(pid ? `#/joueur/${pid}/entrainement` : '#/entrainement/stats', { replace: true }); }
-    else go(pid && playerById(pid) && !playerById(pid).remote ? `#/joueur/${pid}/parties` : '#/stats', { replace: true });
+    else go(pid && playerById(pid) && !playerById(pid).remote ? `#/stats/parties/${pid}` : '#/stats', { replace: true });
   },
 };
 

@@ -84,7 +84,7 @@ export function soireeDashScreen(sid) {
   const place = ['1ER', '2E', '3E'];
   const pod = m.rows.slice(0, 3);
   // Podium : le classement des deux jeux (victoires X01 + Cricket) ; la moyenne est dans la carte du joueur (un chiffre une fois).
-  const podium = `<ol class="podium">${pod.map((r, i) => `<li class="p${i + 1}"><a href="#/stats/${esc(r.id)}">${avatarHtml(playerById(r.id), i ? 44 : 56)}
+  const podium = `<ol class="podium">${pod.map((r, i) => `<li class="p${i + 1}"><a href="#/stats/parties/${esc(r.id)}">${avatarHtml(playerById(r.id), i ? 44 : 56)}
       <b class="pl">${place[i]}</b><span class="nm ell">${esc(r.name)}</span><small data-ind="won" data-who="${esc(r.id)}">${plural(r.won, 'victoire', 'victoires')}</small></a></li>`).join('')}</ol>`;
   const dec1 = v => (v === null || v === undefined ? '—' : avg(v));
   const won = soireeBadges(games, m);
@@ -111,7 +111,7 @@ export function soireeDashScreen(sid) {
       kpAs('ones', r.id, shortLabel('ones'), r.ones), kp('bulls', r.id, r.bulls), kp('misses', r.id, r.misses),
     ].join('');
     const sum = `${label('first9')} ${dec1(r.first9)} · ${label('worstVisit')} ${r.worst ?? '—'} · 8 autres chiffres`;
-    return `<li><a class="pch" href="#/stats/${esc(r.id)}">${avatarHtml(playerById(r.id), 32)}<span class="col"><span class="nm ell">${esc(r.name)}</span>
+    return `<li><a class="pch" href="#/stats/parties/${esc(r.id)}">${avatarHtml(playerById(r.id), 32)}<span class="col"><span class="nm ell">${esc(r.name)}</span>
       <small>${i + 1 === 1 ? '1ER' : `${i + 1}E`} · ${i < 3 ? plural(r.played, 'partie', 'parties') : `<span data-ind="won" data-who="${esc(r.id)}">${plural(r.won, 'victoire', 'victoires')}</span> en ${plural(r.played, 'partie', 'parties')}`}${r.abandoned ? ` · ${plural(r.abandoned, 'abandon', 'abandons')}` : ''}</small>${form(r)}</span>${ico('chev')}</a>
       <div class="pks">${first}</div>${detailFold(`dash-p-${r.id}`, 'Tous les chiffres', sum, `<div class="pks">${more}</div>`)}</li>`;
   }).join('')}</ul>`;
@@ -122,7 +122,7 @@ export function soireeDashScreen(sid) {
     <li><b>${m.totals.defis ? `${m.totals.defisOk}<small>/${m.totals.defis}</small>` : '—'}</b><small>défis réussis</small></li><li><b>${won.length}</b><small>badges</small></li></ul>`;
   // Cricket de la soirée : mêmes calculs que les Stats (cricketIndicators), joueurs qui y ont joué.
   const ckRows = m.rows.filter(r => r.ck.played);
-  const ckBody = ckRows.length ? `<ul class="pcards">${ckRows.map(r => `<li><a class="pch" href="#/stats/${esc(r.id)}">${avatarHtml(playerById(r.id), 32)}<span class="col"><span class="nm ell">${esc(r.name)}</span></span>${ico('chev')}</a>
+  const ckBody = ckRows.length ? `<ul class="pcards">${ckRows.map(r => `<li><a class="pch" href="#/stats/parties/${esc(r.id)}">${avatarHtml(playerById(r.id), 32)}<span class="col"><span class="nm ell">${esc(r.name)}</span></span>${ico('chev')}</a>
       <div class="pks">${kp('mpr', `ck:${r.id}`, r.ck.mpr === null ? '—' : avg(r.ck.mpr), 'big')}${kp('marks', `ck:${r.id}`, r.ck.marks)}${kp('ckBestVisit', `ck:${r.id}`, r.ck.bestVisit ?? '—')}</div></li>`).join('')}</ul>` : '';
   const ckBest = ckRows.filter(r => r.ck.mpr !== null).sort((a, b) => b.ck.mpr - a.ck.mpr)[0];
   const ckSum = `${plural(m.ckGames, 'partie', 'parties')}${ckBest ? ` · ${label('mpr')} ${avg(ckBest.ck.mpr)} (${ckBest.name})` : ''}`;
@@ -176,19 +176,19 @@ export function soireeDashScreen(sid) {
     tfix = `<p class="note">Tournées notées retirées : ces verres ne comptent plus.</p>
       <button type="button" class="btn ghost" data-act="dash-tour-undo" data-arg="${esc(sid)}">REMETTRE LES TOURNÉES</button>`;
   }
-  const drinkRows = m.rows.map(r => `<li><a href="#/stats/${esc(r.id)}">${avatarHtml(playerById(r.id), 28)}<span class="col"><span class="nm ell">${esc(r.name)}</span>
+  const drinkRows = m.rows.map(r => `<li><a href="#/stats/parties/${esc(r.id)}">${avatarHtml(playerById(r.id), 28)}<span class="col"><span class="nm ell">${esc(r.name)}</span>
       ${r.drinks ? `<small>${drinksText(r.tally)} · ${litersText(r.tally.liters)}</small>` : ''}</span>${drinkPair(r.tally, 'dpair big')}</a></li>`).join('');
   // Lot 9 : la moyenne de chacun au fil des verres (0, 1, 2, 3, 4, 5 et +), en tableau qui tient dans l'écran.
   const anyDrinks = m.drinks > 0;
   const lvTable = anyDrinks ? `<table class="lvt2"><thead><tr><th scope="col" aria-label="Joueur"></th>${['0', '1', '2', '3', '4', '5+'].map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>
-    ${m.rows.map(r => { const lv = m.levels[r.id]; return `<tr><th scope="row"><a href="#/stats/${esc(r.id)}" aria-label="${esc(r.name)}">${avatarHtml(playerById(r.id), 22)}</a></th>
+    ${m.rows.map(r => { const lv = m.levels[r.id]; return `<tr><th scope="row"><a href="#/stats/parties/${esc(r.id)}" aria-label="${esc(r.name)}">${avatarHtml(playerById(r.id), 22)}</a></th>
       ${lv.levels.map(L => `<td${L.level === lv.best ? ' class="best"' : ''}>${L.darts ? avg(L.average) : '·'}</td>`).join('')}</tr>`; }).join('')}
     </tbody></table>` : '';
   // Lot 7.8 (retours du 20/11) : badges gagnés pendant la soirée, joueur par joueur ; 0.11.1 : en liste, un bloc par joueur.
   const byWho = new Map();
   for (const x of won) { if (!byWho.has(x.id)) byWho.set(x.id, []); byWho.get(x.id).push(x); }
   const badgesBody = won.length ? `<div class="bgroups">${[...byWho.entries()].map(([id, list]) => `<div class="bgroup">
-      <a class="bgh" href="#/stats/${esc(id)}">${avatarHtml(playerById(id), 24)}<span class="nm ell">${esc(playerById(id).name)}</span><span class="n">${list.length}</span></a>
+      <a class="bgh" href="#/stats/parties/${esc(id)}">${avatarHtml(playerById(id), 24)}<span class="nm ell">${esc(playerById(id).name)}</span><span class="n">${list.length}</span></a>
       <ul>${list.map(x => { const b = badgeByKey(x.key); return `<li><button type="button" ${badgeOpen(id, x.key, x.tier)}>${ico(b.icon)}<span class="col"><b>${esc(b.name)}</b>${x.tier ? tierHtml(x.tier) : ''}
         <small>${esc(badgeShort(b, x.tier))}</small></span>${ico('chev')}</button></li>`; }).join('')}</ul></div>`).join('')}</div>`
     : '<p class="note">Aucun badge gagné ce soir.</p>';

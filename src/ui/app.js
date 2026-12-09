@@ -28,10 +28,11 @@ import { settings2Screen } from './screens/settings.js';
 import { statsRoute } from './screens/statsentry.js';
 import { actions as statsPartiesActions } from './screens/statsparties.js';
 import { actions as sessionActions } from './session-banner.js';
-import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets } from './statsui.js';
-import { stats2Screen, rankingScreen, actions as stats2Actions } from './screens/v2/stats2.js';
+import { actions as statsUiActions, inputs as statsUiInputs, closeStatsSheets, setPickedPlayer } from './statsui.js';
+import { legacyRoute } from './redirects.js';
+import { rankingScreen, actions as stats2Actions } from './screens/statsblocks.js';
 import { history2List, leaveHistory2, actions as history2Actions } from './screens/v2/history2.js';
-import { dashboardScreen, indicatorScreen, recordsScreen, sessionsScreen, actions as infosActions } from './screens/infos.js';
+import { dashboardScreen, indicatorScreen, recordsScreen, sessionsScreen, currentSpace, actions as infosActions } from './screens/infos.js';
 import { home2, changelogScreen } from './screens/v2/home2.js';
 import { soireeDashScreen, actions as dashActions } from './screens/v2/soireedash.js';
 import { actions as infoActions } from './info.js';
@@ -173,6 +174,9 @@ function draw() {
   const returning = noteRoute(location.hash || '#/');
   voiceRoute(location.hash || '#/'); // lot 9.3 : l'écoute s'arrête en quittant l'écran de saisie
   if (path !== lastPath) { closeStatsSheets(path); leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
+  // Lot C4b : anciennes adresses (tableau en tuiles des parties, #/stats/<joueur>, profil › Parties) → Stats › Parties.
+  const legacy = legacyRoute(path, currentSpace());
+  if (legacy) { if (legacy.player) setPickedPlayer(legacy.player); go(legacy.hash, { replace: true }); return; }
   let html = null;
   let screenIdx = -1;
   for (const [i, [re, screen]] of ROUTES.entries()) {

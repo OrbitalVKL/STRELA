@@ -3,6 +3,7 @@
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
   { v: '0.28.0', date: '2026-12-09', title: 'La soirée parle comme les Stats', items: [
+    'Stats réorganisées : Parties, avec sa fiche joueur ; Historique et Séances sont dedans.',
     'Le tableau de bord d\'une soirée, le rapport et le résumé utilisent les mêmes noms et les mêmes chiffres que les Stats, et le Cricket joué pendant la soirée compte (classement, parties, MPR).',
     'Une carte par joueur avec six chiffres, la forme du soir comparée à ton habitude ; tous les autres chiffres sont dans « Tous les chiffres », et chaque bloc (faits marquants, défis, badges, verres, parties) se déplie en un appui avec une ligne de résumé.',
   ] },

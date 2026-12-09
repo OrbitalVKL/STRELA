@@ -46,15 +46,17 @@ async function play(page, visits) {
   }
 }
 
-/** 0.24.0 : onglet Parties du profil, tous les blocs dépliés. */
+/** Lot C4b : Stats › Parties, tous les blocs repliés ouverts (jusqu'aux blocs imbriqués). */
 async function openFolds(page) {
-  for (let i = 0; i < 20; i++) {
-    const closed = page.locator('.pfolds > .fold[aria-expanded="false"]');
-    if (!(await closed.count())) return;
-    await closed.first().click();
-  }
+  await page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx .fold.fs[aria-expanded="false"]')) b.click(); });
 }
-const kpis = page => page.$$eval('.kpis [data-k]', els => Object.fromEntries(els.map(e => [e.dataset.k, e.querySelector('b').textContent.replace(/\s+/g, ' ').trim()])));
+/** Les six tuiles de chiffres clés (valeur lue telle qu'écrite). */
+const tiles = page => page.$$eval('.spx .ktile[data-k]', els => Object.fromEntries(els.map(e => [e.dataset.k, e.querySelector('b').textContent.replace(/\s+/g, ' ').trim()])));
+const kpis = async page => {
+  const all = await page.$$eval('.kpis [data-k]', els => Object.fromEntries(els.map(e => [e.dataset.k, e.querySelector('b').textContent.replace(/\s+/g, ' ').trim()])));
+  delete all.tons; // « Volées à 100+ » : somme de ton, ton40 et max, déjà contrôlée par ces trois chiffres
+  return all;
+};
 
 test('historique et statistiques comparés aux calculs à la main', { skip: !pw && 'Playwright absent', timeout: 180e3 }, async () => {
   const srv = await serve();
@@ -123,15 +125,13 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     assert.deepEqual(summary.map(r => r.slice(1)), [['1', '9', 'voir au-dessus'], ['0', '9', '80,7', '120']], 'manches, fléchettes, moyenne, meilleure volée (Alpha : chiffres dans les tuiles du résumé, 100,3 et 180)');
     assert.match(await page.innerText('.leg-h'), /ALPHA en 9 fl\./i);
 
-    // Stats d'Alpha, toutes périodes.
-    await page.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, id.Alpha); // 0.24.0 : profil, onglet Parties
-    await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, id.Alpha);
-    await page.click('[data-act="period"][data-arg="tout"]');
+    // Stats d'Alpha, toutes périodes (lot C4b : Stats › Parties ; le chemin « profil › Parties » n'existe plus).
+    await page.evaluate(i => { location.hash = `#/stats/parties/${i}`; }, id.Alpha);
+    await page.waitForSelector('.spx[data-player]');
     await openFolds(page);
+    assert.deepEqual(await tiles(page), { average: '128,8', won: '100 %', bestVisit: '180', checkout: '50 %', doubles: '6 %', triples: '67 %' }, 'chiffres clés (victoires : 2 sur 2, abandons à part)');
     assert.deepEqual(await kpis(page), {
-      average: '128,8', first9: '141,0', won: '2 / 2', triple: '67 %', checkout: '50 %', double: '6 %', // lot B : abandons hors du total ; deux doubles distincts (docs/decisions-refonte-stats.md)
-      bestFinish: '121', shortest: '6 fl.', bestVisit: '180', worstVisit: '100', ton: '2', ton40: '1', max: '2', busts: '1',
-      drinks: '0',
+      first9: '141,0', bestFinish: '121', shortest: '6 fl.', worstVisit: '100', ton: '2', ton40: '1', max: '2', busts: '1',
       // Lot 7.8 : fléchettes dans le 1 (partie 1 : « 1 D10 », partie 3 : « T20 T20 1 ») ; Bravo en a 2 aussi (« T20 1 1 »),
       // Alpha, avec plus de parties, est le roi des uns.
       ones: '2', king: 'Alpha',
@@ -140,20 +140,20 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
       t20: '9', bulls: '0', misses: '0 / 18 fl.',
     });
     // 0.24.0 : pas de défi tiré → pas de bloc Défis ; badges dans l'onglet Badges du profil (vitrine).
-    assert.equal(await page.locator('[data-arg="pp-defis"]').count(), 0);
+    assert.match(await page.innerText('.sx-fold[data-fold="sp-defis"] .fold-body'), /Aucun défi/);
     await page.evaluate(i => { location.hash = `#/joueur/${i}/badges`; }, id.Alpha);
     await page.waitForSelector('.medals');
     const on = await page.$$eval('.pfam:not([data-fam="entr"]) li.on', els => els.map(e => e.dataset.badge).sort());
     assert.deepEqual(on, ['clean', 'feu', 'fin100', 'max', 'ton40', 'win1'], 'badges : première victoire, 140+, 180, finition 100+, sans raté, Feu d’Artifice');
     assert.equal(await page.textContent('.medals [data-k="bronze"] b'), '1', 'Feu d’Artifice en bronze');
-    await page.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, id.Alpha);
-    await page.waitForSelector('.pfolds');
+    await page.evaluate(i => { location.hash = `#/stats/parties/${i}`; }, id.Alpha);
+    await page.waitForSelector('.spx[data-player]');
+    await openFolds(page);
     assert.match(await page.innerText('.kpi.king.me'), /ex æquo avec 1\sautre/);
-    await page.click('[data-act="v2-fold"][data-arg="worst"]');
     const worst = await page.$$eval('.worst li', lis => lis.map(li => li.querySelector('.w b').textContent.trim()));
     assert.deepEqual(worst, ['180', '171', '100'], 'pire volée de chaque partie, de la plus récente');
     const h2h = await page.$$eval('.h2h-row', as => as.map(a => a.innerText.replace(/\s+/g, ' ').trim()));
-    assert.deepEqual(h2h, ['BR BRAVO 1 VICTOIRE · 0 DÉFAITE'], 'Bravo seul (Charlie supprimé n’est plus un adversaire)');
+    assert.deepEqual(h2h, ['BR BRAVO 1 – 0'], 'Bravo seul (Charlie supprimé n’est plus un adversaire)');
 
     // Face-à-face Alpha contre Bravo.
     await page.click('.h2h-row');
@@ -167,13 +167,13 @@ test('historique et statistiques comparés aux calculs à la main', { skip: !pw 
     assert.match(lines[1], /ABANDONNÉE MANCHES 0 – 0 MOY\. ALPHA 171,0 BRAVO 180,0/);
 
     // Stats de Bravo.
-    await page.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, id.Bravo);
-    await page.waitForFunction(i => location.hash === `#/joueur/${i}/parties`, id.Bravo);
+    await page.evaluate(i => { location.hash = `#/stats/parties/${i}`; }, id.Bravo);
+    await page.waitForFunction(i => document.querySelector('.spx[data-player]')?.dataset.player === i, id.Bravo);
     await openFolds(page);
+    assert.deepEqual(await tiles(page), { average: '105,5', won: '0 %', bestVisit: '180', checkout: '0 %', doubles: '0 %', triples: '50 %' });
     assert.deepEqual(await kpis(page), {
-      average: '105,5', first9: '105,5', won: '0 / 1', triple: '50 %', checkout: '0 %', double: '0 %',
-      bestFinish: '—', shortest: '—', bestVisit: '180', worstVisit: '60', ton: '1', ton40: '0', max: '1', busts: '0',
-      drinks: '0', ones: '2', king: 'Bravo', // lot 7.8 : à égalité avec Alpha, roi des uns lui aussi
+      first9: '105,5', bestFinish: '—', shortest: '—', worstVisit: '60', ton: '1', ton40: '0', max: '1', busts: '0',
+      ones: '2', king: 'Bravo', // lot 7.8 : à égalité avec Alpha, roi des uns lui aussi
       // 0.11.1 : triples 20 : 2 + 1 + 3 ; un 0 sur 12 fléchettes (le « 20 » de la partie abandonnée n'est pas une volée
       // close) ; badges : 140+, 180 et Feu d'Artifice bronze, tous à la partie abandonnée.
       t20: '6', bulls: '0', misses: '1 / 12 fl.',

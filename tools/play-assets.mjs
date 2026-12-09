@@ -19,7 +19,7 @@ const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).ver
 const SHOTS = [
   ['1-accueil', { scene: 'accueil' }, 'portrait'],
   ['2-saisie-finition', { scene: 'finition' }, 'portrait'],
-  ['3-stats', { route: '#/stats/p1' }, 'portrait'],
+  ['3-stats', { route: '#/stats/parties/p1' }, 'portrait'],
   ['4-avatars', { scene: 'banque-carabine' }, 'portrait'],
   ['5-cible-paysage', { scene: 'paysage' }, 'paysage'],
   ['6-historique-paysage', { scene: 'histo-huit' }, 'paysage'],

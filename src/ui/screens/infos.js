@@ -1,6 +1,7 @@
 // Strela — refonte des infos (0.26.0, proposition A « deux espaces » choisie par Guillaume le 26/11/2026,
 // docs/refonte-infos.md). Deux espaces rangés à l'identique : PARTIES ('p') et ENTRAÎNEMENT ('e').
-//   #/tableau/<p|e>[/<joueur>[/<famille>]]   stats en tuiles, une famille par onglet
+//   #/tableau/e[/<joueur>[/<famille>]]       stats d'entraînement en tuiles, une famille par onglet (parties : #/stats/parties,
+//                                            l'ancien #/tableau/p est renvoyé par redirects.js, lot C4b)
 //   #/indicateur/<p|e>/<joueur>/<clé>        fiche d'un indicateur : valeur, courbe, meilleures et pires, chacune vers
 //                                            sa partie (ou séance) ouverte sur la volée
 //   #/records/<p|e>[/<joueur>]               records, chacun vers sa volée
@@ -15,7 +16,7 @@ import { inPeriod } from '../../engine/stats.js';
 import { x01Sources, cricketSources, x01Indicators, cricketIndicators, exerciseBests } from '../../engine/indicators.js';
 import { label, defOf } from '../../engine/glossary.js';
 import { levelOf, LEVELS, sessionValue, isGameSession, countedTrainings, EXERCISES } from '../../engine/training.js';
-import { statsPlayers } from './v2/stats2.js';
+import { statsPlayers } from './statsblocks.js';
 import { applyFilters, describeFilters, normalizeFilters } from '../../engine/statsfilter.js';
 import { currentFilters } from '../statsui.js';
 import { aimKpis, trainPlayers } from './trainstats.js';
@@ -199,7 +200,7 @@ export function dashboardScreen(arg = '') {
   const empty = fam === 'cricket' && !d.c.played ? `Aucun Cricket ${sp === 'e' ? 'en solo' : ''} sur la période.`
     : fam === 'exercices' && !d.sessions ? 'Aucune séance sur la période.'
       : !['cricket', 'exercices', 'resultats'].includes(fam) && !d.x.played ? `Aucun X01 ${sp === 'e' ? 'en solo' : ''} sur la période.` : '';
-  const detail = sp === 'e' ? `#/joueur/${encodeURIComponent(pid)}/entrainement` : `#/stats/${encodeURIComponent(pid)}`; // lot C1b : Stats › Parties sur ce joueur
+  const detail = sp === 'e' ? `#/joueur/${encodeURIComponent(pid)}/entrainement` : `#/stats/parties/${encodeURIComponent(pid)}`; // lot C1b : Stats › Parties sur ce joueur
   return `<div class="screen dash">${topBar('Stats', backFrom('#/'), `<a class="act" href="#/records/${sp}/${encodeURIComponent(pid)}">${ico('trophy')}</a>`)}
     <div class="dhead">${spaceSwitch(sp, k => `#/tableau/${k}/${encodeURIComponent(pid)}/${fam}`, 'sm')}${playerChips(sp, pid, base)}${periodSeg()}</div>
     ${tabs}
@@ -244,11 +245,12 @@ export function indicatorScreen(arg = '') {
   const fromStats = via === 'filtres' && sp === 'p'; // adresse …/<clé>/filtres : ouverte depuis une tuile de Stats › Parties
   const flt = fromStats ? currentFilters() : null;
   const d = dataOf(sp, pid, ui.period, flt);
-  const back = backFrom(fromStats ? '#/stats/parties' : `#/tableau/${sp}/${encodeURIComponent(pid)}`);
+  const home = sp === 'p' ? '#/stats/parties' : `#/tableau/e/${encodeURIComponent(pid)}`; // lot C4b : le tableau en tuiles des parties est remplacé par Stats › Parties
+  const back = backFrom(home);
   const who = `${esc(playerById(pid).name).toUpperCase()} · ${SPACE[sp].toUpperCase()}`;
   if (key && key.startsWith('ex-')) return exerciseScreen(d, key.slice(3), back, who);
   const def = IND[key];
-  if (!def) { go(`#/tableau/${sp}/${encodeURIComponent(pid)}`, { replace: true }); return ''; }
+  if (!def) { go(home, { replace: true }); return ''; }
   const r = def.rec ? def.rec(d) : null;
   const ser = seriesOf(d, key);
   const hero = `<div class="khero"><small>${who}</small><b>${def.v(d)}</b>

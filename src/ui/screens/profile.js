@@ -1,30 +1,31 @@
 // Strela — profil d'un joueur (0.24.0, choix de Guillaume sur maquettes : profil A « quatre onglets » avec les records,
 // badges A « vitrine par familles » avec la chronologie de B). Une seule porte d'entrée par joueur : #/joueur/<id>
-// (onglet Résumé), #/joueur/<id>/parties, /entrainement, /badges ; MODIFIER mène au formulaire (#/joueur/<id>/modifier).
-// En-tête : avatar, chiffres, statut (mon profil synchronisé, joueur local, ami, adversaire en ligne). Les onglets
-// Parties et Entraînement reprennent les stats d'avant (stats2.js › playerGamesHtml, trainstats.js › trainStatsHtml) ;
-// Résumé et Badges sont faits ici. Les anciennes adresses (#/stats/<id>, #/entrainement/stats) y mènent.
-import { store, playerById, profilePlayer, allGames, allCkGames, allTrainings, appModes } from '../store.js';
+// (onglet Résumé), /entrainement, /badges ; MODIFIER mène au formulaire (#/joueur/<id>/modifier).
+// 0.28.0 (lot C4b) : le profil est l'IDENTITÉ du joueur — avatar, nom, statut (mon profil synchronisé, joueur local, ami,
+// adversaire en ligne), niveau, badges (vitrine, chronologie), jeux de fléchettes — et des raccourcis « Voir ses stats »
+// vers Stats › Parties (et Entraînement) sur ce joueur. L'onglet Parties n'existe plus (#/joueur/<id>/parties est renvoyé
+// vers Stats › Parties : redirects.js) ; l'onglet Entraînement reprend les stats d'avant (trainstats.js › trainStatsHtml)
+// jusqu'au lot D.
+import { store, playerById, profilePlayer, allGames, allCkGames, allTrainings, appModes, setsOfPlayer } from '../store.js';
 import { esc, ico, topBar, plural, shortDate, avg } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { refresh, backFrom, go } from '../nav.js';
 import { playerStats } from '../../engine/stats.js';
-import { label } from '../../engine/glossary.js';
-import { recordsOfPlayer } from '../../engine/records.js';
-import { cricketPlayerStats } from '../../engine/cricket.js';
+import { dartSetSummary } from '../../engine/dartsets.js';
 import { playerBadges, BADGES, TIER_NAMES } from '../../engine/badges.js';
 import { TRAIN_BADGES, TRAIN_BADGE_KEYS, badgeValueText, tierText } from '../../engine/trainbadges.js';
 import { levelOf, LEVELS, countedTrainings } from '../../engine/training.js';
 import { allHonours, badgeOpen, tierHtml } from '../honours.js';
 import { honoursOf } from '../trainhonours.js';
-import { playerGamesHtml, bestList, defisOf } from './v2/stats2.js';
+import { defisOf } from './statsblocks.js';
+import { dartDiagram } from './advice.js';
 import { trainStatsHtml } from './trainstats.js';
 import { friendBlock, seenText, presenceDot } from './friends.js';
 import { playerForm } from './players.js';
 import { cloudSupport } from '../cloud.js';
 import { agoText } from '../../engine/cloud.js';
 
-const TABS = [['resume', 'Résumé'], ['parties', 'Parties'], ['entrainement', 'Entraîn.'], ['badges', 'Badges']];
+const TABS = [['resume', 'Résumé'], ['entrainement', 'Entraîn.'], ['badges', 'Badges']];
 // État de l'écran (gardé d'une visite à l'autre) : vue des badges (vitrine ou chronologie), explications ouvertes.
 const pv = { badges: 'vitrine', info: new Set() };
 /** Sommaire de maquette, tests : état préparé. */
@@ -83,43 +84,48 @@ function profileScreen(p, tab) {
   const head = `<div class="phead"><span class="pav">${avatarHtml(p, 72)}${p.friend ? presenceDot(p) : ''}</span>
     <div class="who"><b class="nm">${esc(p.name)}</b><small>${esc(sub)}</small>${statusChip(p)}${p.archived ? '<span class="pst">archivé</span>' : ''}</div>${edit}</div>`;
   const tabs = `<nav class="ptabs" role="tablist">${TABS.map(([k, label]) => `<a role="tab" href="${profileHref(p.id, k)}" aria-selected="${k === tab}" data-tab="${k}">${label}</a>`).join('')}</nav>`;
-  const body = tab === 'parties' ? playerGamesHtml(p.id)
-    : tab === 'entrainement' ? trainStatsHtml(p.id)
+  const body = tab === 'entrainement' ? trainStatsHtml(p.id)
       : tab === 'badges' ? badgesHtml(p)
         : resumeHtml(p);
   return `<div class="screen profile">${topBar('Profil', backFrom('#/joueurs'))}${head}${tabs}${body}</div>`;
 }
 
 // ------------------------------------------------------------------ Résumé
+/** Jeux de fléchettes du joueur (les siens ; pour un ami, ceux de son téléphone) : dessin, nom, caractéristiques. */
+function setsBlock(p) {
+  const sets = setsOfPlayer(p.id);
+  if (!sets.length) return '';
+  const own = !p.friend && !p.remote;
+  const item = x => {
+    const inner = `<span class="dsico" aria-hidden="true">${dartDiagram({ shape: x.shape, flight: x.flight, colors: x.colors, mini: true })}</span>
+      <span class="main"><span class="name ell">${esc(x.name)}</span><span class="sub">${esc(dartSetSummary(x)) || 'caractéristiques à compléter'}</span></span>${own ? ico('chev') : ''}`;
+    return own ? `<li><a class="item dsrow${x.archived ? ' archived' : ''}" href="#/armurerie/${esc(x.id)}">${inner}</a></li>` : `<li><span class="item dsrow${x.archived ? ' archived' : ''}">${inner}</span></li>`;
+  };
+  return `${sec('Jeux de fléchettes')}<ul class="list pdarts">${sets.map(item).join('')}</ul>`;
+}
+
 function resumeHtml(p) {
-  const games = allGames();
-  const st = playerStats(games, p.id);
-  const ck = cricketPlayerStats(allCkGames(), p.id);
   const trs = countedTrainings(allTrainings()).filter(r => r.player === p.id);
   const b = badgeCounts(p.id);
   const cell = (k, label, value) => `<div data-k="${k}"><small>${label}</small><b>${value}</b></div>`;
   const cells = [];
-  if (st.played) cells.push(cell('average', label('average'), avg(st.average)), cell('played', label('played'), st.played), cell('won', label('won'), st.won), cell('bestVisit', label('bestVisit'), st.bestVisit));
-  else if (ck.played) cells.push(cell('played', label('played'), ck.played), cell('won', label('won'), ck.won));
   if (trs.length) cells.push(cell('level', 'Niveau entr.', `<span class="lvw">${LEVELS[levelOf(allTrainings(), p.id).level]}</span>`));
   cells.push(cell('badges', 'Badges', `${b.got}<small> / ${b.total}</small>`));
-  const rec = recordsOfPlayer(games, p.id); // lot B : valeur, date et source d'un record viennent de la même fonction
-  const row = (label, r, fmt = String) => (!r || !r.value ? '' : `<li><span class="rl">${label}</span><b>${fmt(r.value)}</b><small>${shortDate(r.at)}</small></li>`);
-  const recs = [row(label('bestVisit'), rec.visit), row('Meilleure moyenne', rec.avg, avg),
-    row(label('shortestLeg'), rec.leg, v => `${v} fl.`), row(label('bestFinish'), rec.fin)].join('');
   const recent = recentRewards(p).slice(0, 3);
-  const rivals = Object.entries(st.headToHead).sort((a, c) => c[1].played - a[1].played).slice(0, 3).map(([oid, x]) => {
-    const o = playerById(oid);
-    return `<li><a class="h2h-row" href="#/face/${esc(p.id)}/${esc(oid)}">${avatarHtml(o, 32)}<span class="nm ell b">${esc(o.name)}</span><span class="sc">${x.won} victoire${x.won > 1 ? 's' : ''} · ${x.lost} défaite${x.lost > 1 ? 's' : ''}</span>${ico('chev')}</a></li>`;
-  }).join('');
+  const hasGames = allGames().some(g => g.config.players.includes(p.id)) || allCkGames().some(g => g.config.players.includes(p.id));
+  // Raccourcis vers les stats : Stats › Parties sur ce joueur ; Entraînement : le profil principal (l'entraînement est à son nom).
+  const link = (href, icon, title, sub) => `<a class="lrow" href="${href}">${ico(icon)}<span><b>${title}</b><small>${sub}</small></span>${ico('chev')}</a>`;
+  const stats = [
+    hasGames || !p.remote ? link(`#/stats/parties/${encodeURIComponent(p.id)}`, 'stats', 'Voir ses stats', 'Stats › Parties : séances, chiffres clés, courbe, records') : '',
+    isMe(p) && appModes().train ? link(`#/tableau/e/${encodeURIComponent(p.id)}`, 'sniper', 'Voir ses stats d\'entraînement', 'Exercices, jeux de cible, séances') : '',
+  ].join('');
   return `<div class="pad presume">
     <div class="pmini">${cells.join('')}</div>
-    ${recs ? `${sec('Records', 'records')}${infoBox('records', 'Depuis toujours, sur toutes ses parties de 101 à 701 (celles d\'un ami jouées chez lui comprises). Date : la partie où le record a été établi.')}<ul class="vrecs">${recs}</ul>` : ''}
-    ${st.played ? `${sec('Meilleures volées')}${bestList(games, p.id, 5)}` : ''}
+    ${stats ? `<div class="plinks pstats">${stats}</div>` : ''}
     ${sec('Derniers badges', null, `<a class="n more" href="${profileHref(p.id, 'badges')}">tous les badges ›</a>`)}
     ${recent.length ? `<ul class="badges">${recent.map(rewardTile).join('')}</ul>` : '<p class="note">Pas encore de badge : ils arrivent avec les parties et les séances.</p>'}
-    ${rivals ? `${sec('Rivaux')}<ul class="h2h">${rivals}</ul>` : ''}
-    ${st.played || ck.played ? `<div class="plinks"><a class="lrow" href="#/classement">${ico('stats')}<span><b>Classement</b><small>Tous les joueurs, chiffre par chiffre</small></span>${ico('chev')}</a>
+    ${setsBlock(p)}
+    ${hasGames ? `<div class="plinks"><a class="lrow" href="#/classement">${ico('stats')}<span><b>Classement</b><small>Tous les joueurs, chiffre par chiffre</small></span>${ico('chev')}</a>
       <a class="lrow" href="#/honneur">${ico('trophy')}<span><b>Tableau d'honneur</b><small>Badges et records de tous les joueurs</small></span>${ico('chev')}</a></div>` : ''}
     ${statusBlock(p)}
   </div>`;

@@ -108,8 +108,10 @@ test('en ligne : salon, partie X01 à deux téléphones, coupure et reprise, his
     await B2.waitForSelector('.list');
     assert.match(await B2.textContent('.screen'), /Adversaires en ligne/);
     const pid0 = await B2.evaluate(() => new Promise(res => { const r = indexedDB.open('strela'); r.onsuccess = () => { const q = r.result.transaction('players').objectStore('players').getAll(); q.onsuccess = () => { r.result.close(); res(q.result[0].id); }; }; }));
-    await B2.evaluate(i => { location.hash = `#/joueur/${i}/parties`; }, pid0); // profil du joueur, onglet Parties
-    await B2.waitForSelector('[data-act="stats-source"][data-arg="ligne"]');
+    await B2.evaluate(i => { location.hash = `#/stats/parties/${i}`; }, pid0); // lot C4b : Stats › Parties, filtre de source dans la feuille FILTRES
+    await B2.waitForSelector('.spx[data-player]');
+    await B2.click('.sx-fbtn');
+    await B2.waitForSelector('[data-act="sf-source"][data-arg="enligne"]');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await srv.close(); await sig.close(); }
 });

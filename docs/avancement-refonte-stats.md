@@ -10,7 +10,7 @@ Cahier : docs/refonte-stats-2026-12.md. Reprise : relire ce journal et `git stat
 | C1 Stats › Parties (entrée, filtres, écran joueur) | 0.27.2 | fait, publié | PR 59 |
 | C2 résumé de partie, séances d’amis | 0.27.3 | fait, publié | PR 60 |
 | C3 clôture auto + bandeau | 0.27.4 | fait, publié (3 revues) | PR 60 |
-| C4 soirée + ménage | 0.28.0 | C4a fait (soirée alignée) ; C4b (ménage, redirections, Profil = identité) à faire | |
+| C4 soirée + ménage | 0.28.0 | C4a fait (soirée alignée) ; C4b fait (ménage, redirections, Profil = identité) | |
 | D Stats › Entraînement | 0.29.0 | à faire | |
 
 ## Journal

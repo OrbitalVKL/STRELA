@@ -62,7 +62,7 @@ function faceEmpty(pid, oid, f) {
 
 export function faceScreen(pid, oid) {
   const known = id => isDeletedId(id) || store.players.some(p => p.id === id);
-  if (!known(pid) || !known(oid)) { go(known(pid) ? `#/stats/${pid}` : '#/stats', { replace: true }); return ''; }
+  if (!known(pid) || !known(oid)) { go(known(pid) ? `#/stats/parties/${pid}` : '#/stats', { replace: true }); return ''; }
   const me = playerById(pid), op = playerById(oid);
   const f = faceToFace(inPeriod(allGames(), period), pid, oid);
   const seg = (v, l) => `<button type="button" data-act="period" data-arg="${v}" aria-pressed="${period === v}">${l}</button>`;
@@ -79,7 +79,7 @@ export function faceScreen(pid, oid) {
     ? `<div class="sec">Abandonnées <span class="n">${f.abandoned.length}</span></div><p class="note" style="margin:0 0 10px">Elles ne comptent pas dans le bilan.</p>
        <ul class="flist">${f.abandoned.map(r => faceRow(r, me, op)).join('')}</ul>`
     : '';
-  return `<div class="screen">${topBar('Face-à-face', backFrom(`#/stats/${esc(pid)}`))}${modeBand('soiree')}
+  return `<div class="screen">${topBar('Face-à-face', backFrom(`#/stats/parties/${esc(pid)}`))}${modeBand('soiree')}
     <div class="pad" style="padding-top:14px">
       <div class="faces">${side(me, 'fme')}<span class="vs">CONTRE</span>${side(op, 'fop')}</div>
       <div class="seg" style="margin-top:14px">${seg('7j', '7 jours')}${seg('30j', '30 jours')}${seg('tout', 'Tout')}</div>

@@ -58,7 +58,7 @@ test('fin de partie : comptée et envoyée dès la dernière fléchette, même l
     const gid = cur.id;
 
     // Stats : la partie compte déjà (profil ouvert depuis l'écran de fin, sans passer par ACCUEIL).
-    await go(page, `#/joueur/${me.id}`, '.ptabs');
+    await go(page, `#/stats/parties/${me.id}`, '.spx'); // lot C4b : Stats › Parties (le profil n'a plus de chiffres de parties)
     assert.equal(await bestVisit(page), '135', 'meilleure volée de la partie restée ouverte');
     // Envoi : la synchronisation est partie d'elle-même à la dernière fléchette.
     await page.waitForFunction(id => !!(window.__strelaCloud().sync.sent || {})[id], gid, { timeout: 10e3 });
@@ -77,7 +77,7 @@ test('fin de partie : comptée et envoyée dès la dernière fléchette, même l
     await settle(page);
     db = await readDb(page);
     assert.equal(db.current.finishedAt, undefined, 'instant de fin effacé par ANNULER');
-    await go(page, `#/joueur/${me.id}`, '.ptabs');
+    await go(page, `#/stats/parties/${me.id}`, '.spx'); // lot C4b : Stats › Parties (le profil n'a plus de chiffres de parties)
     assert.equal(await bestVisit(page), '', 'la partie rouverte ne compte plus');
 
     // Finie de nouveau puis ACCUEIL : rangée avec l'instant de sa fin, envoyée une fois.
