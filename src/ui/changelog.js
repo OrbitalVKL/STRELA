@@ -2,6 +2,14 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.34.0', date: '2026-12-10', title: 'Le Killer, et les jeux de cible à plusieurs', items: [
+    'Nouveau jeu KILLER dans Nouvelle partie, avec tes règles : chacun tire son numéro de la main gauche (numéro déjà pris, bull ou hors cible : on relance), puis on vise son numéro pour gagner des vies (simple 1, double 2, triple 3, sans plafond).',
+    'À 3 vies ou plus, on est KILLER : on retire des vies aux autres en touchant leur numéro, mais on en perd sur le sien. Sous 3 vies, on redevient joueur normal. Sans être killer, toucher le numéro d\'un autre te coûte ces vies et les lui donne. Sous 0 : éliminé, le dernier en vie gagne.',
+    'En jeu : une ligne par joueur (numéro, vies, KILLER), un pavé avec juste les numéros des joueurs, et ce que la dernière fléchette a fait (« T17 · GUILLAUME −3 VIES »). À la fin : classement, vies retirées et vies perdues par sa faute.',
+    'Nouveau jeu EXERCICES : les jeux de cible de l\'entraînement (Serpent, Compte à rebours, Golf, Shanghai, Moitié, Roulette, Mur de 60, Plus haut, Pile 100) à plusieurs, une volée chacun à tour de rôle, mêmes règles qu\'en solo.',
+    'Pour une course (Serpent, Compte à rebours, Pile 100), dès que quelqu\'un a fini on termine le tour, pour que tout le monde ait lancé autant de volées. Les autres jeux vont jusqu\'au bout pour chacun.',
+    'Ces parties sont dans l\'historique et dans la sauvegarde. Elles ne comptent pas dans les stats et ne partent pas encore chez tes amis.',
+  ] },
   { v: '0.33.0', date: '2026-12-09', title: 'Menu Stats, couleurs des joueurs, carte de chaleur et armurerie comparées', items: [
     'La tuile Stats de l\'Entraînement ouvre maintenant le menu Stats (Parties, Entraînement, Comparer) au lieu de t\'envoyer directement dans les stats d\'entraînement : le retour y revient bien.',
     'Dans le menu Stats, l\'ordre est Parties, Entraînement puis Comparer en dessous, chacun avec sa couleur. Dans Stats › Entraînement, Exercices est en bleu et Parties solo en cuivre : plus de confusion avec le menu d\'au-dessus.',

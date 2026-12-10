@@ -3080,3 +3080,132 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .cmp-ar.diff .cmp-av { font-weight: 800; }
 .cmp-ar.same .cmp-av { color: var(--dim); }
 .cmp-ar .cmp-mid { align-self: stretch; }
+
+/* ---------------------------------------------------------------- KILLER ET JEUX DE CIBLE À PLUSIEURS (0.34.0) */
+/* Nouvelle partie : quatre jeux sur deux lignes, liste des exercices, règles du Killer */
+.seg.two { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+.seg.two button:nth-child(2n+1) { border-left: 0; }
+.seg.two button:nth-child(n+3) { border-top: var(--rule); }
+ol.rules { margin: 0; padding-left: 1.6em; font-size: 13px; line-height: 1.5; }
+ol.rules li { margin: 0 0 4px; }
+.exlist { list-style: none; margin: 0; padding: 0; border: var(--rule); }
+.exlist li + li { border-top: var(--rule); }
+.exlist button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 6px 12px; border: 0; background: var(--bg); color: var(--fg); text-align: left; }
+.exlist button b { font-size: 14px; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.exlist button span { font-size: 11.5px; color: var(--dim); line-height: 1.35; }
+.exlist button[aria-pressed="true"] { background: var(--inv-bg); color: var(--inv-fg); }
+.exlist button[aria-pressed="true"] span { color: inherit; }
+
+/* Écran de jeu */
+.ptgame .ckhead { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px 0 14px; flex: 0 0 auto; }
+.ptwho { display: flex; align-items: center; gap: 14px; padding: 10px 14px; flex: 0 0 auto; min-width: 0; }
+.ptwho > div { min-width: 0; }
+.ptwho .nm { display: block; font-size: 24px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.ptwho span:not(.av) { display: block; margin-top: 4px; font-size: 11.5px; letter-spacing: 0.1em; color: var(--dim); }
+.ptmsg { margin: 0 14px; padding: 9px 12px; border: 1px solid var(--red); color: var(--red-text); font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; flex: 0 0 auto; overflow-wrap: anywhere; }
+.ptnums { list-style: none; margin: 8px 0 0; padding: 0 14px; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; border-top: var(--rule); }
+.ptnums li { flex: 1 0 auto; min-height: 34px; max-height: 54px; display: flex; align-items: center; gap: 10px; border-bottom: var(--rule); min-width: 0; }
+.ptnums li.on { box-shadow: inset 3px 0 0 var(--fg); padding-left: 8px; }
+.ptnums li .nm { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 14px; letter-spacing: 0.04em; text-transform: uppercase; }
+.ptnums li > b { flex: 0 0 auto; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Une ligne par joueur (Killer, jeux de cible) */
+.ptrows { list-style: none; margin: 0; padding: 0; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; border-top: var(--rule); }
+.ptrow { flex: 1 0 auto; min-height: 40px; max-height: 76px; display: grid; grid-template-columns: 52px auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 0 14px 0 12px; border-bottom: var(--rule); min-width: 0; }
+.ptrow.on { background: color-mix(in srgb, var(--fg) 8%, transparent); box-shadow: inset 5px 0 0 var(--fg); }
+.ptrow .pn { font-size: 34px; font-weight: 800; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
+.ptrow .pn .ico { width: 26px; height: 26px; }
+.ptrow .pm { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ptrow .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ptrow .nm { font-size: 15px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.ptrow .pv { text-align: right; line-height: 1.1; }
+.ptrow .pv b { display: block; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ptrow .pv b small { font-size: 0.55em; color: var(--dim); }
+.ptrow .pv > small { display: block; font-size: 9.5px; letter-spacing: 0.1em; color: var(--dim); white-space: nowrap; }
+.ptrow.out, .ptrow.fin { color: var(--dim); }
+.ptrow.out .pn, .ptrow.out .av { opacity: 0.45; }
+.ptag { flex: 0 0 auto; font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; padding: 2px 5px; background: var(--inv-bg); color: var(--inv-fg); }
+.ptag.out { background: none; color: var(--dim); box-shadow: inset 0 0 0 1px var(--dim); }
+.klives { display: flex; align-items: center; gap: 3px; min-height: 12px; }
+.klives i { width: 12px; height: 12px; background: var(--fg); }
+.klives i.e { background: none; box-shadow: inset 0 0 0 1px var(--dim); }
+.klives u { width: 1px; height: 16px; margin: 0 2px; background: var(--dim); }
+.cbtrack { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; }
+.cbtrack i { height: 10px; box-shadow: inset 0 0 0 1px var(--dim); }
+.cbtrack i.on { background: var(--fg); box-shadow: none; }
+.cbtrack i.now { box-shadow: inset 0 0 0 2px var(--fg); }
+.cbstat { font-size: 11.5px; color: var(--dim); letter-spacing: 0.06em; }
+.ptinfo { flex: 0 0 auto; margin: 8px 12px 0; padding: 8px 10px; border: 1px solid var(--fg); font-size: 12px; font-weight: 700; letter-spacing: 0.05em; line-height: 1.35; overflow-wrap: anywhere; min-height: 2.6em; display: flex; align-items: center; }
+.ptinfo.empty { border-color: var(--faint); }
+.ptgame .ckvisit { padding: 6px 12px; }
+
+/* Pavés */
+.ptpad { flex: 0 0 auto; display: grid; gap: 1px; background: var(--faint); border-top: var(--rule); border-bottom: var(--rule); }
+.ptpad.nums { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(38px, 6.4dvh); }
+.ptpad.kill { grid-template-columns: repeat(var(--c, 3), minmax(0, 1fr)); grid-auto-rows: minmax(48px, 8.4dvh); }
+.ptk { padding: 0; position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; overflow: hidden; border: 0; background: var(--bg); color: var(--fg); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ptk span { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.25; white-space: normal; text-align: center; padding: 0 4px; }
+.ptk .sw { position: absolute; top: 5px; left: 5px; width: 9px; height: 9px; }
+.ptk.taken { color: var(--faint); }
+.ptk.wide { grid-column: span 2; }
+.ptk.wide3 { grid-column: span 3; }
+.ptk.undo { flex-direction: column; gap: 2px; font-size: 9.5px; letter-spacing: 0.04em; }
+.ptk.undo small { font-size: 8.5px; }
+.ptk.undo .ico { width: 20px; height: 20px; }
+.ptk.aim { box-shadow: inset 0 0 0 2px var(--fg); }
+.ptk.pl { flex-direction: column; justify-content: center; gap: 0; padding-top: 6px; }
+.ptk.pl small { max-width: 100%; padding: 0 6px 0 18px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.2; }
+.ptk.pl b { font-size: 28px; line-height: 1.1; }
+.ptk.pl.me { box-shadow: inset 0 0 0 3px var(--fg); }
+.ptk.pl:disabled { color: var(--faint); }
+.ptk.pl:disabled .sw { opacity: 0.45; }
+.ptk:active:not(:disabled) { background: var(--fg); color: var(--bg); }
+.ptk:disabled { color: var(--faint); }
+.ptpad.armed.m2 .ptk:not(:disabled, .undo, .wide, .wide3) { box-shadow: inset 0 0 0 2px var(--fg); }
+.ptpad.armed.m3 .ptk:not(:disabled, .undo, .wide, .wide3) { background: var(--inv-bg); color: var(--inv-fg); }
+.ptgame .krow.mult { flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--faint); border-bottom: var(--rule); }
+.ptgame .krow.mult .ckk { min-height: 44px; }
+
+/* Fin et détail */
+.ptrank { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+.ptrank li { display: grid; grid-template-columns: 30px auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 64px; padding: 6px 0; border-bottom: var(--rule); }
+.ptrank .pl { font-size: 26px; font-weight: 800; text-align: center; }
+.ptrank .pm { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ptrank .nm { font-size: 15px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.ptrank .nm small { font-size: 12px; font-weight: 600; color: var(--dim); }
+.ptrank .sub { font-size: 11.5px; color: var(--dim); line-height: 1.35; overflow-wrap: anywhere; }
+.ptrank .stat { text-align: right; line-height: 1.15; min-width: 0; }
+.ptrank .stat b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ptrank .stat small { display: block; font-size: 8.5px; letter-spacing: 0.08em; color: var(--dim); }
+
+/* Écran bas (portrait) : tout doit tenir, 8 joueurs compris */
+@media (orientation: portrait) and (max-height: 760px) {
+  .ptgame .ckhead { min-height: 42px; }
+  .ptwho { padding: 6px 14px; }
+  .ptrow { min-height: 36px; gap: 8px; }
+  .ptrow .pn { font-size: 28px; }
+  .ptrow .pv b { font-size: 22px; }
+  .ptinfo { margin-top: 5px; padding: 5px 10px; min-height: 2.2em; }
+  .ptpad.nums { grid-auto-rows: minmax(34px, 6dvh); }
+  .ptpad.kill { grid-auto-rows: minmax(42px, 7.4dvh); }
+  .ptgame .krow.mult .ckk { min-height: 38px; }
+  .ptgame .ckvisit { padding: 4px 12px; }
+  .ptgame .ckd { min-height: 34px; }
+  .ptk.pl b { font-size: 24px; }
+}
+/* Paysage : le tableau à gauche, la volée et le pavé à droite (en portrait, ptmain et ptside n'existent pas : display: contents) */
+.ptmain, .ptside { display: contents; }
+@media (orientation: landscape) and (max-height: 620px) {
+  .ptgame { max-width: 1100px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 10px;
+    padding-left: max(env(safe-area-inset-left, 0px), 6px); padding-right: max(env(safe-area-inset-right, 0px), 6px); }
+  .ptgame .ckhead { grid-column: 1 / -1; min-height: 40px; }
+  .ptmain, .ptside { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .ptside .ptpad { flex: 1 1 auto; min-height: 0; }
+  .ptside .ptpad.nums { grid-auto-rows: minmax(0, 1fr); }
+  .ptside .ptpad.kill { grid-auto-rows: minmax(0, 1fr); }
+  .ptgame .ckd, .ptgame .krow.mult .ckk { min-height: 30px; }
+  .ptinfo { margin-top: 4px; padding: 3px 8px; min-height: 0; }
+  .ptgame .ckvisit { padding: 4px 0; }
+  .ptwho { padding: 4px 8px; }
+  .ptwho .av { --s: 40px !important; }
+}

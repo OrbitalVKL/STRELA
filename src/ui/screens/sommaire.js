@@ -3,7 +3,7 @@
 // qui ne durent qu'un instant, restent figées jusqu'à la prochaine touche. Tout est en mémoire (données fictives de
 // maquette.js) : la base du téléphone n'est jamais ouverte. Chargé seulement avec ?maquette (import dynamique).
 import { presetCompare } from './compare.js';
-import { store, startGame, freshUi, currentState, deletePlayer, startCricket, freshCkUi, mergeFriend } from '../store.js';
+import { store, startGame, freshUi, currentState, deletePlayer, startCricket, freshCkUi, mergeFriend, startKiller, startCible, freshPtUi } from '../store.js';
 import { resetMock, ensureExtraPlayers, givePhoto, SAMPLE_PHOTO, SAMPLE_SIZE } from '../maquette.js';
 import { openCrop, PHOTO_ERRORS } from './photo.js';
 import { polar, sectorAngle, RINGS } from '../../engine/board.js';
@@ -16,6 +16,7 @@ import { computeState } from '../../engine/x01.js';
 import { correctDart } from '../../engine/correct.js';
 import { topBar, ico } from '../dom.js';
 import { parseDart } from '../../engine/darts.js';
+import { SECTORS } from '../../engine/board.js';
 import { simulateGame, MOCK_PLAYERS, EXTRA_PLAYERS } from '../mock.js';
 import { go } from '../nav.js';
 import { dartSetRecord } from '../../engine/dartsets.js';
@@ -102,6 +103,39 @@ function setCk(players, notation, { mode = 'points', legsToWin = 1, ui = {}, pen
   store.ck.ui = { ...freshCkUi(), ...ui };
   return '#/cricket';
 }
+// 0.34.0 : Killer et jeux de cible à plusieurs, fabriqués avec les vrais moteurs (remplacent la partie en cours).
+function setPt(game, players, notation, { exercise = 'serpent', ui = {} } = {}) {
+  ensureExtraPlayers(players);
+  store.current = null;
+  store.ck = null;
+  store.pt = null;
+  store.soiree = null;
+  if (game === 'killer') startKiller({ players, shuffle: false }); else startCible({ players, exercise, shuffle: false });
+  store.pt.darts = ds(notation);
+  store.pt.validated = store.pt.darts.length;
+  store.pt.ui = { ...freshPtUi(), ...ui };
+  return `#/${game}`;
+}
+const K4 = 'S17 S3 S11 S9  S17 S17 S17  S3 S3 D3  S11 T11 S11  S9 S9 S9  T11 S3 S9  T17 S17';
+const K8 = 'S20 S19 S18 S17 S16 S15 S14 S13  S20 S20 S20  D19 S19 0  T18 0 0  S17 S17 S17  S16 D16 0  0 0 0  S14 S14 D14  T13 0 0  T19 S18';
+const KFIN = 'S17 S3 S11  S17 S17 S17  D3 D3 0  S11 0 0  T3 T3 0  S11 T17';
+const SERP = 'S20 S1 S18  S20 S5 S1  0 S20 S1  S4 S13 S6  S18 S4 0  S18 S18 S4  S10 S15';
+const GOLF = 'S1 D2 T3  0 0 S1  D1 0 0  S4 0 T5';
+const SERP_FIN = (() => {
+  const mine = SECTORS.map(x => `S${x}`);
+  const theirs = ['S20 S1 0', 'S18 0 0', '0 0 0', '0 0 0', '0 0 0', '0 0 0', '0 0 S4'];
+  const out = [];
+  for (let k = 0; k < 7; k++) out.push(mine.slice(k * 3, k * 3 + 3).join(' '), theirs[k]);
+  return out.join('  ');
+})();
+function mockPtGames() {
+  const now = Date.now();
+  return [
+    { id: 'k1', startedAt: now - 3 * 3600e3, endedAt: now - 3 * 3600e3 + 900e3, config: { game: 'killer', players: ['p1', 'p2', 'p3'] }, darts: ds(KFIN), validated: ds(KFIN).length, abandoned: false },
+    { id: 'k2', startedAt: now - 5 * 3600e3, endedAt: now - 5 * 3600e3 + 900e3, config: { game: 'cible', exercise: 'serpent', players: ['p1', 'p2'], seed: 'k2' }, darts: ds(SERP_FIN), validated: ds(SERP_FIN).length, abandoned: false },
+  ];
+}
+
 const CK2 = 'T20 S20 0  T19 S19 0  T18 D20 S17  S20 S20 S19  S16 D18 0  T17 0 S1';
 const CK4 = 'T20 S20 0  T19 S19 0  T18 D20 S17  S20 S20 S19  S16 D18 0  T17 0 S1  S25 0 0  D16 S16 0  S15 S15 S15  0 0 0  T19';
 
@@ -452,6 +486,21 @@ export const SCENES = {
   'ck-pause': () => setCk(['p1', 'p2'], CK2, { ui: { pause: true } }),
   'ck-fin': () => { setCk(['p1', 'p2', 'p3'], 'T20 T19 T18  S20 0 0  S5 0 0  T17 T16 T15  0 0 0  0 S19 0  S25 D25'); return '#/cricket/fin'; },
   'ck-accueil': () => { setCk(['p1', 'p2'], CK2); return '#/'; },
+  'killer-nouvelle': () => { store.current = null; store.ck = null; store.pt = null; store.setupDraft = { ...store.lastSetup, players: ['p1', 'p2', 'p3', 'p4'], shuffle: false, game: 'killer', confirm: false }; return '#/nouvelle'; },
+  'killer-tirage': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], 'S17 S3'),
+  'killer-tirage-relance': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], 'S17 S3 S11 S17'),
+  'killer-jeu': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4),
+  'killer-jeu-8': () => setPt('killer', ['p1', 'p2', 'p3', 'p4', 'p5', 'p7', 'p8', 'p10'], K8),
+  'killer-pause': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4, { ui: { pause: true } }),
+  'killer-fin': () => { setPt('killer', ['p1', 'p2', 'p3'], KFIN); return '#/killer/fin'; },
+  'killer-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k1'; },
+  'cible-nouvelle': () => { store.current = null; store.ck = null; store.pt = null; store.setupDraft = { ...store.lastSetup, players: ['p1', 'p2', 'p3'], shuffle: false, game: 'cible', cibleExercise: 'serpent', confirm: false }; return '#/nouvelle'; },
+  'cible-serpent': () => setPt('cible', ['p1', 'p2', 'p3'], SERP),
+  'cible-golf': () => setPt('cible', ['p1', 'p2', 'p3'], GOLF, { exercise: 'golf' }),
+  'cible-fin': () => { setPt('cible', ['p1', 'p2'], SERP_FIN); return '#/cible/fin'; },
+  'cible-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k2'; },
+  'killer-historique': () => { store.ptGames = mockPtGames(); presetHistory2({ open: [] }); presetHistory2(); return '#/historique'; },
+  'killer-accueil': () => { setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4); return '#/'; },
   'ck-detail': () => '#/cricket/partie/c2',
   'ck-historique': () => { presetHistory2({ open: [] }); presetHistory2(); return '#/historique'; },
   'ck-stats': () => { presetStats2(); presetStatsParties(); presetStatsUi({ player: 'p1', filters: {}, path: '/stats/parties', folds: ['sp-cricket'] }); return '#/stats/parties'; },
@@ -718,7 +767,7 @@ export const SCENES = {
   // Lot 8 du 23/11 : modes, première ouverture, tutoriel, installer, réglages refondus, mise à jour.
   'accueil-entrainement': () => { store.settings.modes = { train: true, soiree: false }; return '#/'; },
   'accueil-deux-modes': () => { store.settings.modes = { train: true, soiree: true }; return '#/'; },
-  'premiere-ouverture': () => { store.players = []; store.games = []; store.ckGames = []; store.trainings = []; store.current = null; store.lastSetup = null; return '#/'; },
+  'premiere-ouverture': () => { store.players = []; store.games = []; store.ckGames = []; store.ptGames = []; store.pt = null; store.trainings = []; store.current = null; store.lastSetup = null; return '#/'; },
   'mise-en-place-a-finir': () => { store.settings.setup = { started: true, step: 'avatar' }; store.settings.modes = { train: true, soiree: false }; return '#/'; },
   'bienvenue-modes': () => { store.players = []; store.games = []; store.trainings = []; return '#/bienvenue/modes'; },
   'bienvenue-nom': () => '#/bienvenue/nom',
@@ -990,6 +1039,21 @@ export function sommaire() {
       ${L('ck-pause', '★ Cricket : pause')}
       ${L('ck-fin', '★ Cricket : fin de partie')}
       ${L('ck-accueil', '★ Cricket : REPRENDRE à l\'accueil')}
+      ${L('killer-nouvelle', '★ Killer : nouvelle partie', '0.34.0')}
+      ${L('killer-tirage', '★ Killer : tirage des numéros')}
+      ${L('killer-tirage-relance', '★ Killer : tirage, relance')}
+      ${L('killer-jeu', '★ Killer : le jeu', '4 joueurs')}
+      ${L('killer-jeu-8', '★ Killer : le jeu à 8')}
+      ${L('killer-pause', '★ Killer : pause')}
+      ${L('killer-fin', '★ Killer : fin de partie')}
+      ${L('killer-detail', '★ Killer : détail d\'une partie', 'historique')}
+      ${L('killer-historique', '★ Historique avec Killer et jeu de cible')}
+      ${L('killer-accueil', '★ Killer : REPRENDRE à l\'accueil')}
+      ${L('cible-nouvelle', '★ Exercices : nouvelle partie')}
+      ${L('cible-serpent', '★ Exercices : serpent à 3')}
+      ${L('cible-golf', '★ Exercices : golf à 3')}
+      ${L('cible-fin', '★ Exercices : fin de partie')}
+      ${L('cible-detail', '★ Exercices : détail d\'une partie', 'historique')}
       ${L('ck-detail', '★ Cricket : détail d\'une partie', 'historique')}
       ${L('ck-historique', '★ Historique avec Cricket')}
       ${L('ck-stats', '★ Stats : Cricket', 'MPR')}

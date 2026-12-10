@@ -42,6 +42,7 @@ import { actions as drinkActions } from './drinks.js';
 import { weeklyAutoBackup } from './autobackup.js';
 import { honourScreen, badgeSheetHtml, closeBadgeSheet, actions as honourActions } from './honours.js';
 import { cricketScreen, cricketEnd, cricketDetail, cricketTurnFx, actions as cricketActions } from './screens/cricket.js';
+import { killerScreen, cibleScreen, partyEnd, partyDetail, actions as partyActions } from './screens/party.js'; // 0.34.0
 import { trainSortScreen, actions as trainSortActions } from './screens/trainsort.js';
 import { trainingHub, trainingScreen, trainingEnd, trainingDetail, mountTraining, actions as trainingActions, inputs as trainingInputs } from './screens/training.js';
 import { actions as trainExportActions } from './trainexport.js';
@@ -85,6 +86,11 @@ const ROUTES = [
   [/^\/cricket$/, cricketScreen],
   [/^\/cricket\/fin$/, cricketEnd],
   [/^\/cricket\/partie\/(.+)$/, cricketDetail],
+  [/^\/killer$/, killerScreen], // 0.34.0 : Killer et jeux de cible à plusieurs
+  [/^\/killer\/fin$/, partyEnd],
+  [/^\/cible$/, cibleScreen],
+  [/^\/cible\/fin$/, partyEnd],
+  [/^\/partie-jeu\/(.+)$/, partyDetail],
   [/^\/nouveautes$/, changelogScreen],
   [/^\/reglages$/, settings2Screen],
   [/^\/recadrage$/, cropScreen],
@@ -123,7 +129,7 @@ const ACTIONS = {
   ...profileActions,
   ...playerActions, ...newGameActions, ...gameActions, ...resultActions,
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
-  ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions,
+  ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions, ...partyActions,
   ...trainingActions, ...trainSortActions, ...trainExportActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
   ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions, ...compareActions, ...statsEntrainementActions, ...sessionActions,
 };
@@ -238,7 +244,7 @@ function draw() {
   if (path === '/recadrage') mountCrop();
   if (path === '/entrainement/jeu') mountTraining(); // lot 8 : saisie au doigt sur la cible (paysage)
   app.querySelector('[data-reveal]')?.scrollIntoView({ block: 'center' });
-  keepAwake(path === '/jeu' || path === '/manche' || path === '/cricket' || path === '/entrainement/jeu'); // écran allumé pendant la partie (et l'entraînement), relâché en la quittant
+  keepAwake(path === '/jeu' || path === '/manche' || path === '/cricket' || path === '/killer' || path === '/cible' || path === '/entrainement/jeu'); // écran allumé pendant la partie (et l'entraînement), relâché en la quittant
   document.title = path === '/jeu' ? 'STRELA · partie' : path === '/entrainement/jeu' ? 'STRELA · entraînement' : 'STRELA';
   nativeBackHandled(backHandled(app)); // APK : retour prédictif (lot 6)
   autoUpdateCheck(path);
@@ -248,7 +254,7 @@ function draw() {
 // Recherche automatique de mise à jour (lot 6, APK « github ») : une fois par lancement, au premier écran hors partie,
 // si le réglage le permet ; la coquille n'interroge GitHub qu'une fois par 24 h au plus (sinon, état gardé).
 let autoChecked = false;
-const IN_GAME = new Set(['/jeu', '/manche', '/fin', '/recadrage', '/cricket', '/cricket/fin', '/entrainement/jeu', '/entrainement/fin']);
+const IN_GAME = new Set(['/jeu', '/manche', '/fin', '/recadrage', '/cricket', '/cricket/fin', '/killer', '/killer/fin', '/cible', '/cible/fin', '/entrainement/jeu', '/entrainement/fin']);
 function autoUpdateCheck(path) {
   if (!weeklyChecked && !store.maquette && !IN_GAME.has(path)) { weeklyChecked = true; weeklyAutoBackup(); } // lot 9
   if (autoChecked || store.maquette || !hasUpdater() || IN_GAME.has(path)) return;
@@ -435,6 +441,8 @@ window.__strelaGames = () => {
   return { games: [...store.games, ...store.ckGames].map(g), friendGames: store.friendGames.map(g),
     trainings: store.trainings.map(r => ({ id: r.id, owner: r.owner || null, player: r.player })), friendTrainings: store.friendTrainings.map(r => ({ id: r.id, owner: r.owner || null, player: r.player })) };
 };
+// 0.34.0 (tests) : Killer et jeux de cible, rangés à part de toutes les autres parties.
+window.__strelaPt = () => ({ games: store.ptGames.map(x => ({ id: x.id, game: x.config.game, players: x.config.players, darts: x.darts.length, abandoned: !!x.abandoned })), current: store.pt ? { id: store.pt.id, game: store.pt.config.game, darts: store.pt.darts.length } : null });
 document.body.dataset.ready = '1';
 
 // Service worker « réseau d'abord » : appli installable, toujours la dernière version quand le réseau répond.
