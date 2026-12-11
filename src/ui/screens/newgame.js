@@ -2,12 +2,17 @@
 // sortie simple ou double, manches à gagner. Les derniers réglages sont repris. LANCER bien visible.
 // Lot 10 : jeu X01 ou Cricket (mode avec points, sans points, cut-throat) ; le Cricket n'a ni score de départ, ni
 // sortie, ni handicap, ni défis, ni « jusqu'au bout ».
-import { store, activePlayers, playerById, startGame, currentState, startCricket, ckState } from '../store.js';
+// 0.34.0 : deux jeux de plus, KILLER (2 joueurs au moins, règles fixes) et EXERCICES (les jeux de cible de l'entraînement,
+// joués à plusieurs, une volée chacun) ; ni l'un ni l'autre n'a de départ, de sortie, de handicap ni de défis.
+import { store, activePlayers, playerById, startGame, currentState, startCricket, ckState, startKiller, startCible, ptState } from '../store.js';
 import { rulesText } from './cricket.js';
 import { esc, ico, topBar } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { START_SCORES, MAX_PLAYERS, nextStart } from '../../engine/x01.js';
 import { go, refresh } from '../nav.js';
+import { CIBLE_GAMES } from '../../engine/cible.js';
+import { EXERCISES } from '../../engine/training.js';
+import { KILLER_RULES } from './party.js';
 
 function draft() {
   if (store.setupDraft) return store.setupDraft;
@@ -17,7 +22,8 @@ function draft() {
   const base = store.soiree
     ? [...last.players.filter(id => store.soiree.players.includes(id)), ...store.soiree.players.filter(id => !last.players.includes(id))]
     : last.players;
-  store.setupDraft = { ...last, players: base.filter(id => active.has(id)), confirm: false };
+  const legs = Number.isInteger(last.legsToWin) && last.legsToWin >= 1 ? last.legsToWin : 1; // lastSetup abîmé : 1 manche
+  store.setupDraft = { ...last, legsToWin: legs, players: base.filter(id => active.has(id)), confirm: false };
   return store.setupDraft;
 }
 
@@ -52,20 +58,23 @@ export function newGame() {
       : '<p class="note">Tous les joueurs sont dans la partie.</p>';
 
   const legs = d.legsToWin;
-  const ok = d.players.length > 0;
+  const kl = d.game === 'killer';
+  const cb = d.game === 'cible';
+  const exercise = CIBLE_GAMES.includes(d.cibleExercise) ? d.cibleExercise : 'serpent';
+  const ok = d.players.length >= (kl ? 2 : 1);
   // Partie en cours : LANCER l'abandonne (elle reste dans l'historique), après une vraie confirmation (lot 3).
   const busy = gameBusy();
   if (!busy) d.confirm = false;
   const ck = d.game === 'cricket';
   const busyNote = busy
-    ? `<div class="busy" role="note"><span class="small">Une partie est en cours.</span><a class="btn ghost" href="${store.ck ? '#/cricket' : '#/jeu'}">REPRENDRE</a></div>`
+    ? `<div class="busy" role="note"><span class="small">Une partie est en cours.</span><a class="btn ghost" href="${store.ck ? '#/cricket' : store.pt ? `#/${store.pt.config.game}` : '#/jeu'}">REPRENDRE</a></div>`
     : '';
   const launch = d.confirm
     ? `<div class="confirm" role="alertdialog" aria-label="Abandonner la partie en cours ?"><p class="alert-h">ABANDONNER LA PARTIE EN COURS ?</p>
         <p class="small">Elle restera dans l'historique, marquée « abandonnée », et la nouvelle partie commencera.</p>
         <div class="btns two"><button type="button" class="btn" data-act="launch-no">NON</button><button type="button" class="btn alert" data-act="launch-yes">ABANDONNER</button></div></div>`
     : `<button type="button" class="btn primary big" data-act="launch" ${ok ? '' : 'disabled'}>
-      ${ok ? `LANCER <small>${ck ? 'CRICKET' : hc && d.players.some(id => startOf(id) !== d.startScore) ? 'HANDICAP' : d.startScore} · ${d.players.length === 1 ? 'SOLO' : `${d.players.length} JOUEURS`}</small>` : 'CHOISIR LES JOUEURS'}</button>`;
+      ${ok ? `LANCER <small>${kl ? 'KILLER' : cb ? esc(EXERCISES[exercise].name.toUpperCase()) : ck ? 'CRICKET' : hc && d.players.some(id => startOf(id) !== d.startScore) ? 'HANDICAP' : d.startScore} · ${d.players.length === 1 ? 'SOLO' : `${d.players.length} JOUEURS`}</small>` : kl && d.players.length ? '2 JOUEURS AU MOINS' : 'CHOISIR LES JOUEURS'}</button>`;
   const mode = d.ckMode || 'points';
   const legsHtml = `<div class="sec">Manches à gagner</div>
       <div class="stepper"><button type="button" data-act="legs" data-arg="-1" ${legs <= 1 ? 'disabled' : ''} aria-label="Moins">−</button>
@@ -73,7 +82,12 @@ export function newGame() {
         <button type="button" data-act="legs" data-arg="1" ${legs >= 9 ? 'disabled' : ''} aria-label="Plus">+</button></div>
       <p class="note">Le premier à lancer change à chaque manche.</p>`;
   const gameSeg = `<div class="sec">Jeu</div>
-      <div class="seg">${seg('game', 'x01', '101 à 701', ck ? 'cricket' : 'x01')}${seg('game', 'cricket', 'Cricket', ck ? 'cricket' : 'x01')}</div>`;
+      <div class="seg two">${seg('game', 'x01', '101 à 701', d.game || 'x01')}${seg('game', 'cricket', 'Cricket', d.game || 'x01')}${seg('game', 'killer', 'Killer', d.game || 'x01')}${seg('game', 'cible', 'Exercices', d.game || 'x01')}</div>`;
+  const exList = `<div class="sec">Exercice</div>
+      <ul class="exlist">${CIBLE_GAMES.map(k => `<li><button type="button" data-act="cible-ex" data-arg="${k}" aria-pressed="${k === exercise}"><b>${esc(EXERCISES[k].name.toUpperCase())}</b><span>${esc(EXERCISES[k].short)}</span></button></li>`).join('')}</ul>
+      <p class="note">Une volée chacun, à tour de rôle, mêmes règles qu'à l'entraînement.</p>`;
+  const rulesKiller = `<div class="sec">Règles du Killer</div>
+      <ol class="rules">${KILLER_RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ol>`;
   return `<div class="screen has-dock">${topBar('Nouvelle partie', '#/')}
     <div class="pad">
       ${busyNote}
@@ -84,7 +98,7 @@ export function newGame() {
       ${pool.length || !activePlayers().length ? `<div class="sec">${chosen.length ? 'Ajouter' : 'Joueurs'}</div>${poolHtml}` : ''}
       ${full ? '<p class="note">8 joueurs au plus.</p>' : ''}
       ${gameSeg}
-      ${ck ? `<div class="sec">Règles</div>
+      ${kl ? rulesKiller : cb ? exList : ck ? `<div class="sec">Règles</div>
       <div class="seg">${seg('ckmode', 'points', 'Avec points', mode)}${seg('ckmode', 'sans', 'Sans points', mode)}${seg('ckmode', 'cutthroat', 'Cut-throat', mode)}</div>
       <p class="note">${rulesText(mode)}</p>
       ${legsHtml}` : `<div class="sec">Départ</div>
@@ -124,12 +138,13 @@ export const actions = {
   out(v) { draft().outMode = v; refresh(); },
   shuffle(v) { draft().shuffle = v === 'oui'; refresh(); },
   playon(v) { draft().playOn = v === 'oui'; refresh(); },
-  legs(delta) { const d = draft(); d.legsToWin = Math.min(9, Math.max(1, d.legsToWin + Number(delta))); refresh(); },
-  game(v) { draft().game = v === 'cricket' ? 'cricket' : 'x01'; refresh(); },
+  legs(delta) { const d = draft(); d.legsToWin = Math.min(9, Math.max(1, (Number(d.legsToWin) || 1) + Number(delta))); refresh(); },
+  game(v) { draft().game = ['cricket', 'killer', 'cible'].includes(v) ? v : 'x01'; refresh(); },
+  'cible-ex'(v) { if (CIBLE_GAMES.includes(v)) draft().cibleExercise = v; refresh(); },
   ckmode(v) { draft().ckMode = v; refresh(); },
   launch() {
     const d = draft();
-    if (!d.players.length) return;
+    if (d.players.length < (d.game === 'killer' ? 2 : 1)) return;
     if (gameBusy()) { d.confirm = true; refresh(); return; }
     launch(d);
   },
@@ -142,12 +157,16 @@ function gameBusy() {
   const cur = currentState();
   if (cur && cur.status === 'playing' && store.current.darts.length) return true;
   const ck = ckState();
-  return !!(ck && ck.status === 'playing' && store.ck.darts.length);
+  if (ck && ck.status === 'playing' && store.ck.darts.length) return true;
+  const pt = ptState();
+  return !!(pt && pt.status === 'playing' && store.pt.darts.length);
 }
 
 function launch(d) {
   // Une partie en cours non finie est d'abord rangée, abandonnée.
   if (d.game === 'cricket') { startCricket({ players: d.players, ckMode: d.ckMode || 'points', legsToWin: d.legsToWin, shuffle: d.shuffle }); store.setupDraft = null; go('#/cricket'); return; }
+  if (d.game === 'killer') { startKiller({ players: d.players, shuffle: d.shuffle }); store.setupDraft = null; go('#/killer'); return; }
+  if (d.game === 'cible') { startCible({ players: d.players, exercise: CIBLE_GAMES.includes(d.cibleExercise) ? d.cibleExercise : 'serpent', shuffle: d.shuffle }); store.setupDraft = null; go('#/cible'); return; }
   startGame(d);
   store.setupDraft = null;
   go('#/jeu');

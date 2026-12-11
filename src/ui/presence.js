@@ -23,7 +23,7 @@ const shown = () => store.settings.presence !== false;
 /** Mon état : 'jeu' pendant une partie ou une séance (à l'écran de jeu), sinon 'app'. */
 export function myPresence() {
   const h = (typeof location !== 'undefined' && location.hash) || '';
-  if ((store.current || store.ck) && /^#\/(jeu|manche|cricket)$/.test(h)) return 'jeu';
+  if ((store.current || store.ck || store.pt) && /^#\/(jeu|manche|cricket|killer|cible)$/.test(h)) return 'jeu';
   if (store.tr && h === '#/entrainement/jeu') return 'jeu';
   return 'app';
 }

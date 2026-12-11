@@ -17,6 +17,9 @@ export const CLOSERS = [
   'ck-abandon-no',    // confirmations du menu pause du Cricket (lot 10)
   'resume',           // menu pause
   'ck-resume',        // menu pause du Cricket
+  'ptd-del-no',       // détail d'une partie Killer / cible : confirmation de suppression
+  'pt-abandon-no',    // 0.34.0 : confirmations du menu pause du Killer et des jeux de cible
+  'pt-resume',        // 0.34.0 : menu pause du Killer et des jeux de cible
   'drinks-close',     // panneau des verres (lot 7.6)
   'soiree-end-no',    // terminer la soirée (lot 7.6)
   'sess-end-no',      // terminer depuis le bandeau « séance en cours » (0.27.4)
@@ -50,6 +53,7 @@ export function handleBack(actions, go, root = document.getElementById('app')) {
     if (el && actions[act]) { actions[act](el.dataset.arg, el, null); return true; }
   }
   if (path === '/jeu') { if (actions.pause) actions.pause(); return true; }
+  if (path === '/killer' || path === '/cible') { if (actions['pt-pause']) actions['pt-pause'](); return true; }
   if (path === '/cricket') { if (actions['ck-pause']) actions['ck-pause'](); return true; }
   if (path === '/entrainement/jeu') { if (actions['tr-pause']) actions['tr-pause'](); return true; }
   const up = root.querySelector('header.top a.back');

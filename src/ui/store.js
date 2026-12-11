@@ -18,6 +18,7 @@ import { dartSetRecord, armoryRecord } from '../engine/dartsets.js';
 import { makeBackup, importPlan } from '../data/backup.js';
 import { bac, drinkTimes, drinkTime, drinkAt, isPint, unitsOf, drinkTally, PINT_L } from '../engine/alcohol.js';
 import { computeCricket, isCricket } from '../engine/cricket.js';
+import { isParty, partyState } from '../engine/party.js';
 import { rewireGame, rewireTraining } from '../engine/merge.js';
 import { shouldClose, closeAt } from '../engine/autoclose.js';
 import { cricketBySoiree } from '../engine/soiree.js';
@@ -31,6 +32,9 @@ export const store = {
   // Cricket). Une seule partie en cours en tout : lancer l'un range l'autre (abandonnée si pas finie).
   ckGames: [],       // parties de Cricket closes
   ck: null,          // partie de Cricket en cours { id, config, darts, startedAt, validated, ui }
+  // 0.34.0 : Killer et jeux de cible à plusieurs, rangés à part de la même façon (jamais dans games, ckGames, friendGames ni les stats).
+  ptGames: [],       // parties de Killer et de cible closes
+  pt: null,          // partie de Killer ou de cible en cours { id, config, darts, startedAt, validated, ui }
   lastSetup: null,   // derniers réglages de « Nouvelle partie »
   // Lot 8 : entraînement solo (à part des parties : rien du code X01 ni du Cricket ne le voit).
   trainings: [],     // séances closes, la plus récente d'abord
@@ -116,6 +120,8 @@ export function resaveAll() {
     ...(store.current ? [{ store: 'games', put: currentRecord(store.current) }] : []),
     ...store.ckGames.map(g => ({ store: 'games', put: g })),
     ...(store.ck ? [{ store: 'games', put: currentRecord(store.ck) }] : []),
+    ...store.ptGames.map(g => ({ store: 'games', put: g })),
+    ...(store.pt ? [{ store: 'games', put: currentRecord(store.pt) }] : []),
     { store: 'settings', key: 'display', put: { ...store.settings } },
     ...(store.lastSetup ? [{ store: 'settings', key: 'lastSetup', put: store.lastSetup }] : []),
     // 0.27.4 : une clé « soiree » ou « autoclose » devenue vide est retirée (sinon la copie de la base garderait des verres déjà rangés dans les parties).
@@ -133,7 +139,7 @@ export function resaveAll() {
 }
 
 /** La base peut-elle relire cette partie ? (une partie illisible est gardée dans la base, pas affichée) */
-const readable = g => { try { if (isCricket(g)) computeCricket(g.config, g.darts); else computeState(g.config, g.darts); return true; } catch (e) { return false; } };
+const readable = g => { try { if (isParty(g)) partyState(g.config, g.darts); else if (isCricket(g)) computeCricket(g.config, g.darts); else computeState(g.config, g.darts); return true; } catch (e) { return false; } };
 
 /** Une séance d'entraînement lisible, ou null (une séance illisible est gardée dans la base, pas affichée). */
 const trOk = r => { const x = trainingRecord(r); if (!x) return null; try { trainingState(x, x.darts); return x; } catch (e) { return null; } };
@@ -145,12 +151,14 @@ const trOk = r => { const x = trainingRecord(r); if (!x) return null; try { trai
 function adoptSessions(data) {
   const games = data.games.filter(readable);
   store.db.unreadable = data.games.length - games.length;
-  store.games = games.filter(g => !isCricket(g));
+  store.games = games.filter(g => !isCricket(g) && !isParty(g));
   store.ckGames = games.filter(isCricket);
+  store.ptGames = games.filter(isParty);
   const cur = data.current && readable(data.current) ? data.current : null;
   const keep = (old, id) => (old && old.id === id ? old.ui : null);
-  store.current = cur && !isCricket(cur) ? { ...cur, ui: keep(store.current, cur.id) || freshUi() } : null;
+  store.current = cur && !isCricket(cur) && !isParty(cur) ? { ...cur, ui: keep(store.current, cur.id) || freshUi() } : null;
   store.ck = cur && isCricket(cur) ? { ...cur, ui: keep(store.ck, cur.id) || freshCkUi() } : null;
+  store.pt = cur && isParty(cur) ? { ...cur, ui: keep(store.pt, cur.id) || freshPtUi() } : null;
   store.soiree = soireeRecord(data.settings.soiree);
   store.autoNotices = cleanNotices(data.settings.autoclose); // 0.27.4 : avis de clôture automatique
   store.trainings = (data.trainings || []).map(trOk).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
@@ -276,6 +284,7 @@ export function adoptOnlineGame(rec, online) {
   if (!same) {
     if (store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
     if (store.ck) archiveCk(ckState().status !== 'finished');
+    if (store.pt) archivePt(ptState().status !== 'finished');
   }
   const g = { id: rec.id, config: rec.config, darts: rec.darts.map(d => ({ segment: d.segment, multiplier: d.multiplier })), startedAt: rec.startedAt,
     validated: rec.validated, online, ui: same ? old.ui : (ck ? freshCkUi() : freshUi()) };
@@ -448,6 +457,7 @@ export function applyReceived(items) {
       ops.push({ store: 'trainings', put: rec });
     } else {
       const rec = closedRecord(it.rec, it.rec.abandoned, it.rec.endedAt ?? it.rec.startedAt);
+      if (isParty(rec)) { skip(it, 'jeu non partagé'); continue; }
       if (!readable(rec)) { skip(it, 'illisible'); continue; }
       const list = isCricket(rec) ? 'ckGames' : 'games';
       const local = [...store.games, ...store.ckGames, ...store.friendGames].find(x => x.id === rec.id);
@@ -479,7 +489,8 @@ function rewirePlayer(from, to) {
   const fixList = list => list.map(g => { const n = rewireGame(g, from, to); if (n && n !== g) { out.games.push(g.id); ops.push({ store: 'games', put: n.ui ? currentRecord(n) : n }); return n; } return g; });
   store.games = fixList(store.games);
   store.ckGames = fixList(store.ckGames);
-  for (const k of ['current', 'ck']) {
+  store.ptGames = fixList(store.ptGames);
+  for (const k of ['current', 'ck', 'pt']) {
     const g = store[k];
     const n = g && rewireGame(g, from, to);
     if (n && n !== g) { store[k] = n; out.games.push(g.id); ops.push({ store: 'games', put: currentRecord(n) }); }
@@ -541,6 +552,7 @@ export function undoMergeFriend(m) {
   const fix = list => list.map(g => { if (!games.has(g.id)) return g; const n = rewireGame(g, L.id, friend.id); if (n && n !== g) { ops.push({ store: 'games', put: n }); return n; } return g; });
   store.games = fix(store.games);
   store.ckGames = fix(store.ckGames);
+  store.ptGames = fix(store.ptGames);
   store.friendGames = fix(store.friendGames);
   const fixTr = list => list.map(r => { if (!trs.has(r.id)) return r; const n = rewireTraining(r, L.id, friend.id); ops.push({ store: 'trainings', put: trainingRecord(n) }); return n; });
   store.trainings = fixTr(store.trainings);
@@ -1073,6 +1085,7 @@ export function playerBac(id, now = Date.now()) {
 export function startGame(setup) {
   if (store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
   if (store.ck) archiveCk(ckState().status !== 'finished'); // lot 10 : une seule partie en cours
+  if (store.pt) archivePt(ptState().status !== 'finished');
   // Lot 7 : ordre tiré au sort au lancement (`shuffle`) et jouer jusqu'au bout (`playOn`, 3 joueurs ou plus). Les derniers
   // réglages gardent l'ordre choisi ; seule la partie prend l'ordre tiré. Rien à migrer : réglages absents = valeurs par
   // défaut (tirage OUI, jusqu'au bout NON).
@@ -1088,7 +1101,7 @@ export function startGame(setup) {
     // REVANCHE (ni l'un ni l'autre donné) garde les préférences d'avant
     shuffle: setup.shuffle ?? store.lastSetup?.shuffle ?? true, playOn: setup.playOn ?? store.lastSetup?.playOn ?? false,
     handicap: setup.handicap ?? store.lastSetup?.handicap ?? false, starts: { ...(setup.starts ?? store.lastSetup?.starts ?? {}) },
-    defis: setup.defis ?? store.lastSetup?.defis ?? 'non', game: 'x01', ckMode: store.lastSetup?.ckMode ?? 'points' };
+    defis: setup.defis ?? store.lastSetup?.defis ?? 'non', game: 'x01', ckMode: store.lastSetup?.ckMode ?? 'points', ...(store.lastSetup?.cibleExercise ? { cibleExercise: store.lastSetup.cibleExercise } : {}) };
   store.current = { id: newId('g'), config, darts: [], startedAt: Date.now(), validated: 0, ui: freshUi() };
   // Lot 7.6 : l'ordre tiré est noté dans la partie, pour que la REVANCHE tire de nouveau au sort.
   if (setup.shuffle && players.length > 1) store.current.shuffled = true;
@@ -1132,6 +1145,7 @@ export function legEndPending() {
 /** Où reprendre la partie en cours : jeu, fin de manche (pas encore validée) ou fin de partie. */
 export function resumeRoute() {
   if (store.ck) return ckState().status === 'finished' ? '#/cricket/fin' : '#/cricket';
+  if (store.pt) return `#/${store.pt.config.game}${ptState().status === 'finished' ? '/fin' : ''}`;
   const s = currentState();
   if (!s) return '#/';
   if (s.status === STATUS.FINISHED) return '#/fin';
@@ -1194,14 +1208,16 @@ export function deleteGames(ids) {
   // Lot 10 : une partie reçue d'un ami (owner) ne se supprime pas ici ; les miennes, déjà parties en ligne, sont
   // notées pour disparaître aussi chez les amis (étape 4).
   const owned = new Set([...store.games, ...store.ckGames].filter(g => g.owner).map(g => g.id));
+  const ptBefore = store.ptGames.length;
   const gone = new Set(ids.filter(id => !owned.has(id)));
   noteDeleted([...gone]);
   const before = store.games.length;
   const ckBefore = store.ckGames.length;
   store.games = store.games.filter(g => !gone.has(g.id));
   store.ckGames = store.ckGames.filter(g => !gone.has(g.id));
+  store.ptGames = store.ptGames.filter(g => !gone.has(g.id));
   write(gameDeletionOps([...gone]));
-  return before - store.games.length + ckBefore - store.ckGames.length;
+  return before - store.games.length + ckBefore - store.ckGames.length + ptBefore - store.ptGames.length;
 }
 
 /** Supprime la partie en cours (partie d'essai) : elle n'entre pas dans l'historique. */
@@ -1217,7 +1233,7 @@ export function deleteCurrent() {
 /** Sauvegarde complète de ce qui est sur le téléphone (src/data/backup.js). */
 export function exportBackup(app) {
   const display = { ...store.settings };
-  const b = makeBackup({ players: store.players, games: [...store.games, ...store.ckGames], current: store.current || store.ck, display, lastSetup: store.lastSetup,
+  const b = makeBackup({ players: store.players, games: [...store.games, ...store.ckGames, ...store.ptGames], current: store.current || store.ck || store.pt, display, lastSetup: store.lastSetup,
     trainings: store.trainings, training: store.tr, dartSets: store.dartSets, soiree: store.soiree, trSetup: store.trSetup, armory: store.armory },
   { app, dbVersion: store.db.version });
   // Lot 9.5 (B) : journal de débogage joint si la case est cochée (texte ; ignoré à l'import).
@@ -1229,7 +1245,7 @@ export function exportBackup(app) {
  * Importe une sauvegarde vérifiée (parseBackup) : 'replace' (tout remplacer) ou 'merge' (ajouter ce qui manque).
  * Une seule transaction ; l'état en mémoire suit. Renvoie les chiffres de l'import.
  */
-const localData = () => ({ players: store.players, games: [...store.games, ...store.ckGames], current: store.current || store.ck, display: { ...store.settings }, lastSetup: store.lastSetup,
+const localData = () => ({ players: store.players, games: [...store.games, ...store.ckGames, ...store.ptGames], current: store.current || store.ck || store.pt, display: { ...store.settings }, lastSetup: store.lastSetup,
   trainings: store.trainings, training: store.tr, dartSets: store.dartSets, armory: store.armory });
 
 /** Chiffres d'un import avant de le faire (texte des confirmations). */
@@ -1239,13 +1255,15 @@ export function applyImport(backup, mode) {
   const local = localData();
   const plan = importPlan(local, backup, mode);
   store.players = plan.state.players.map(p => ({ ...p }));
-  store.games = plan.state.games.filter(g => !isCricket(g));
+  store.games = plan.state.games.filter(g => !isCricket(g) && !isParty(g));
   store.ckGames = plan.state.games.filter(isCricket);
+  store.ptGames = plan.state.games.filter(isParty);
   const cur = plan.state.current
-    ? (plan.state.current === local.current ? local.current : { ...plan.state.current, ui: isCricket(plan.state.current) ? freshCkUi() : freshUi() })
+    ? (plan.state.current === local.current ? local.current : { ...plan.state.current, ui: isCricket(plan.state.current) ? freshCkUi() : isParty(plan.state.current) ? freshPtUi() : freshUi() })
     : null;
-  store.current = cur && !isCricket(cur) ? cur : null;
+  store.current = cur && !isCricket(cur) && !isParty(cur) ? cur : null;
   store.ck = cur && isCricket(cur) ? cur : null;
+  store.pt = cur && isParty(cur) ? cur : null;
   store.lastSetup = plan.state.lastSetup || null;
   store.setupDraft = null;
   store.draft = null;
@@ -1271,18 +1289,19 @@ export function applyImport(backup, mode) {
 
 // ------------------------------------------------------------------ suppression d'un joueur
 /** Le joueur est-il dans la partie en cours ? (il ne peut alors pas être supprimé) */
-export const inCurrentGame = id => !!((store.current && store.current.config.players.includes(id)) || (store.ck && store.ck.config.players.includes(id)));
+export const inCurrentGame = id => !!((store.current && store.current.config.players.includes(id)) || (store.ck && store.ck.config.players.includes(id)) || (store.pt && store.pt.config.players.includes(id)));
 
 /** Parties gardées (anonymisées) et effacées si l'on supprime ce joueur. */
-export const deletionPreview = id => deletionImpact([...store.games, ...store.ckGames], id);
+export const deletionPreview = id => deletionImpact([...store.games, ...store.ckGames, ...store.ptGames], id);
 
 /** Supprime un joueur (fiche, stats) ; ses parties avec d'autres restent, anonymisées. Une seule transaction. */
 export function deletePlayer(id) {
   if (inCurrentGame(id)) return false;
-  const r = removePlayer(store.players, [...store.games, ...store.ckGames], id);
+  const r = removePlayer(store.players, [...store.games, ...store.ckGames, ...store.ptGames], id);
   store.players = r.players;
-  store.games = r.games.filter(g => !isCricket(g));
+  store.games = r.games.filter(g => !isCricket(g) && !isParty(g));
   store.ckGames = r.games.filter(isCricket);
+  store.ptGames = r.games.filter(isParty);
   if (store.lastSetup) store.lastSetup = { ...store.lastSetup, players: store.lastSetup.players.filter(p => p !== id) };
   if (store.setupDraft) store.setupDraft.players = store.setupDraft.players.filter(p => p !== id);
   write(deletionOps(id, r, store.lastSetup));
@@ -1352,6 +1371,7 @@ export function saveCk() {
 export function startCricket(setup) {
   if (store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
   if (store.ck) archiveCk(ckState().status !== 'finished');
+  if (store.pt) archivePt(ptState().status !== 'finished');
   const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
   const mode = ['points', 'sans', 'cutthroat'].includes(setup.ckMode) ? setup.ckMode : 'points';
   const config = { game: 'cricket', players, mode, legsToWin: setup.legsToWin || 1 };
@@ -1385,6 +1405,77 @@ export function deleteCk() {
   if (!g) return;
   store.ck = null;
   noteDeleted([g.id]); // 0.26.0 : déjà envoyée si elle a été finie (puis rouverte par ANNULER)
+  write(gameDeletionOps([g.id]));
+}
+
+// ------------------------------------------------------------------ Killer et jeux de cible à plusieurs (0.34.0)
+// Même fonctionnement que le Cricket, rangés dans store.pt / store.ptGames. Pas de synchronisation avec les amis, pas de
+// soirée, pas de stats : rien d'autre du code ne lit ces deux listes. Jamais clos automatiquement (reste reprenable).
+/** État d'affichage d'une partie de Killer ou de cible (non enregistré) : multiplicateur armé, menu pause. */
+export const freshPtUi = () => ({ mult: 1, pause: false, confirm: false });
+
+export const ptState = () => (store.pt ? partyState(store.pt.config, store.pt.darts) : null);
+
+/** Enregistre la partie de Killer / cible en cours (à chaque fléchette et à chaque ANNULER). */
+export function savePt() {
+  if (!store.pt) return;
+  let done = false;
+  try { done = ptState().status === 'finished'; } catch (e) { /* */ }
+  stampFinish(store.pt, done);
+  write([{ store: 'games', put: currentRecord(store.pt) }]);
+}
+
+/** Range ce qui est en cours (X01, Cricket, Killer / cible) avant de lancer une autre partie. */
+function archiveOthers(except) {
+  if (except !== 'x01' && store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
+  if (except !== 'ck' && store.ck) archiveCk(ckState().status !== 'finished');
+  if (store.pt) archivePt(ptState().status !== 'finished');
+}
+
+function startParty(config, setup, extra) {
+  archiveOthers('pt');
+  store.lastSetup = { ...(store.lastSetup || { startScore: 501, outMode: 'double' }), players: [...setup.players],
+    legsToWin: store.lastSetup?.legsToWin ?? 1,
+    shuffle: setup.shuffle ?? store.lastSetup?.shuffle ?? true, ...extra };
+  const id = newId('g');
+  store.pt = { id, config: typeof config === 'function' ? config(id) : config, darts: [], startedAt: Date.now(), validated: 0, ui: freshPtUi() };
+  if (setup.shuffle && setup.players.length > 1) store.pt.shuffled = true;
+  write([{ store: 'games', put: currentRecord(store.pt) }, { store: 'settings', key: 'lastSetup', put: store.lastSetup }]);
+  return store.pt;
+}
+
+/** Démarre un Killer ({ players, shuffle }) ; la partie en cours (quel que soit le jeu) est d'abord rangée. */
+export function startKiller(setup) {
+  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  return startParty({ game: 'killer', players }, setup, { game: 'killer' });
+}
+
+/** Démarre un jeu de cible ({ players, exercise, shuffle }) ; la graine du jeu (roulette) est l'identifiant de la partie. */
+export function startCible(setup) {
+  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  return startParty(id => ({ game: 'cible', exercise: setup.exercise, players, seed: id }), setup, { game: 'cible', cibleExercise: setup.exercise });
+}
+
+/** Range la partie de Killer / cible en cours (finie ou abandonnée) ; sans fléchette, elle est oubliée. */
+export function archivePt(abandoned) {
+  const g = store.pt;
+  if (!g) return;
+  store.pt = null;
+  const s = partyState(g.config, g.darts);
+  if (g.darts.length && (abandoned || s.status === 'finished')) {
+    const rec = closedRecord(g, abandoned && s.status !== 'finished', s.status === 'finished' ? endOf(g) : Date.now());
+    store.ptGames.unshift(rec);
+    write([{ store: 'games', put: rec }]);
+  } else {
+    write([{ store: 'games', del: g.id }]);
+  }
+}
+
+/** Supprime la partie de Killer / cible en cours (partie d'essai). */
+export function deletePt() {
+  const g = store.pt;
+  if (!g) return;
+  store.pt = null;
   write(gameDeletionOps([g.id]));
 }
 
@@ -1684,7 +1775,7 @@ export function appModes() {
   // Lot 9.2 : « en ligne », activé par défaut (sauf réglage), indépendant des deux autres.
   const online = !(m && typeof m === 'object' && m.online === false);
   if (m && typeof m === 'object' && (m.train || m.soiree)) return { train: !!m.train, soiree: !!m.soiree, online };
-  const used = store.games.length || store.ckGames.length || store.players.length > 1 || store.current || store.ck || store.soiree;
+  const used = store.games.length || store.ckGames.length || store.players.length > 1 || store.current || store.ck || store.pt || store.soiree;
   return { train: true, soiree: !!used, online };
 }
 export function setMode(kind, on) {
@@ -1772,7 +1863,7 @@ async function verifyAgainstDb() {
   const games = data.games.filter(readable);
   const cur = data.current && readable(data.current) ? data.current : null;
   const tr = data.training && trOk(data.training);
-  const mine = sessionSig(store.soiree, store.current || store.ck, store.tr, [...store.games, ...store.ckGames, ...store.friendGames]);
+  const mine = sessionSig(store.soiree, store.current || store.ck || store.pt, store.tr, [...store.games, ...store.ckGames, ...store.friendGames]);
   const theirs = sessionSig(soireeRecord(data.settings.soiree), cur, tr, games);
   if (mine === theirs) return 'same';
   // La mémoire reste la référence : on ne clôt rien cette fois-ci et on n'adopte JAMAIS la base (elle pourrait être en retard).

@@ -70,9 +70,9 @@ test('tirage : chaque joueur premier 1 fois sur n, aucun biais vers le premier d
   }
 });
 
-test('tirage : la partie (X01 et Cricket) prend ce tirage, la revanche tire de nouveau', () => {
+test('tirage : la partie (X01, Cricket, Killer et jeux de cible) prend ce tirage, la revanche tire de nouveau', () => {
   const store = readFileSync(new URL('../src/ui/store.js', import.meta.url), 'utf8');
   assert.match(store, /import \{ shuffled \} from '\.\.\/engine\/shuffle\.js'/);
-  assert.equal((store.match(/setup\.shuffle \? shuffled\(setup\.players\)/g) || []).length, 2, 'startGame et startCricket');
+  assert.equal((store.match(/setup\.shuffle \? shuffled\(setup\.players\)/g) || []).length, 4, 'startGame, startCricket, startKiller et startCible');
   assert.ok(!/sort\(\(\) => Math\.random/.test(store), 'pas de tri au hasard (biaisé)');
 });

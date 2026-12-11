@@ -15,6 +15,8 @@ import { drinkTally, drinksText } from '../../../engine/alcohol.js';
 import { refresh } from '../../nav.js';
 import { historyEmpty } from '../history.js';
 import { computeCricket, isCricket } from '../../../engine/cricket.js';
+import { isParty, partyState } from '../../../engine/party.js';
+import { partyTitle } from '../party.js';
 import { cricketSoireeMap, cricketBySoiree } from '../../../engine/soiree.js';
 
 const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
@@ -63,7 +65,24 @@ function ckRow(g) {
   return `<li><a class="hrow" href="#/cricket/partie/${esc(g.id)}">${inner}</a></li>`;
 }
 
+/** 0.34.0 : une partie de Killer ou de jeu de cible (détail #/partie-jeu/<id> ; pas de sélection, comme le Cricket). */
+function ptRow(g) {
+  let s = null;
+  try { s = partyState(g.config, g.darts); } catch (e) { /* illisible */ }
+  const w = s && s.status === 'finished' && !g.abandoned ? (s.winner === null || s.winner === undefined ? null : g.config.players[s.winner]) : null;
+  const tie = s && s.status === 'finished' && !g.abandoned && !w;
+  const res = g.abandoned ? '<span class="tag red">ABANDON</span>'
+    : w ? `<span class="win">${ico('trophy')}<span class="nm ell">${esc(playerById(w).name)}</span></span>` : tie ? '<span class="tag">ÉGALITÉ</span>' : '<span class="tag">EN COURS</span>';
+  const inner = `<span class="t">${hhmm(g.startedAt)}</span>
+    <span class="g">${esc(partyTitle(g))}</span>
+    <span class="avs">${g.config.players.slice(0, 3).map(id => avatarHtml(playerById(id), 22)).join('')}${g.config.players.length > 3 ? `<small>+${g.config.players.length - 3}</small>` : ''}</span>
+    <span class="r">${res}</span>`;
+  if (sel) return `<li><span class="hrow pick off"><span class="box" aria-hidden="true"></span>${inner}</span></li>`;
+  return `<li><a class="hrow" href="#/partie-jeu/${esc(g.id)}">${inner}</a></li>`;
+}
+
 function row(g) {
+  if (isParty(g)) return ptRow(g);
   if (isCricket(g)) return ckRow(g);
   const w = gameWinner(g);
   const s = gameState(g);
@@ -85,10 +104,11 @@ function row(g) {
 function groupWinners(games) {
   const wins = new Map();
   for (const g of games) {
-    if (g.abandoned) continue;
+    if (g.abandoned || isParty(g)) continue; // Killer et jeux de cible ne comptent dans aucune stat
     let w = null;
     try {
-      if (isCricket(g)) { const s = computeCricket(g.config, g.darts); if (s.status === 'finished') w = g.config.players[s.winner]; } else w = gameWinner(g);
+      if (isParty(g)) { const s = partyState(g.config, g.darts); if (s.status === 'finished' && s.winner !== null && s.winner !== undefined) w = g.config.players[s.winner]; }
+      else if (isCricket(g)) { const s = computeCricket(g.config, g.darts); if (s.status === 'finished') w = g.config.players[s.winner]; } else w = gameWinner(g);
     } catch (e) { /* illisible */ }
     if (w) wins.set(w, (wins.get(w) || 0) + 1);
   }
@@ -144,7 +164,7 @@ function selDock() {
 }
 
 export function history2List() {
-  const all = [...store.games, ...store.ckGames].sort((a, b) => b.startedAt - a.startedAt); // lot 10 : Cricket compris
+  const all = [...store.games, ...store.ckGames, ...store.ptGames].sort((a, b) => b.startedAt - a.startedAt); // lot 10 : Cricket compris
   if (!all.length) { sel = null; ask = null; return historyEmpty(); }
   const months = [...new Set(all.map(g => monthKey(g.startedAt)))];
   const games = all.filter(g => (!f.player || g.config.players.includes(f.player))
@@ -229,13 +249,13 @@ export const actions = {
   'h2-month'(k) { f.month = k; f.open = null; refresh(); },
   'h2-clear'() { presetHistory2(); refresh(); },
   'h2-open'(key) {
-    const all = [...store.games, ...store.ckGames].sort((a, b) => b.startedAt - a.startedAt);
+    const all = [...store.games, ...store.ckGames, ...store.ptGames].sort((a, b) => b.startedAt - a.startedAt);
     if (!f.open) f.open = new Set();
     if (f.open.has(key)) f.open.delete(key); else f.open.add(key);
     refresh();
   },
   'h2-all'(v) {
-    f.open = v === '1' ? new Set(groups([...store.games, ...store.ckGames]).map(x => x.key)) : new Set();
+    f.open = v === '1' ? new Set(groups([...store.games, ...store.ckGames, ...store.ptGames]).map(x => x.key)) : new Set();
     refresh();
   },
 };

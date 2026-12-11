@@ -20,6 +20,8 @@
 
 import { computeState } from '../engine/x01.js';
 import { computeCricket } from '../engine/cricket.js';
+import { computeKiller } from '../engine/killer.js';
+import { computeCible } from '../engine/cible.js';
 import { playerRecord, withDrinks, trainingRecord, soireeRecord } from './db.js';
 import { trainingState } from '../engine/training.js';
 import { dartSetRecord, armoryRecord, armoryMerge } from '../engine/dartsets.js';
@@ -102,7 +104,7 @@ export function parseBackup(text) {
     if (!isObj(g) || !isId(g.id) || !Number.isFinite(g.startedAt) || !isObj(g.config) || !Array.isArray(g.darts)) throw bad();
     if (!(g.endedAt === null || Number.isFinite(g.endedAt))) throw bad();
     if (gameIds.has(g.id)) throw new BackupError(`Sauvegarde abîmée : partie n° ${i + 1} en double.`);
-    try { if (g.config.game === 'cricket') computeCricket(g.config, g.darts); else computeState(g.config, g.darts); } catch (e) { throw bad(); }
+    try { if (g.config.game === 'cricket') computeCricket(g.config, g.darts); else if (g.config.game === 'killer') computeKiller(g.config, g.darts); else if (g.config.game === 'cible') computeCible(g.config, g.darts); else computeState(g.config, g.darts); } catch (e) { throw bad(); }
     gameIds.add(g.id);
     return gameOut(g);
   });

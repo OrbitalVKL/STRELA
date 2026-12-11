@@ -27,6 +27,8 @@ export function resetMock() {
   store.current = null;
   store.ckGames = mockCricket(players); // lot 10
   store.ck = null;
+  store.ptGames = []; // 0.34.0
+  store.pt = null;
   store.draft = null;
   store.setupDraft = null;
   store.soiree = null; // lot 7.6

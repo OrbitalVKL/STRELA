@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -151,6 +151,10 @@ src/engine/statsfilter.js filtres des Stats (période, départ, source ; pur) ; 
                           src/ui/statsui.js : barre FILTRES, sélecteur de joueur, blocs repliés ; screens/statsentry.js (#/stats),
                           screens/statsparties.js (#/stats/parties) — refonte des stats, lot C (0.27.2)
 src/engine/autoclose.js   clôture automatique des soirées et séances (6 h) ; src/engine/resume.js : résumé d'une partie
+src/engine/killer.js      Killer à plusieurs (0.34.0, docs/killer-et-cible.md) : tirage main gauche dans la liste des fléchettes, vies, killer ;
+                          src/engine/cible.js : jeux de cible de l'entraînement à plusieurs (funState par joueur) ; src/engine/party.js : isParty ;
+                          src/ui/screens/party.js : écrans (#/killer, #/cible, …/fin, #/partie-jeu/<id>), actions `pt-` / `ptd-` ;
+                          store.js : `store.ptGames` / `store.pt`, jamais dans games / ckGames (ni stats, ni amis)
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -253,6 +257,16 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.34.0 : Killer et jeux de cible à plusieurs)
+
+- **0.34.0** (10/12) : demande de Guillaume, règles maison du Killer confirmées avec lui (docs/killer-et-cible.md) ; travail fait en autonomie à sa
+  demande (pas de validation des maquettes : /mnt/project-files/killer/maquettes/, proposition A retenue pour le jeu). Nouveau jeu KILLER et EXERCICES
+  (jeux de cible de l'entraînement à plusieurs) dans Nouvelle partie. Aucune migration : magasin `games`, `config.game` 'killer' / 'cible', rangées
+  à part en mémoire (`store.ptGames`, `store.pt`). Tests : killer, cible-multi, killer-parcours, cible-parcours, killer-donnees.
+- Choix faits sans Guillaume (à lui dire) : bull et secteur sans propriétaire = rien ; pas de VALIDER (la main passe après 3 fléchettes) ; AUTRE · RATÉ
+  enregistré hors cible ; course (serpent, rebours, cent) finie au tour où le premier boucle ; exercices du coach non proposés (seulement les 9 jeux de cible) ;
+  pas de stats, pas de synchronisation avec les amis, pas de soirée (verres, rapport) pour ces jeux. Un téléphone ≤ 0.33 refuse une sauvegarde qui en contient.
 
 ## État (version 0.33.0 : retours sur Comparer et menu Stats)
 
