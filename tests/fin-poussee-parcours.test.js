@@ -99,7 +99,7 @@ test('fin de partie : comptée et envoyée dès la dernière fléchette, même l
 
     // 2. Séance X01 solo (301, sortie simple) finie sans TERMINER : le cas de Patrick.
     await go(page, '#/entrainement', '.trhub');
-    await page.click('[data-act="tr-mode"][data-arg="jeu"]');
+    await page.click('[data-act="tr-sheet"][data-arg="x01"]');
     await page.click('[data-act="tr-game"][data-arg="start|301"]');
     await page.click('[data-act="tr-game"][data-arg="out|single"]');
     await page.click('[data-act="tr-start"][data-arg="x01"]');

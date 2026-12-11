@@ -258,6 +258,13 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
+## État (menu Entraînement en tuiles, version à fixer à la livraison groupée)
+
+- **11/12** : demande de Guillaume, choisi sur maquettes (/mnt/project-files/entrainement-menu/maquettes/menu-tuiles-*.png). Plus d'onglets
+  Coaché / Libre / Jeux : `#/entrainement` = exercice proposé (gros bouton `.tr-propose`) puis 25 tuiles (`HUB_KEYS`, icônes src/ui/trainicons.js) ;
+  X01, Cricket, Libre et le jeu de fléchettes se règlent dans une feuille (`tr-sheet`). Spécification et choix : docs/menu-entrainement.md. Aucune migration
+  (`training.mode` n'est plus lu). Tests : entrainement-menu(-parcours). Livré avec le bilan de soirée et l'ordre de passage (une seule version, à ne pas publier seul).
+
 ## État (version 0.34.0 : Killer et jeux de cible à plusieurs)
 
 - **0.34.0** (10/12) : demande de Guillaume, règles maison du Killer confirmées avec lui (docs/killer-et-cible.md) ; travail fait en autonomie à sa
