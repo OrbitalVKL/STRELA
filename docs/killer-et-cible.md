@@ -54,3 +54,18 @@ En mémoire elles sont rangées à part (`store.ptGames`, `store.pt` pour celle 
 aux amis (pas de synchronisation dans cette version) et ne comptent dans aucune stat (X01, Cricket, entraînement).
 Un vieux téléphone (≤ 0.33) garde ces parties dans sa base sans les afficher (partie illisible) ; il refuse une
 sauvegarde qui en contient : il faut d'abord le mettre à jour.
+
+## Écran de jeu lisible (11/12, maquette validée)
+
+Demande de Guillaume : voir clairement à qui c'est le tour et quel secteur viser. Maquette retenue (hors dépôt) :
+/mnt/project-files/serpent-multi/maquettes/retenu-*.png (cible de la proposition B + barres de progression de la C).
+Vaut pour les 9 jeux de cible à plusieurs (même écran, party.js › ciblePlay) :
+- bandeau `.cbhead` à la couleur d'avatar du lanceur : jeu, tour, fléchette k/3, « À NOM » ; verre de soirée et pause ;
+- cible dessinée (board.js › `boardSvg({ focus: { s, next } })`) : secteur visé seul allumé et cerné à la couleur du
+  joueur, les 2 suivants du parcours en pointillés ; à côté « VISE » + secteur en gros, « PUIS a · b » (jeux à parcours)
+  ou la ligne d'état du joueur (autres jeux) ;
+- « PROGRESSION · ORDRE DU TOUR » : une ligne `.ptrow` par joueur à partir du lanceur (« ▶ », puis 2, 3…), barre
+  (20 cases serpent / rebours, 9 trous au golf, volées jouées sur `FUN[ex].volleys`, barre continue pour cent),
+  secteur visé, valeur ; ligne du lanceur teintée ;
+- touche visée du pavé à la couleur du joueur avec « VISE ». Plus de ligne `.ptinfo` pour ces jeux (le Killer la garde).
+Scènes du sommaire : `cible-serpent-4`, `cible-serpent-8`. Test : tests/cible-lanceur-parcours.test.js. Aucune migration.

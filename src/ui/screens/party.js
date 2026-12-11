@@ -7,6 +7,7 @@
 import { store, playerById, ptState, savePt, archivePt, deletePt, startKiller, startCible, deleteGames } from '../store.js';
 import { esc, ico, topBar, plural, maquetteButtons } from '../dom.js';
 import { soireeGlass } from '../drinks.js';
+import { boardSvg } from '../board.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
 import { computeKiller, killerRanking } from '../../engine/killer.js';
 import { computeCible, CIBLE_RACE } from '../../engine/cible.js';
@@ -210,42 +211,73 @@ export function killerScreen() {
 // ------------------------------------------------------------------ jeu de cible
 const targetText = t => (!t ? '' : t.s === 25 ? 'BULL' : t.s === 0 ? '—' : String(t.s));
 
+/** Avancement d'un joueur dans son jeu : { k (fait), total, cont (barre continue) }. */
+function cibleProgress(ex, f, ps) {
+  const x = ps.fs.extra || {};
+  if (f.order) return { k: x.reached, total: x.total };
+  if (ex === 'golf') return { k: ps.done ? 9 : x.holes.length, total: 9 };
+  if (ex === 'cent') return { k: 100 - x.remaining, total: 100, cont: true };
+  const total = f.volleys || 10;
+  return { k: ps.done ? total : Math.min(total, (x.rounds || []).length), total };
+}
+
+/** Barre de progression : cases (les faites pleines, la case en cours cernée à la couleur du joueur) ou barre continue. */
+function cibleBar(pr, ps) {
+  if (pr.cont) return `<span class="cbtrack cont" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, pr.k))}%"></i></span>`;
+  const cells = Array.from({ length: pr.total }, (_, k) => `<i class="${k < pr.k ? 'on' : ''}${k === pr.k && !ps.done ? ' now' : ''}"></i>`).join('');
+  return `<span class="cbtrack" style="--k:${pr.total}" aria-hidden="true">${cells}</span>`;
+}
+
 function ciblePlay(g, s) {
   const ex = g.config.exercise;
   const f = FUN[ex];
   const ids = g.config.players;
   const players = ids.map(playerById);
+  const n = ids.length;
   const cur = s.currentPlayer;
-  const track = !!f.order;
-  const rows = players.map((pl, i) => {
+  const curPs = s.players[cur];
+  const aim = curPs.fs.cur;
+  // Les deux secteurs qui suivent la cible visée dans le parcours (jeux à parcours seulement).
+  let next = [];
+  if (f.order && aim) { const i = f.order.indexOf(aim.s); if (i >= 0) next = f.order.slice(i + 1, i + 3); }
+  const pc = `--pc:${colorOf(players[cur])}`;
+  const aimText = aim ? targetText(aim) : '';
+  // Progression dans l'ordre du tour, en partant du joueur qui lance.
+  const rows = Array.from({ length: n }, (_, k) => (cur + k) % n).map((i, k) => {
+    const pl = players[i];
     const ps = s.players[i];
     const fs = ps.fs;
-    let mid, val;
-    if (track) {
-      const cells = Array.from({ length: fs.extra.total }, (_, k) => `<i class="${k < fs.extra.reached ? 'on' : ''}${k === fs.extra.reached && !ps.done ? ' now' : ''}"></i>`).join('');
-      mid = `<span class="cbtrack" aria-hidden="true">${cells}</span>`;
-      val = `<b>${fs.extra.reached}<small>/${fs.extra.total}</small></b><small>${ps.darts.length} FL.</small>`;
-    } else {
-      mid = `<span class="cbstat ell">${esc(fs.status || '')}</span>`;
-      val = ex === 'cent' ? `<b>${fs.extra.remaining}</b><small>RESTE</small>` : `<b>${fs.live}</b><small>${esc(f.unit)}</small>`;
-    }
+    const pr = cibleProgress(ex, f, ps);
+    const val = f.order ? `<b>${fs.extra.reached}<small>/${fs.extra.total}</small></b>`
+      : ex === 'cent' ? `<b>${fs.extra.remaining}</b><small>RESTE</small>`
+      : ex === 'golf' ? `<b>${fs.live}</b><small>${esc(f.unit)}</small>`
+      : `<b>${fs.live}</b><small>${esc(f.unit)}</small>`;
+    const q = ps.done ? `<span class="pq">${ico('check')}</span>` : `<span class="pq"><small>VISE</small><b>${esc(targetText(fs.cur)) || '—'}</b></span>`;
     return `<li class="ptrow${i === cur ? ' on' : ''}${ps.done ? ' fin' : ''}" style="--pc:${colorOf(pl)}">
-      <b class="pn">${ps.done ? ico('check') : esc(targetText(fs.cur)) || '—'}</b>${avatarHtml(pl, 34)}
-      <div class="pm"><span class="l1"><span class="nm ell">${esc(pl.name)}</span></span>${mid}</div>
-      <div class="pv">${val}</div></li>`;
+      <i class="po">${i === cur ? '▶' : k + 1}</i>${avatarHtml(pl, 28)}
+      <span class="nm ell">${esc(pl.name)}</span>${cibleBar(pr, ps)}${q}<span class="pv">${val}</span></li>`;
   }).join('');
-  const aim = s.players[cur].fs.cur;
   const m = g.ui.mult;
-  const key = t => `<button type="button" class="ptk${aim && aim.s === t ? ' aim' : ''}" data-act="pt-hit" data-arg="${t}"><b>${t}</b></button>`;
-  const info = `${caps(nameOf(g, cur))} · ${s.players[cur].fs.status || ''}`;
+  const key = t => `<button type="button" class="ptk${aim && aim.s === t ? ' aim' : ''}" data-act="pt-hit" data-arg="${t}">${aim && aim.s === t ? '<small>VISE</small>' : ''}<b>${t}</b></button>`;
+  const aside = aim
+    ? `<small class="l">VISE</small><b class="big">${esc(aimText)}</b>${f.order ? (next.length ? `<small class="then">PUIS ${next.join(' · ')}</small>` : '') : `<small class="then" role="status">${esc(curPs.fs.status || '')}</small>`}`
+    : `<small class="then" role="status">${esc(curPs.fs.status || '')}</small>`;
   return `<div class="game ptgame ptcible">
-    ${head(`${cibleName(ex)} · TOUR ${s.round}`, `À <b class="nm">${esc(players[cur].name)}</b>`, g)}
-    <div class="ptmain"><ul class="ptrows" style="--n:${ids.length}">${rows}</ul></div>
-    <div class="ptside"><div class="ptinfo" role="status">${esc(info)}</div>
+    <header class="cbhead" data-layer style="${pc}">
+      ${avatarHtml(players[cur], 42)}
+      <div class="cbwho"><small class="ell">${cibleName(ex)} · TOUR ${s.round} · FLÉCHETTE ${Math.min(3, s.visit.darts.length + 1)}/3</small><b class="nm ell">À ${esc(players[cur].name)}</b></div>
+      ${soireeGlass()}
+      <button type="button" class="act" data-act="pt-pause" aria-label="Pause">${ico('pause')}</button>
+    </header>
+    <div class="ptmain" style="--n:${n}">
+      <div class="cbtarget" style="${pc}"><div class="cbboard">${boardSvg({ size: 236, focus: aim ? { s: aim.s, next } : null, label: aim ? `Cible : ${aimText} à viser` : 'Cible' })}</div><div class="cbaim">${aside}</div></div>
+      <div class="cbtitle">PROGRESSION · ORDRE DU TOUR</div>
+      <ul class="ptrows">${rows}</ul></div>
+    <div class="ptside">
     ${visitRow(g, s.visit.darts)}
     ${multRow(g)}
-    <div class="ptpad nums${m > 1 ? ` armed m${m}` : ''}">${Array.from({ length: 20 }, (_, i) => key(i + 1)).join('')}
-      <button type="button" class="ptk${aim && aim.s === 25 ? ' aim' : ''}" data-act="pt-hit" data-arg="25"><b>25</b></button>
+    <div class="ptpad nums${m > 1 ? ` armed m${m}` : ''}" style="${pc}">${Array.from({ length: 20 }, (_, i) => key(i + 1)).join('')}
+      <button type="button" class="ptk${aim && aim.s === 25 ? ' aim' : ''}" data-act="pt-hit" data-arg="25">${aim && aim.s === 25 ? '<small>VISE</small>' : ''}<b>25</b></button>
       <button type="button" class="ptk" data-act="pt-hit" data-arg="50"><b>50</b></button>
       <button type="button" class="ptk wide3" data-act="pt-hit" data-arg="0"><span>HORS CIBLE</span></button></div></div>
     ${g.ui.pause ? pauseSheet(g, `<p class="note" style="margin:0">${esc((EXERCISES[ex] || {}).goal || '')}</p><p class="note" style="margin:0">${CIBLE_RACE.includes(ex) ? 'Course : dès qu\'un joueur a fini, on termine le tour, puis la partie s\'arrête.' : 'La partie s\'arrête quand tout le monde a fini.'}</p>`) : ''}

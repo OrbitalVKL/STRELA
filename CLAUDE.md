@@ -261,6 +261,12 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
+## État (après la 0.35.0 : écran des jeux de cible à plusieurs)
+
+- **Jeux de cible à plusieurs plus lisibles** (11/12) : demande de Guillaume, maquette validée (cible de B + progression de C).
+  Bandeau à la couleur du lanceur, cible dessinée avec le secteur visé allumé, progression de chaque joueur dans l'ordre du tour,
+  touche visée colorée. Détail : docs/killer-et-cible.md « Écran de jeu lisible ». Aucune migration. Livré avec la prochaine version unique.
+
 ## État (version 0.35.0 : bilan de soirée tous jeux, verres de la soirée, ordre de passage, menu Entraînement en tuiles)
 
 - **Bilan de soirée** (11/12, PR 73) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/kpi-soiree/). Spécification et décisions :

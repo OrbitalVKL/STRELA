@@ -517,6 +517,8 @@ export const SCENES = {
   'killer-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k1'; },
   'cible-nouvelle': () => { store.current = null; store.ck = null; store.pt = null; store.setupDraft = { ...store.lastSetup, players: ['p1', 'p2', 'p3'], shuffle: false, game: 'cible', cibleExercise: 'serpent', confirm: false }; return '#/nouvelle'; },
   'cible-serpent': () => setPt('cible', ['p1', 'p2', 'p3'], SERP),
+  'cible-serpent-4': () => setPt('cible', ['p1', 'p2', 'p3', 'p4'], SERP + ' S3'),
+  'cible-serpent-8': () => setPt('cible', ['p1', 'p2', 'p3', 'p4', 'p5', 'p7', 'p8', 'p10'], SERP + ' S3 S5 S2 S2'),
   'cible-golf': () => setPt('cible', ['p1', 'p2', 'p3'], GOLF, { exercise: 'golf' }),
   'cible-fin': () => { setPt('cible', ['p1', 'p2'], SERP_FIN); return '#/cible/fin'; },
   'cible-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k2'; },
@@ -1078,6 +1080,8 @@ export function sommaire() {
       ${L('killer-accueil', '★ Killer : REPRENDRE à l\'accueil')}
       ${L('cible-nouvelle', '★ Exercices : nouvelle partie')}
       ${L('cible-serpent', '★ Exercices : serpent à 3')}
+      ${L('cible-serpent-4', '★ Exercices : serpent à 4')}
+      ${L('cible-serpent-8', '★ Exercices : serpent à 8')}
       ${L('cible-golf', '★ Exercices : golf à 3')}
       ${L('cible-fin', '★ Exercices : fin de partie')}
       ${L('cible-detail', '★ Exercices : détail d\'une partie', 'historique')}
