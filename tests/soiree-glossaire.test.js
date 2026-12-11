@@ -116,7 +116,8 @@ test('écran : libellés du glossaire, un chiffre une seule fois, Cricket listé
     assert.ok(checked > 20, 'des libellés ont été comparés');
     // Cricket : bloc, case MPR du glossaire, partie listée.
     assert.ok(await page.locator('.dash2 [data-ind="mpr"]').count() >= 2, 'MPR des joueurs du Cricket');
-    assert.equal(await page.locator('.dash2 .hrow .g', { hasText: 'CK' }).count(), 1, 'la partie de Cricket est listée');
+    // Par son lien : la maquette peut avoir un autre Cricket du même soir selon l'heure (données datées depuis maintenant).
+    assert.equal(await page.locator('.dash2 a.hrow[href="#/cricket/partie/ck-soiree"]').count(), 1, 'la partie de Cricket est listée');
     // Aucune carte ne dépasse l'écran.
     const over = await page.evaluate(() => [...document.querySelectorAll('.dash2 .pcards li, .dash2 .sx-fold')].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length);
     assert.equal(over, 0);
