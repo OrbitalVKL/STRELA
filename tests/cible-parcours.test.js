@@ -42,7 +42,7 @@ test('Serpent à deux : tour par tour, reprise, course, classement, historique ;
     await openApp(page, srv.url);
     for (const [n, c] of [['Alpha', 0], ['Bravo', 3]]) await createPlayer(page, n, { color: c });
     await launch(page, ['Alpha', 'Bravo'], 'serpent');
-    assert.match(await page.textContent('.ckhead'), /SERPENT · TOUR 1/);
+    assert.match(await page.textContent('.cbhead'), /SERPENT · TOUR 1/);
     assert.match(await page.textContent('.ptrow.on'), /ALPHA/i);
 
     // Alpha : 20, 1, 18 (trois secteurs d'une volée) ; Bravo : 20, 5, 1.
@@ -87,7 +87,7 @@ test('Serpent à deux : tour par tour, reprise, course, classement, historique ;
     // Golf : un trou par volée.
     await launch(page, ['Alpha', 'Bravo'], 'golf');
     await hit(page, '1 D2 T3');
-    assert.match(await page.textContent('.ptrow >> nth=0'), /6\s*coups/i, 'Alpha : 3 + 2 + 1 = 6 coups');
+    assert.match(await page.textContent('.ptrow:has(.nm:text-is("Alpha"))'), /6\s*coups/i, 'Alpha : 3 + 2 + 1 = 6 coups');
     await page.click('[data-act="pt-pause"]');
     await page.click('[data-act="pt-delete"]');
     await page.click('[data-act="pt-delete-yes"]');

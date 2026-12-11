@@ -40,10 +40,12 @@ const ZONES = zones();
 
 const shape = (z, attrs) => (z.d ? `<path d="${z.d}" ${attrs}/>` : `<circle r="${f(z.r)}" ${attrs}/>`);
 
-function numbers(r) {
+function numbers(r, focus = null) {
   return SECTORS.map((s, i) => {
     const [x, y] = polar(i * 18, r);
-    return `<text x="${f(x)}" y="${f(y)}" dy="0.36em" text-anchor="middle">${s}</text>`;
+    // Cible mise en valeur : le numéro visé grossit, les autres s'atténuent (classes fnum / fdn).
+    const extra = focus ? (s === focus.s ? ` class="fnum" style="font-size:${f(0.19)}px"` : ' class="fdn"') : '';
+    return `<text x="${f(x)}" y="${f(y)}" dy="0.36em" text-anchor="middle"${extra}>${s}</text>`;
   }).join('');
 }
 
@@ -88,10 +90,12 @@ function spread(marks, R) {
  *   heat     : (key) → 0..1 (carte des segments : plus une zone est claire, plus elle a été touchée) ; act : data-act
  *   cls, id, label (texte pour les lecteurs d'écran), selected : clé de zone entourée
  *   counts   : lot 7.8 — (secteur 1…20 | 25) → nombre d'impacts, écrit sur chaque secteur (simple extérieur) et au centre
+ *   focus    : 0.36.0 — cible mise en valeur { s, next?: [s1, s2] } (jeux de cible à plusieurs) : tout est atténué sauf le secteur
+ *              visé (25 = bull), cerné à la couleur --pc du parent ; les secteurs suivants en pointillés ; numéro visé agrandi
  *   aim      : lot 8 — cible visée { s, z } (engine/training.js), entourée ; extra : SVG ajouté par-dessus (échelle K)
  *   heat     : reçoit aussi l'anneau ('i' / 'o' pour les simples) en second argument (lot 8)
  */
-export function boardSvg({ size = 300, labels = size >= 150, impacts = [], heat = null, heatScale = 'clair', act = null, cls = '', id = '', label = 'Cible', selected = null, counts = null, aim = null, extra = '', margin = null } = {}) {
+export function boardSvg({ size = 300, labels = size >= 150, impacts = [], heat = null, heatScale = 'clair', act = null, cls = '', id = '', label = 'Cible', selected = null, counts = null, aim = null, focus = null, extra = '', margin = null } = {}) {
   // Lot 8 du 23/11 (1.2) : `margin` (saisie au doigt de l'entraînement) montre la zone autour de la cible où l'on pose un
   // hors cible (jusqu'à OFF_R) ; d'office quand un impact est posé au-delà du dessin.
   const wide = margin ?? (labels && impacts.some(i => { const p = impactPoint(i.dart); return p && Math.hypot(p[0], p[1]) > RINGS.edge; }));
@@ -99,7 +103,7 @@ export function boardSvg({ size = 300, labels = size >= 150, impacts = [], heat 
   const vb = `${f(-edge)} ${f(-edge)} ${f(2 * edge)} ${f(2 * edge)}`;
   const unit = (2 * edge) / size; // unités du repère par px affiché
   const parts = wide ? [`<circle class="offz" r="${f(OFF_R)}"/>`, `<circle class="ring" r="${f(RINGS.edge)}"/>`] : [`<circle class="ring" r="${f(edge)}"/>`];
-  for (const z of ZONES) parts.push(shape(z, `class="z z-${z.tone}"`));
+  for (const z of ZONES) parts.push(shape(z, `class="z z-${z.tone}${focus && z.s !== focus.s ? ' fdim' : ''}"`));
   const scale = HEAT_SCALES.includes(heatScale) ? heatScale : 'clair';
   if (heat) {
     // Carte des segments (lot 8 du 23/11, 3.5) : chaque zone prend la couleur de l'échelle choisie selon le nombre
@@ -119,6 +123,17 @@ export function boardSvg({ size = 300, labels = size >= 150, impacts = [], heat 
     const inAim = z => z.s === aim.s && (aim.z === 'any' || aim.z === z.z || (aim.z === 's' && (z.z === 'si' || z.z === 'se')));
     const sel = ZONES.filter(inAim);
     parts.push(`<g class="aim">${sel.map(z => shape(z, 'class="aim-o"')).join('')}${sel.map(z => shape(z, 'class="aim-i"')).join('')}</g>`);
+  }
+  if (focus) {
+    // Contours : le secteur visé (trait épais --pc doublé d'un trait fin --fg), les suivants en pointillés.
+    const wedge = v => {
+      if (v === 25) return `<circle r="${f(RINGS.outerBull)}"`;
+      const i = SECTORS.indexOf(v);
+      return i < 0 ? null : `<path d="${sector(0, RINGS.doubleOut, i * 18 - 9, i * 18 + 9)}"`;
+    };
+    const next = (focus.next || []).map(wedge).filter(Boolean).map(w => `${w} class="foc-n"/>`).join('');
+    const cur = wedge(focus.s);
+    parts.push(`<g class="foc">${next}${cur ? `${cur} class="foc-o"/>${cur} class="foc-i"/>` : ''}</g>`);
   }
   if (counts) {
     // Nombre d'impacts de chaque secteur sur une plaquette sombre, au milieu du simple extérieur ; bull au centre.
@@ -143,7 +158,7 @@ export function boardSvg({ size = 300, labels = size >= 150, impacts = [], heat 
   const R = (size < 150 ? MARK.small : MARK.big) * unit;
   for (const m of spread(cur.map(i => ({ p: impactPoint(i.dart), n: i.n })).filter(m => m.p), R)) parts.push(mark(m.p[0], m.p[1], R, m.n));
   // Numéros des secteurs au premier plan (lot 8 du 23/11, 1.5) : une marque posée sur la couronne ne les cache plus.
-  if (labels) parts.push(`<g class="num" style="font-size:${f(0.115)}px">${numbers(RINGS.labels)}</g>`);
+  if (labels) parts.push(`<g class="num" style="font-size:${f(0.115)}px">${numbers(RINGS.labels, focus)}</g>`);
   if (extra) parts.push(extra);
   return `<svg class="tgt${size < 150 ? ' sm' : ''} ${cls}"${id ? ` id="${id}"` : ''} viewBox="${vb}" role="img" aria-label="${label}">${parts.join('')}</svg>`;
 }

@@ -39,7 +39,7 @@ test('bouton verre : Cricket, X01, Killer et exercice ; ouvre l\'écran Verres, 
       s.startCricket({ players: [a, b], ckMode: 'points', legsToWin: 1, shuffle: false });
       location.hash = '#/jeu'; location.hash = '#/cricket';
     }, [a, b]);
-    await page.waitForSelector('.ckhead a.sv');
+    await page.waitForSelector('.ckhead a.sv, .cbhead a.sv');
     assert.equal((await glass(page).textContent()).trim(), '1', 'total de la soirée : 1');
     await glass(page).click();
     await page.waitForSelector('.vrows');
@@ -48,7 +48,7 @@ test('bouton verre : Cricket, X01, Killer et exercice ; ouvre l\'écran Verres, 
     await page.waitForFunction(() => document.querySelector('.soiree-head').textContent.replace(/\s+/g, ' ').includes('2 verres'));
     // Retour : à la partie de Cricket, total à jour.
     await page.click('header.top a.back');
-    await page.waitForSelector('.ckhead a.sv');
+    await page.waitForSelector('.ckhead a.sv, .cbhead a.sv');
     assert.equal(new URL(page.url()).hash, '#/cricket');
     assert.equal((await glass(page).textContent()).trim(), '2');
     // Killer et exercice (même soirée).
@@ -60,12 +60,12 @@ test('bouton verre : Cricket, X01, Killer et exercice ; ouvre l\'écran Verres, 
         if (game === 'killer') s.startKiller({ players: [a, b, c], shuffle: false }); else s.startCible({ players: [a, b], exercise: 'serpent', shuffle: false });
         location.hash = `#/${game}`;
       }, [a, b, c, game]);
-      await page.waitForSelector('.ckhead a.sv');
+      await page.waitForSelector('.ckhead a.sv, .cbhead a.sv');
       assert.equal((await glass(page).textContent()).trim(), '2', `${game} : total de la soirée`);
       await glass(page).click();
       await page.waitForSelector('.vrows');
       await page.click('header.top a.back');
-      await page.waitForSelector('.ckhead a.sv');
+      await page.waitForSelector('.ckhead a.sv, .cbhead a.sv');
       assert.equal(new URL(page.url()).hash, route, `${game} : retour à la partie`);
     }
     // X01 : le bouton +1 de la bande du tour reste, et le bouton verre de la barre est là.
