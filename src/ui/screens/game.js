@@ -829,7 +829,8 @@ registerVoice('#/jeu', {
     if (onlineGame()) return onlineInput('dart', d);
     return play(makeDart(d.segment, d.multiplier), null, pos);
   },
-  snap: () => { const g = store.current; return g && !onlineGame() ? { id: g.id, darts: g.darts } : null; },
+  // visit : fléchettes de la volée en cours ; end : la dernière fléchette a fini la manche ou la partie (comptage auto).
+  snap: () => { const g = store.current; if (!g || onlineGame()) return null; const s = currentState(); return { id: g.id, darts: g.darts, visit: s.visit ? s.visit.darts.length : 0, end: s.lastEvent === 'leg_won' || s.lastEvent === 'match_won' || s.status === 'finished' }; },
   undo: () => { const g = store.current; if (!g || !g.darts.length) return false; if (onlineGame()) return onlineInput('undo'); undo(); refresh(); return true; },
   validate: () => { const g = store.current; if (!g || !pendingVisit(currentState(), g.validated)) return false; if (onlineGame()) return onlineInput('validate'); validate(); return true; },
 });

@@ -9,7 +9,7 @@ import { SECTORS, RINGS, OFF_R, segmentAt } from './board.js';
 export const AD_RADIUS = 1;
 
 /** Taille maximale du journal des corrections. */
-export const LOG_MAX = 2000;
+export const LOG_MAX = 500;
 
 const round3 = v => Math.round(v * 1000) / 1000;
 
@@ -105,12 +105,13 @@ export function createTracker() {
   let unk = false;
   let started = false;  // un retrait a commencé
   let needRef = false;  // après reset : le prochain instantané sert de référence
+  let prior = false;    // des fléchettes étaient suivies avant reset() : une cible vide ensuite vaut retrait
   return {
     get state() { return unk ? 'unknown' : mode; },
     /** Après VALIDER côté Strela : ignorer tout jusqu'au prochain retrait fini ou cible vide. */
     hold() { mode = 'hold'; seen = []; },
     /** À la reconnexion : le prochain instantané sert de référence. */
-    reset() { seen = []; needRef = true; unk = false; started = false; },
+    reset() { if (seen.length > 0 || started) prior = true; seen = []; needRef = true; unk = false; started = false; },
     update(raw) {
       const s = raw && raw.shape && Array.isArray(raw.darts) ? raw : readState(raw);
       if (s.shape === 'unknown') {
@@ -122,15 +123,15 @@ export function createTracker() {
       const out = [];
       if (s.takeout === 'started') { started = true; needRef = false; return out; }
       if (s.empty || s.takeout === 'finished') {
-        const had = seen.length > 0 || mode === 'hold' || started;
-        seen = []; mode = 'ready'; started = false; needRef = false;
+        const had = seen.length > 0 || mode === 'hold' || started || prior;
+        seen = []; mode = 'ready'; started = false; needRef = false; prior = false;
         if (had) out.push({ type: 'takeout' });
         return out;
       }
       if (started) { started = false; } // des fléchettes réapparaissent : nouvelle volée sans retrait annoncé
       if (mode === 'hold') { needRef = false; return out; }
       if (needRef) {
-        needRef = false;
+        needRef = false; prior = false;
         s.darts.forEach((r, i) => {
           seen[i] = keyOf(r);
           if (i < 3) out.push({ type: 'dart', index: i, dart: r.dart, pos: r.pos, bouncer: r.bouncer });

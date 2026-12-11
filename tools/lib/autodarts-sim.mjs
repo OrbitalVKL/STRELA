@@ -58,6 +58,8 @@ export async function startAutodartsSim({ shape = '2.0', version = '2.0.2' } = {
     if (phase === 'all') { sim.takeoutOn = false; sim.throws = []; sim.event = sim.shape === '2.1' ? 'takeoutFinished' : 'Takeout finished'; }
     if (phase === 'finish') { sim.takeoutOn = false; sim.throws = []; sim.event = sim.shape === '2.1' ? 'takeoutFinished' : 'Takeout finished'; }
   };
+  /** Autodarts corrige la fléchette de rang i (révision). */
+  sim.revise = (i, name, coords = {}) => { sim.throws[i] = { ...parse(name), x: coords.x, y: coords.y }; };
   sim.setShape = s => { sim.shape = s; };
   sim.setState = obj => { sim.customState = obj; }; // instantané imposé (forme inconnue) ; null pour revenir
   sim.down = () => { sim.isDown = true; };

@@ -131,6 +131,17 @@ test('tracker : reprise après coupure', () => {
   assert.deepEqual(b.update(readState(st20([t20, s5]))), []);
 });
 
+test('tracker : reset puis cible vide après des fléchettes suivies = retrait (B2)', () => {
+  const tr = createTracker();
+  tr.update(readState(st20([t20, s5])));
+  tr.reset();                                   // l'interrogation repart (fin de manche, retour d'un écran)
+  assert.deepEqual(tr.update(readState({ connected: true, status: 'Throw' })), [{ type: 'takeout' }]);
+  // sans fléchette suivie avant le reset : rien à annoncer
+  const vide = createTracker();
+  vide.reset();
+  assert.deepEqual(vide.update(readState({ connected: true, status: 'Throw' })), []);
+});
+
 test('tracker : forme inconnue signalée une seule fois', () => {
   const tr = createTracker();
   tr.update(readState(st20([t20])));

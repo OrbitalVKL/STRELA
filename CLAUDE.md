@@ -272,7 +272,8 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   point d'impact = saisie au doigt, un seul écran nouveau (Réglages › Comptage auto). Spécification et limites : docs/comptage-auto.md.
   VOIX retirée de l'affichage (réglage `voiceKey`, code intact). Coquille : Autoscore.java (github seulement), network_security_config.
   Aucune migration. Tests : autoscore, autoscore-parcours, passerelle, android.
-- Choix faits sans Guillaume (à lui dire) : révisions d'Autodarts ignorées ; une fléchette vue pendant la pause (RETRAIT) est ignorée ;
+- Choix faits sans Guillaume (à lui dire) : les corrections servent à mesurer la fiabilité et à alerter (recalibrer), elles n'entraînent pas Autodarts (logiciel fermé) ;
+  révision d'Autodarts appliquée seulement sur la dernière fléchette caméra non touchée à la main ; une fléchette vue pendant une pause de l'écran est rejouée ensuite ; une fléchette tapée au pavé n'est jamais doublée par les caméras ;
   Cricket sans position (pas de `pos` là où la saisie au doigt n'en garde pas) ; pas en ligne ; journal et hôte dans la sauvegarde (tous
   les réglages y vont) ; QR du boîtier non proposé (pas de lecteur de QR) ; « Vérifier la précision » pas fait ; trafic en clair autorisé
   dans la variante github seulement, protégé par la garde d'adresse privée.

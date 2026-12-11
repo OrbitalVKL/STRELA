@@ -54,6 +54,12 @@ export const autoscoreSetting = () => ({ host: '', on: false, ...(store.settings
 export function hostUrl(host) {
   const h = String(host || '').trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '');
   if (!h) return '';
+  // IPv6 : « [fe80::1]:3180 » garde son port, « [fe80::1] » reçoit 3180, « fe80::1 » (sans crochets) est un hôte sans port.
+  if (h.startsWith('[')) {
+    if (/\]:\d+$/.test(h)) return `http://${h}`;
+    return /\]$/.test(h) ? `http://${h}:3180` : '';
+  }
+  if ((h.match(/:/g) || []).length > 1) return `http://[${h}]:3180`;
   return `http://${/:\d+$/.test(h) ? h : `${h}:3180`}`;
 }
 
@@ -94,6 +100,7 @@ onNative(d => {
     try { json = JSON.parse(a.body); } catch (e) { /* illisible : forme inconnue */ }
     nativeCb.onState(json);
   } else if (a.type === 'error' && nativeCb) nativeCb.onError(a.error || 'erreur');
+  else if (a.type === 'resumed') restart(); // la coquille revient au premier plan : l'interrogation avait été coupée
   else if (a.type === 'probe' && probeCb) { const cb = probeCb; probeCb = null; cb(a); }
 });
 
@@ -158,13 +165,16 @@ export async function probe(url) {
 
 // ------------------------------------------------------------------ suivi de la volée
 let tracker = createTracker();
-const accepted = new Set();    // rangs de la volée déjà traités (une reprise après coupure ne les rejoue pas)
-const marks = new Map();       // rang dans la partie → { det, pos } : fléchettes venues des caméras, gardées en mémoire
-const annulled = new Map();    // rang → { det, pos } : fléchette caméra annulée, en attente d'être remplacée
+const accepted = new Set();    // rangs de la volée caméra déjà traités (une reprise après coupure ne les rejoue pas)
+const pend = new Map();        // rang → événement : fléchette vue pendant une pause / un panneau, à rejouer quand la saisie est prête
+const marks = new Map();       // rang dans la partie → { det, pos, cam } : fléchettes venues des caméras, gardées en mémoire
+const annulled = new Map();    // rang → { det, pos, cam } : fléchette caméra annulée, en attente d'être remplacée
 let curId = null;              // partie à laquelle se rapportent marks / annulled
 
 const same = (a, b) => !!a && !!b && a.segment === b.segment && a.multiplier === b.multiplier;
 const onGameRoute = () => VOICE_ROUTES.includes(location.hash);
+/** Fléchettes de la volée de Strela en cours (adaptateurs sans `visit` : reste de la division par 3). */
+const visitOf = sn => (typeof sn.visit === 'number' ? sn.visit : sn.darts.length % 3);
 
 function saveLog(entries) {
   if (!entries.length) return;
@@ -175,11 +185,10 @@ function saveLog(entries) {
  * Rapproche la partie de ce que les caméras ont donné : une fléchette caméra annulée puis remplacée à la main, ou corrigée
  * dans le panneau, est une correction (journal `fix`). La saisie manuelle n'est jamais écrasée.
  */
-function sync() {
-  const a = adapterFor(location.hash);
+function sync(a = adapterFor(location.hash)) {
   const sn = a && a.snap && a.snap();
   if (!sn) return;
-  if (sn.id !== curId) { curId = sn.id; marks.clear(); annulled.clear(); }
+  if (sn.id !== curId) { curId = sn.id; marks.clear(); annulled.clear(); accepted.clear(); pend.clear(); }
   const out = [];
   const fix = (m, now) => log => logCorrection(log, { detected: m.det, corrected: { segment: now.segment, multiplier: now.multiplier }, pos: m.pos, at: Date.now() });
   for (const [i, m] of [...marks]) {
@@ -190,9 +199,8 @@ function sync() {
   saveLog(out);
 }
 
-/** Les fléchettes caméra gardées sans correction entrent au journal (volée validée ou retrait). */
-function flushMarks() {
-  const a = adapterFor(location.hash);
+/** Les fléchettes caméra gardées sans correction entrent au journal (volée validée, manche ou partie finie, retrait). */
+function flushMarks(a = adapterFor(location.hash)) {
   const sn = a && a.snap && a.snap();
   const out = [];
   if (sn) for (const [i, m] of marks) if (same(sn.darts[i], m.det)) out.push(log => logCamDart(log, { detected: m.det, pos: m.pos, at: Date.now() }));
@@ -200,40 +208,88 @@ function flushMarks() {
   saveLog(out);
 }
 
-/** Le joueur a VALIDÉ la volée (X01, Cricket) : on garde ses fléchettes caméra au journal, puis on attend le retrait. */
-export function autoscoreValidated() {
-  if (!autoscoreOn()) return;
-  sync();
-  flushMarks();
+/** La volée en cours est close (VALIDER, manche ou partie gagnée) : journal, puis attente du retrait des fléchettes. */
+function closeVisit(a = adapterFor(location.hash)) {
+  // `a` : l'écran de saisie qui vient de finir la manche ou la partie (l'adresse a déjà changé quand on arrive ici).
+  sync(a);
+  flushMarks(a);
   accepted.clear();
+  pend.clear();
   tracker.hold();
   notify();
 }
 
-function onDart(ev) {
+/** Le joueur a VALIDÉ la volée (X01, Cricket) : on garde ses fléchettes caméra au journal, puis on attend le retrait. */
+export function autoscoreValidated() {
+  if (!autoscoreOn()) return;
+  closeVisit();
+}
+
+/**
+ * Une fléchette lue par les caméras entre par la porte de la saisie. Règle : la fléchette de rang i de la volée caméra n'est jouée
+ * que si la volée de Strela compte exactement i fléchettes ; si Strela en a déjà plus (saisie à la main), elle est ignorée.
+ */
+function playDart(ev, a) {
   if (accepted.has(ev.index)) return; // reprise après coupure : déjà comptée
   accepted.add(ev.index);
-  const a = adapterFor(location.hash);
-  if (!a || !a.ready()) return;
   sync(); // d'abord ce que la main a changé
   const sn = a.snap && a.snap();
   if (!sn) return; // partie en ligne : pas de comptage auto
+  if (visitOf(sn) !== ev.index) return; // déjà tapée à la main (ou fléchette précédente refusée) : jamais deux fois
   const n0 = sn.darts.length;
   if (!a.play(ev.dart, ev.pos)) return; // bust, finition, volée pleine : ignorée
   annulled.delete(n0);
-  marks.set(n0, { det: { segment: ev.dart.segment, multiplier: ev.dart.multiplier }, pos: ev.pos });
+  marks.set(n0, { det: { segment: ev.dart.segment, multiplier: ev.dart.multiplier }, pos: ev.pos, cam: ev.index });
+  const after = a.snap && a.snap();
+  if (after && after.end) closeVisit(a); // manche ou partie gagnée aux caméras : volée au journal, retrait attendu
+}
+
+function onDart(ev) {
+  const a = adapterFor(location.hash);
+  if (!a) return;
+  if (!a.ready()) { pend.set(ev.index, ev); return; } // pause, panneau, verres : ni perdue ni marquée traitée, rejouée plus tard
+  playDart(ev, a);
+}
+
+/** La saisie est de nouveau prête : on rejoue, dans l'ordre, ce qui a été vu pendant l'attente. */
+function replayPending() {
+  if (!pend.size) return;
+  const a = adapterFor(location.hash);
+  if (!a || !a.ready()) return;
+  const evs = [...pend.values()].sort((x, y) => x.index - y.index);
+  pend.clear();
+  for (const ev of evs) playDart(ev, a);
+}
+
+/**
+ * Autodarts a changé la fléchette de rang i déjà vue : appliquée seulement si elle vient des caméras, n'a pas été touchée à la
+ * main et est la DERNIÈRE de la volée de Strela (ANNULER puis rejouer) ; sinon ignorée (la main reste prioritaire).
+ */
+function onRevise(ev) {
+  const a = adapterFor(location.hash);
+  if (!a || !a.ready()) return;
+  sync();
+  const sn = a.snap && a.snap();
+  if (!sn) return;
+  const last = sn.darts.length - 1;
+  const m = marks.get(last);
+  if (!m || m.cam !== ev.index || visitOf(sn) !== ev.index + 1 || !same(sn.darts[last], m.det)) return;
+  if (!a.undo()) return;
+  marks.delete(last);
+  if (a.play(ev.dart, ev.pos)) marks.set(last, { det: { segment: ev.dart.segment, multiplier: ev.dart.multiplier }, pos: ev.pos, cam: ev.index });
+  else if (a.play(m.det, m.pos)) marks.set(last, m); // refusée : on remet ce qu'on avait
 }
 
 function handleEvents(events) {
   for (const ev of events) {
     if (ev.type === 'dart') onDart(ev);
+    else if (ev.type === 'revise') onRevise(ev);
     else if (ev.type === 'takeout') {
       const a = adapterFor(location.hash);
       if (a && a.noValidate) { sync(); flushMarks(); } // entraînement : pas de VALIDER, le retrait clôt la volée
       accepted.clear();
+      pend.clear();
     }
-    // 'revise' : Autodarts a changé une fléchette déjà posée. Ignoré (choix 0.37.0) : défaire une fléchette au milieu de la volée
-    // risquerait d'écraser une saisie à la main ; le joueur corrige avec ANNULER.
   }
 }
 
@@ -248,7 +304,7 @@ function onState(json) {
   const lastRead = s.darts.length ? s.darts[s.darts.length - 1].dart : null;
   st.last = lastRead ? formatDart(lastRead) : st.last;
   if (autoscoreOn() && onGameRoute()) {
-    if (a_ready()) sync();
+    if (a_ready()) { sync(); replayPending(); }
     const evs = tracker.update(s);
     if (evs.some(e => e.type === 'unknown')) st.link = 'unknown';
     handleEvents(evs);
@@ -272,6 +328,18 @@ function notify() {
 
 // ------------------------------------------------------------------ marche / arrêt
 let running = '';
+/**
+ * Retour au premier plan (la coquille a coupé l'interrogation à `onPause` : événement `resumed`, ou la page redevient visible) :
+ * on repart de zéro. `running` revient à vide pour que `autoscoreRoute` relance ; en attendant un instantané, la touche est en « attente ».
+ */
+function restart() {
+  if (!running) return;
+  stopRun();
+  st.link = 'wait'; st.fails = 0;
+  autoscoreRoute();
+  notify();
+}
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') restart(); });
 function stopRun() { if (running) transport.stop(); running = ''; }
 /** À chaque changement d'écran ou de réglage : interroger seulement quand c'est utile (en jeu touche allumée, ou écran Réglages). */
 export function autoscoreRoute(hash = location.hash) {
@@ -284,19 +352,23 @@ export function autoscoreRoute(hash = location.hash) {
   running = url;
   st.version = '';
   st.fails = 0;
+  st.link = 'wait'; // allumée, mais rien n'est encore lu : la touche ne se présente pas comme prête
   tracker.reset();
+  accepted.clear(); // (re)départ : les rangs de l'ancienne volée (manche, partie, séance finie, coupure) ne comptent plus
+  pend.clear();
   transport.start(url, onState, onError);
 }
 
 // ------------------------------------------------------------------ touche AUTO
-/** 'off' | 'on' | 'hold' (attente du retrait) | 'lost' (liaison perdue ou forme inconnue). */
+/** 'off' | 'wait' (aucun instantané reçu) | 'on' | 'hold' (attente du retrait) | 'lost' (liaison perdue ou forme inconnue). */
 export function keyState() {
   if (!autoscoreOn()) return 'off';
   if (st.link === 'lost' || st.link === 'unknown') return 'lost';
+  if (st.link === 'wait') return 'wait'; // allumée mais rien encore lu : on ne fait pas croire qu'elle lit
   return tracker.state === 'hold' ? 'hold' : 'on';
 }
-const LABEL = { off: 'AUTO', on: 'AUTO', hold: 'RETRAIT', lost: 'PERDUE' };
-const ARIA = { off: 'Comptage automatique éteint', on: 'Comptage automatique allumé', hold: 'Comptage automatique : attente du retrait des fléchettes', lost: 'Comptage automatique : liaison perdue, saisie à la main' };
+const LABEL = { off: 'AUTO', wait: 'ATTENTE', on: 'AUTO', hold: 'RETRAIT', lost: 'PERDUE' };
+const ARIA = { off: 'Comptage automatique éteint', wait: 'Comptage automatique allumé : en attente du boîtier', on: 'Comptage automatique allumé', hold: 'Comptage automatique : attente du retrait des fléchettes', lost: 'Comptage automatique : liaison perdue, saisie à la main' };
 
 /** Touche du pavé (X01) ; vide si le comptage auto n'est pas disponible ou sans hôte. */
 export function autoKey() {
@@ -317,7 +389,11 @@ export const actions = {
   'cam-toggle'() {
     const s = autoscoreSetting();
     saveSetting('autoscore', { ...s, on: !s.on });
-    if (!s.on) { tracker.reset(); accepted.clear(); }
+    if (!s.on) {
+      // Allumée avec des fléchettes déjà plantées : elles sont « vues », jamais injectées (comme après VALIDER, on attend le retrait).
+      tracker.hold(); accepted.clear(); pend.clear(); st.link = 'wait';
+      stopRun();
+    }
     autoscoreRoute();
     refresh();
   },

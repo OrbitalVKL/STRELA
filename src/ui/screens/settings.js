@@ -513,7 +513,7 @@ export const actions = {
   'auto-update'(v) { saveSetting('autoUpdate', v === '1'); refresh(); },
   'update-snooze'() { const u = updateInfo(); saveSetting('updSnooze', { v: u.latest || '', until: Date.now() + SNOOZE_DAYS * 86400000 }); refresh(); },
   'pad-ring'(v) { saveSetting('padRing', v === '1'); refresh(); },
-  'voice-input'(v) { saveSetting('voiceKey', v === '1'); refresh(); }, // lot 9.3 ; 0.37.0 : pilote la touche VOIX (masquée par défaut)
+  'voice-input'(v) { saveSetting('voiceKey', v === '1'); if (v === '1') saveSetting('voiceInput', true); refresh(); }, // lot 9.3 ; 0.37.0 : pilote la touche VOIX (masquée par défaut)
   'zone-pad'(v) { if (v === 'rangees' || v === 'secteur') saveSetting('zonePad', v); refresh(); },
   'mode-train'(v) { setMode('train', v === '1'); refresh(); },
   'mode-soiree'(v) { setMode('soiree', v === '1'); refresh(); },

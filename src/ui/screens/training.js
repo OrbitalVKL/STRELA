@@ -842,7 +842,7 @@ registerVoice('#/entrainement/jeu', {
     if (pos) { const p = pos.map(c => Math.round(c * 1000) / 1000); return play({ ...withRing(makeDart(d.segment, d.multiplier), p), pos: p }); }
     return play(d.ring ? { segment: d.segment, multiplier: 1, ring: d.ring } : makeDart(d.segment, d.multiplier));
   },
-  snap: () => { const r = tr(); return r ? { id: r.id, darts: r.darts } : null; },
+  snap: () => { const r = tr(); return r ? { id: r.id, darts: r.darts, visit: (trState().visitDarts || 0) % 3, end: false } : null; },
   noValidate: true, // pas de VALIDER : le retrait des fléchettes clôt la volée
   undo: () => { const r = tr(); if (!r) return false; r.ui.pick = null; const ok = trUndo(); if (ok) { buzz(BUZZ.undo); sound('undo'); } refresh(); return !!ok; },
   validate: () => false,

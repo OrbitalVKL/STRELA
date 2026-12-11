@@ -20,6 +20,9 @@ class Flavor {
     /** Appli en arrière-plan ou page rechargée : le comptage automatique s'arrête (la page le relance si besoin). */
     void pause() { autoscore.stop(); }
 
+    /** Retour au premier plan : la page relance l'interrogation que pause() a coupée. */
+    void resume() { autoscore.resume(); }
+
     /** Retour de l'installateur d'Android (PackageInstaller). */
     void start() {
         ContextCompat.registerReceiver(act, updater.receiver, new IntentFilter(Updater.ACTION), ContextCompat.RECEIVER_NOT_EXPORTED);

@@ -16,7 +16,7 @@ const LEAN = {
   in: ['VERS LE CENTRE', 'Les caméras lisent trop souvent la zone du dessous, vers le centre'],
   out: ['VERS LE BORD', 'Les caméras lisent trop souvent la zone du dessus, vers le bord'],
 };
-const LINK = { idle: 'PAS ENCORE LU', ok: 'CONNECTÉ', lost: 'PERDUE', unknown: 'FORME INCONNUE' };
+const LINK = { idle: 'PAS ENCORE LU', wait: 'EN ATTENTE', ok: 'CONNECTÉ', lost: 'PERDUE', unknown: 'FORME INCONNUE' };
 
 export function autoscoreScreen() {
   const s = autoscoreSetting();

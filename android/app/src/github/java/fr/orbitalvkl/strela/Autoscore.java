@@ -5,6 +5,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +22,7 @@ import java.util.concurrent.TimeUnit;
  *
  * Réseau en clair : le boîtier répond en http sur le réseau local. La variante github autorise le clair dans son
  * network_security_config (Android ne sait pas le limiter à une plage d'adresses) ; la vraie protection est ici :
- * adresse privée ou locale exigée, redirections refusées, délais courts, corps limité à 256 Ko.
+ * adresse privée ou locale exigée après résolution du nom (connexion à l'IP résolue, rien d'autre que http://hôte[:port]), redirections refusées, délais courts, corps limité à 256 Ko.
  * Un seul fil d'arrière-plan ; les résultats partent vers la page par act.push (qui repasse par le fil principal).
  */
 class Autoscore {
@@ -41,31 +42,45 @@ class Autoscore {
 
     Autoscore(MainActivity a) { act = a; }
 
-    /** Adresse privée ou locale seulement : 10/8, 172.16/12, 192.168/16, 169.254/16, 127/8, ::1, « .local », nom sans point. */
-    static boolean isLocalHost(String host) {
-        if (host == null || host.isEmpty()) return false;
-        String h = host.toLowerCase(java.util.Locale.ROOT);
-        if (h.startsWith("[") && h.endsWith("]")) h = h.substring(1, h.length() - 1);
-        if (h.equals("::1")) return true;
-        if (h.contains(":")) return false;
-        if (h.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
-            String[] p = h.split("\\.");
-            int[] v = new int[4];
-            for (int i = 0; i < 4; i++) { v[i] = Integer.parseInt(p[i]); if (v[i] > 255) return false; }
-            return v[0] == 10 || v[0] == 127 || (v[0] == 172 && v[1] >= 16 && v[1] <= 31)
-                || (v[0] == 192 && v[1] == 168) || (v[0] == 169 && v[1] == 254);
-        }
-        if (h.matches("[0-9.]+")) return false; // adresse mal formée
-        return h.endsWith(".local") || !h.contains(".");
+    /** Adresse locale : privée (10/8, 172.16/12, 192.168/16, IPv6 ULA fc00::/7), lien local (169.254/16, fe80::/10) ou boucle (127/8, ::1). */
+    static boolean isLocalAddress(InetAddress ad) {
+        if (ad == null) return false;
+        if (ad.isSiteLocalAddress() || ad.isLinkLocalAddress() || ad.isLoopbackAddress()) return true;
+        byte[] b = ad.getAddress();
+        return b.length == 16 && (b[0] & 0xFE) == 0xFC; // ULA IPv6 fc00::/7 (isSiteLocalAddress ne la reconnaît pas)
     }
 
-    /** null si l'adresse est acceptée, sinon le message d'erreur. */
-    static String check(String url) {
-        try {
-            URI u = new URI(url);
-            if (!"http".equalsIgnoreCase(u.getScheme()) || u.getUserInfo() != null) return "adresse hors du réseau local";
-            return isLocalHost(u.getHost()) ? null : "adresse hors du réseau local";
-        } catch (Exception e) { return "adresse hors du réseau local"; }
+    /** Une adresse vérifiée : l'IP résolue (la connexion s'y fait directement, sans nouvelle résolution) et l'url qui l'utilise. */
+    static final class Target {
+        final String base;       // http://IP:port, sans chemin
+        final String host;       // nom d'origine (en-tête Host)
+        Target(String base, String host) { this.base = base; this.host = host; }
+    }
+
+    /**
+     * Vérifie et résout l'adresse (à appeler sur le fil d'arrière-plan : la résolution d'un nom peut durer). Seulement
+     * `http://hôte[:port]` : ni chemin, ni requête, ni fragment, ni identifiants. Le nom est résolu ici et l'adresse obtenue doit
+     * être locale ; la connexion se fait à cette IP (pas de seconde résolution qui pourrait répondre autre chose).
+     * Lève une exception « adresse hors du réseau local » sinon.
+     */
+    static Target resolve(String url) throws Exception {
+        final String bad = "adresse hors du réseau local";
+        URI u;
+        try { u = new URI(url); } catch (Exception e) { throw new Exception(bad); }
+        if (!"http".equalsIgnoreCase(u.getScheme()) || u.getUserInfo() != null || u.getHost() == null) throw new Exception(bad);
+        String path = u.getRawPath();
+        if ((path != null && !path.isEmpty() && !path.equals("/")) || u.getRawQuery() != null || u.getRawFragment() != null) throw new Exception(bad);
+        String host = u.getHost();
+        if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
+        InetAddress ad;
+        try { ad = InetAddress.getByName(host); } catch (Exception e) { throw new Exception("boîtier introuvable"); }
+        if (!isLocalAddress(ad)) throw new Exception(bad);
+        String ip = ad.getHostAddress();
+        int pct = ip.indexOf('%');
+        if (pct >= 0) ip = ip.substring(0, pct); // portée IPv6 : gardée hors de l'url
+        if (ip.contains(":")) ip = "[" + ip + "]";
+        int port = u.getPort() < 0 ? 80 : u.getPort();
+        return new Target("http://" + ip + ":" + port, host);
     }
 
     /** Lecture d'une adresse ; lève une exception (message en français) si elle échoue. */
@@ -107,25 +122,33 @@ class Autoscore {
         } catch (Exception e) { /* */ }
     }
 
-    /** Interrogation continue ; 'started', ou 'refused' (adresse hors réseau local : l'erreur part aussi à la page). */
+    /** Interrogation continue ; 'started' (la vérification de l'adresse et sa résolution se font sur le fil d'arrière-plan). */
     synchronized String start(String url) {
         stop();
-        String bad = check(url);
-        if (bad != null) { send("error", "error", bad); return "refused"; }
         final int my = ++gen;
         version = "";
-        job = pool.schedule(() -> tick(url, my), 0, TimeUnit.MILLISECONDS);
+        job = pool.schedule(() -> begin(url, my), 0, TimeUnit.MILLISECONDS);
         return "started";
     }
 
-    void tick(String url, int my) {
+    void begin(String url, int my) {
+        Target t;
+        try { t = resolve(url); } catch (Exception e) {
+            if (my == gen) send("error", "error", why(e));
+            synchronized (this) { if (my == gen) job = pool.schedule(() -> begin(url, my), RETRY_MS, TimeUnit.MILLISECONDS); }
+            return;
+        }
+        tick(t, my);
+    }
+
+    void tick(Target t, int my) {
         boolean ok = false;
         try {
             if (my != gen) return;
-            String body = fetch(url + "/api/state");
+            String body = fetch(t.base + "/api/state");
             if (my != gen) return;
             if (version.isEmpty()) {
-                try { version = fetch(url + "/api/version").trim(); } catch (Exception e) { /* facultative, réessayée au tour suivant */ }
+                try { version = fetch(t.base + "/api/version").trim(); } catch (Exception e) { /* facultative, réessayée au tour suivant */ }
             }
             send("state", "body", body, "version", version);
             ok = true;
@@ -133,24 +156,26 @@ class Autoscore {
             if (my == gen) send("error", "error", why(e));
         }
         synchronized (this) {
-            if (my == gen) job = pool.schedule(() -> tick(url, my), ok ? POLL_MS : RETRY_MS, TimeUnit.MILLISECONDS);
+            if (my == gen) job = pool.schedule(() -> tick(t, my), ok ? POLL_MS : RETRY_MS, TimeUnit.MILLISECONDS);
         }
     }
 
     /** Un seul essai (version + état) pour TESTER. */
     synchronized String probe(String url) {
-        String bad = check(url);
-        if (bad != null) { send("probe", "ok", false, "error", bad); return "refused"; }
         pool.execute(() -> {
             try {
-                String body = fetch(url + "/api/state");
+                Target t = resolve(url);
+                String body = fetch(t.base + "/api/state");
                 String v = "";
-                try { v = fetch(url + "/api/version").trim(); } catch (Exception e) { /* facultative */ }
+                try { v = fetch(t.base + "/api/version").trim(); } catch (Exception e) { /* facultative */ }
                 send("probe", "ok", true, "version", v, "body", body);
             } catch (Exception e) { send("probe", "ok", false, "error", why(e)); }
         });
         return "started";
     }
+
+    /** Retour au premier plan : la page relance l'interrogation (coupée à onPause). Événement { autoscore: { type: 'resumed' } }. */
+    void resume() { send("resumed"); }
 
     /** Arrêt de l'interrogation continue (page quittée, appli en arrière-plan, demande de la page). */
     synchronized void stop() {

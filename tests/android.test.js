@@ -77,12 +77,22 @@ test('comptage auto (0.37.0) : réseau en clair et code dans la variante github 
   for (const f of [...javaIn(`${APP}/src/main/java`), ...javaIn(`${APP}/src/play/java`)]) assert.doesNotMatch(read(f), /autoscore/i, `${f} sans comptage auto`);
   const a = read(`${APP}/src/github/java/fr/orbitalvkl/strela/Autoscore.java`);
   assert.match(a, /adresse hors du réseau local/);
+  // Résolution du nom sur le fil d'arrière-plan, adresse locale exigée, connexion à l'IP résolue, rien d'autre que http://hôte[:port].
+  assert.match(a, /InetAddress\.getByName\(/);
+  assert.match(a, /isSiteLocalAddress\(\) \|\| ad\.isLinkLocalAddress\(\) \|\| ad\.isLoopbackAddress\(\)/);
+  assert.match(a, /0xFE\) == 0xFC/, 'IPv6 ULA fc00::/7');
+  assert.match(a, /getRawQuery\(\) != null \|\| u\.getRawFragment\(\) != null/, 'ni requête ni fragment');
+  assert.match(a, /fetch\(t\.base \+ "\/api\/state"\)/, 'lecture à l\'IP résolue');
+  assert.doesNotMatch(a, /fetch\(url \+/, 'jamais de seconde résolution du nom');
+  assert.match(a, /void resume\(\)/, 'événement de reprise');
   assert.match(a, /setInstanceFollowRedirects\(false\)/);
   assert.match(a, /MAX_BODY = 256 \* 1024/);
   assert.match(a, /TIMEOUT_MS = 1500/);
   const b = read(`${APP}/src/github/java/fr/orbitalvkl/strela/UpdateBridge.java`);
   for (const m of ['autoscoreStart', 'autoscoreStop', 'autoscoreProbe']) assert.match(b, new RegExp(`public \\w+ ${m}\\(`), m);
   assert.match(read(`${APP}/src/main/java/fr/orbitalvkl/strela/MainActivity.java`), /flavor\.pause\(\)/, 'arrêt en arrière-plan');
+  assert.match(read(`${APP}/src/main/java/fr/orbitalvkl/strela/MainActivity.java`), /flavor\.resume\(\)/, 'relance au retour au premier plan');
+  assert.match(read(`${APP}/src/main/java/fr/orbitalvkl/strela/MainActivity.java`), /flavor\.resume\(\)/, 'relance au retour au premier plan');
 });
 
 /** Manifestes fusionnés de la variante play (debug, release), s'ils ont été produits par une compilation. */

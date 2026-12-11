@@ -321,7 +321,7 @@ function hit(seg, forced = null, fromHost = false) {
 registerVoice('#/cricket', {
   ready: () => !!store.ck && !store.ck.ui.pause,
   play: d => (onlineGame() ? onlineInput('dart', d) : hit(d.segment, makeDart(d.segment, d.multiplier))), // pas de point d'impact au Cricket (la saisie au doigt n'en garde pas)
-  snap: () => { const g = store.ck; return g && !onlineGame() ? { id: g.id, darts: g.darts } : null; },
+  snap: () => { const g = store.ck; if (!g || onlineGame()) return null; const s = ckState(); return { id: g.id, darts: g.darts, visit: s.visit ? s.visit.darts.length : 0, end: s.lastEvent === 'leg_won' || s.lastEvent === 'match_won' || s.status === 'finished' }; },
   undo: () => { if (!store.ck || !store.ck.darts.length) return false; if (onlineGame()) return onlineInput('undo'); undoCk(); refresh(); return true; },
   validate: () => {
     const g = store.ck;

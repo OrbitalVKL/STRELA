@@ -359,6 +359,15 @@ test('APK github : le comptage auto passe par la passerelle (url, événements, 
     await emit({ type: 'state', body: '{"connected":true,"running":true,"status":"Throw","throws":[]}', version: '2.0.2' });
     await page.waitForFunction(() => /2\.0\.2/.test(document.querySelector('.cam-screen')?.textContent || ''));
     await emit({ type: 'error', error: 'injoignable' });
+    // B1 : la coquille avait coupé l'interrogation (onPause) ; au retour au premier plan elle envoie « resumed » et la page relance.
+    const nStart = (await calls(page, 'autoscoreStart')).length;
+    await emit({ type: 'resumed' });
+    await page.waitForFunction(n => window.__calls.filter(c => c[0] === 'autoscoreStart').length > n, nStart);
+    assert.deepEqual((await calls(page, 'autoscoreStart')).at(-1), ['http://192.168.1.50:3180']);
+    // Même chose quand la page redevient visible.
+    const nVis = (await calls(page, 'autoscoreStart')).length;
+    await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
+    await page.waitForFunction(n => window.__calls.filter(c => c[0] === 'autoscoreStart').length > n, nVis);
     // TESTER : une seule sonde par la passerelle, résultat par l'événement.
     await page.click('[data-act="cam-test"]');
     await page.waitForFunction(() => window.__calls.some(c => c[0] === 'autoscoreProbe'));
