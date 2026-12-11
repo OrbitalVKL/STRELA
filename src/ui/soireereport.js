@@ -1,26 +1,27 @@
-// Strela — rapport d'une soirée en 4 feuilles A4 (lot 7.8, version 0.8.0 ; choix de Guillaume le 13/11 : les trois ;
-// 0.11.1 : feuille D, demande de Guillaume « inclure les badges et les défis aux feuilles de KPI, enrichir les KPI »).
-//   A · PODIUM ET CARTES : podium, une carte par joueur (courbe de ses moyennes, moyenne, meilleure / pire volée, 100+,
-//       verres dessinés, cible colorée là où il a lancé, taux de triples), qui a gagné chaque partie (0.11.2 : plus de tournée).
-//   B · CHRONOLOGIE : la soirée heure par heure (parties, vainqueur, dernier, verres de chacun à leur heure), moyenne de
-//       chaque partie par joueur, trophées, liste des parties.
-//   C · DUELS ET CIBLES : qui bat qui (parties où la ligne a fini devant la colonne), barres comparées (moyenne, 100+,
-//       triples, bust, verres), une grande cible chiffrée par joueur et ses secteurs fétiches.
-//   D · CHIFFRES, DÉFIS ET BADGES : tous les chiffres de chacun (tableau), les défis de la soirée (réussis / ratés, la
-//       liste avec leur gage) et les badges gagnés ce soir-là (extra.badges, calculés par l'interface).
-// Dessin sur canvas, papier blanc, encre et rouge de la DA (théme clair), couleurs d'avatar pour reconnaître les
-// joueurs. On dessine dans une page logique de 794 × 1123 (A4 à 96 ppp) agrandie à PAGE_W × PAGE_H (150 ppp).
-// Les données viennent de soireeModel() (engine/soiree.js) ; `who(id)` donne { name, color, initials, img }.
+// Strela — rapport d'une soirée en 4 feuilles A4 (lot 7.8, version 0.8.0 ; 0.35.0 : export tous jeux, maquettes export-1 et export-2).
+//   1 · BILAN : podium, la soirée en chiffres (parties par jeu, fléchettes, verres, moqueries), classement tous jeux, trophées
+//       dont ceux de la honte (motarde du fossé, roi des uns, roi du bust).
+//   2 · PAR JEU : un tableau par jeu joué (X01, Cricket, Killer, exercices) avec tous les chiffres de l'appli, le meilleur du
+//       soir en vidéo inverse ; les verres, les défis.
+//   3 · LES MOMENTS : la soirée racontée partie par partie (moqueries, 100+, volées de Cricket, défis réussis, verres), puis le
+//       palmarès des moqueries. Les moments viennent de engine/moments.js (recalculés depuis les fléchettes).
+//   4 · DUELS ET CIBLES : qui bat qui (Cricket compris), barres comparées, une grande cible chiffrée par joueur.
+// Trop de parties ou de moments : la frise de la feuille 3 se resserre (les lignes d'un même genre se regroupent, puis une seule
+// ligne par partie), jamais de page de plus. Beaucoup de joueurs : les lignes des tableaux se resserrent.
+// Dessin sur canvas, papier blanc, encre et rouge de la DA (thème clair), couleurs d'avatar pour reconnaître les joueurs.
+// On dessine dans une page logique de 794 × 1123 (A4 à 96 ppp) agrandie à PAGE_W × PAGE_H (150 ppp).
+// Les données viennent de soireeModel() (engine/soiree.js) et de soireeMoments() (engine/moments.js) ; `who(id)` donne
+// { name, color, initials, img }.
 import { PAGE_W, PAGE_H } from './sheet.js';
 import { mix } from './theme.js';
 import { litersText, drinksText } from '../engine/alcohol.js';
-import { label, shortLabel } from '../engine/glossary.js';
-import { DEFIS } from '../engine/defis.js';
+import { label } from '../engine/glossary.js';
+import { soireeMoments } from '../engine/moments.js';
 
 const LW = 794, LH = 1123, MX = 34;
 const K = PAGE_W / LW;
 const PAPER = '#FFFFFF', INK = '#14171A', RED = '#9E4A4A', ON_RED = '#F2F0EA', AV_INK = '#ECEDEE';
-const MUT = mix(INK, 0.62, PAPER), RULE = mix(INK, 0.3, PAPER), F08 = mix(INK, 0.08, PAPER), F14 = mix(INK, 0.14, PAPER), F18 = mix(INK, 0.18, PAPER);
+const MUT = mix(INK, 0.62, PAPER), RULE = mix(INK, 0.3, PAPER), F08 = mix(INK, 0.08, PAPER);
 const FONT = '"Martian Mono", ui-monospace, monospace';
 const SECT = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const DAYS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
@@ -67,18 +68,6 @@ function glass(x, X, Y, s = 8, color = INK) {
   x.beginPath(); x.moveTo(X + k, Y); x.lineTo(X + 7 * k, Y); x.lineTo(X + 6 * k, Y + 9 * k); x.lineTo(X + 2 * k, Y + 9 * k); x.closePath(); x.stroke();
   x.beginPath(); x.moveTo(X + 1.5 * k, Y + 3.5 * k); x.lineTo(X + 6.5 * k, Y + 3.5 * k); x.lineTo(X + 5.9 * k, Y + 8.5 * k); x.lineTo(X + 2.1 * k, Y + 8.5 * k); x.closePath(); x.fill();
 }
-
-/** Pinte (0.8.2) : chope à anse, plus haute que le verre ; s = largeur du corps + anse (comme le verre). */
-function pintGlyph(x, X, Y, s = 8, color = INK) {
-  const k = s / 8;
-  x.strokeStyle = color; x.lineWidth = 0.9 * k; x.fillStyle = color;
-  x.strokeRect(X + 0.5 * k, Y - 2 * k, 5.6 * k, 11 * k);
-  x.fillRect(X + 1.1 * k, Y + 1.2 * k, 4.4 * k, 7.2 * k);
-  x.beginPath(); x.moveTo(X + 6.1 * k, Y + 0.8 * k); x.lineTo(X + 8.2 * k, Y + 0.8 * k); x.lineTo(X + 8.2 * k, Y + 5.6 * k); x.lineTo(X + 6.1 * k, Y + 5.6 * k); x.stroke();
-}
-/** Un verre enregistré : verre de 25 cl ou pinte. */
-const drinkGlyph = (x, d, X, Y, s, color = INK) => (d.pint ? pintGlyph(x, X, Y, s, color) : glass(x, X, Y, s, color));
-
 /** Avatar carré : photo ou pictogramme (image préparée), sinon initiales, sur la couleur du joueur. */
 function face(x, p, X, Y, s) {
   rect(x, X, Y, s, s, p.color);
@@ -86,7 +75,6 @@ function face(x, p, X, Y, s) {
   else if (p.img) { const m = s * 0.16; x.drawImage(p.img, X + m, Y + m, s - 2 * m, s - 2 * m); }
   else T(x, p.initials, X + s / 2, Y + s * 0.64, { px: s * 0.38, w: 700, color: AV_INK, align: 'center' });
 }
-
 /** Cible colorée selon le nombre de fléchettes par secteur (rouge = souvent ; racine carrée, pour voir aussi les secteurs
  * peu touchés) ; nums : nombres dans les secteurs. */
 function board(x, sec, cx, cy, r, { nums = false } = {}) {
@@ -116,284 +104,390 @@ function h2(x, label, X, Y, w = LW - 2 * MX) {
   hline(x, X, X + w, Y + 5);
 }
 
-function header(x, m, page, label) {
-  T(x, `FEUILLE ${page} · ${label}`, LW - MX, 20, { px: 9, color: MUT, ls: 1.2, align: 'right' });
+
+// ------------------------------------------------------------------ en-tête, pied, aides communes
+const DAYS_LONG = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+/** « Jeudi 10 décembre 2026 » (une soirée sur plusieurs jours : « Du 10/12 au 14/12/2026 »). */
+function dateText(m) {
+  const d = new Date(m.start), e = new Date(m.endAt);
+  if (m.oneDay) return `${cap(DAYS_LONG[d.getDay()])} ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  const dm = t => `${pad2(t.getDate())}/${pad2(t.getMonth() + 1)}`;
+  return `Du ${dm(d)} au ${dm(e)}/${e.getFullYear()}`;
+}
+/** « SOIRÉE DU JEUDI 10 DÉC. » (en-tête de la feuille 1). */
+function titleDate(m) {
+  const d = new Date(m.start), e = new Date(m.endAt);
+  if (m.oneDay) return `SOIRÉE DU ${DAYS_LONG[d.getDay()].toUpperCase()} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()}.`;
+  return `SOIRÉE DU ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3).toUpperCase()}. AU ${e.getDate()} ${MONTHS[e.getMonth()].slice(0, 3).toUpperCase()}.`;
+}
+const footText = m => `STRELA · SOIRÉE ${m.oneDay ? 'DU ' : ''}${dateText(m)}`.toUpperCase();
+
+/** Bande rouge : titre, ligne de chiffres, étiquette de la feuille à droite. */
+function header(x, m, title, tag, page) {
   rect(x, MX, 30, LW - 2 * MX, 62, RED);
-  const d = new Date(m.start), e = new Date(m.endAt), dm = t => `${pad2(t.getDate())}/${pad2(t.getMonth() + 1)}`;
-  T(x, 'RAPPORT DE SOIRÉE', MX + 16, 52, { px: 11, color: ON_RED, ls: 0.7 });
-  T(x, m.oneDay ? `${DAYS[d.getDay()]} ${dm(d)}` : `DU ${dm(d)} AU ${dm(e)}`, MX + 16, 79, { px: 22, w: 700, color: ON_RED, ls: 2.6, max: 380 });
-  const R = LW - MX - 16;
-  T(x, `${m.oneDay ? `${hhmm(m.start)} → ${hhmm(m.endAt)} · ` : ''}${plural(m.games, 'PARTIE', 'PARTIES')} · ${plural(m.rows.length, 'JOUEUR', 'JOUEURS')}`, R, 58, { px: 11, color: ON_RED, ls: 0.7, align: 'right' });
-  const w = T(x, `${drinksText(m.tally).toUpperCase()}${m.drinks ? ` · ${litersText(m.liters).toUpperCase()}` : ''}`, R, 77, { px: 11, color: ON_RED, ls: 0.7, align: 'right' });
-  glass(x, R - w - 13, 67, 8, ON_RED);
+  rect(x, LW - MX - 92, 30, 1, 62, mix(ON_RED, 0.5, RED));
+  T(x, title, MX + 16, 58, { px: 21, w: 700, color: ON_RED, ls: 2.4, max: LW - 2 * MX - 120 });
+  const parts = [dateText(m)];
+  if (m.oneDay) parts.push(`${hhmm(m.start)} – ${hhmm(m.endAt)}`);
+  parts.push(plural(m.games, 'partie', 'parties'), plural(m.rows.length, 'joueur', 'joueurs'));
+  parts.push(drinksText(m.tally).replace(/^0 verre$/, '0 verre'));
+  T(x, parts.join(' · '), MX + 16, 80, { px: 9.5, color: ON_RED, ls: 0.4, max: LW - 2 * MX - 120 });
+  T(x, tag, LW - MX - 46, 57, { px: 8.5, w: 700, color: ON_RED, ls: 1.2, align: 'center' });
+  T(x, `${page}/${PAGES}`, LW - MX - 46, 71, { px: 8.5, w: 700, color: ON_RED, ls: 1.2, align: 'center' });
 }
 const PAGES = 4;
-function footer(x, page) {
-  T(x, 'Strela · compteur de fléchettes', MX, LH - 16, { px: 8, color: MUT });
-  T(x, `${page} / ${PAGES}`, LW - MX, LH - 16, { px: 8, color: MUT, align: 'right' });
+function footer(x, m, page) {
+  hline(x, MX, LW - MX, LH - 30, RULE, 0.6);
+  T(x, footText(m), MX, LH - 16, { px: 7.5, color: MUT, ls: 0.6, max: LW - 2 * MX - 90 });
+  T(x, `FEUILLE ${page} / ${PAGES}`, LW - MX, LH - 16, { px: 7.5, color: MUT, ls: 0.6, align: 'right' });
 }
-/** Étoile d'un défi : pleine (rouge) si réussi, vide (trait) sinon. */
-function star(x, cx, cy, r, full) {
-  const pts = [];
-  for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; pts.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); }
-  x.beginPath(); pts.forEach(([X, Y], k) => (k ? x.lineTo(X, Y) : x.moveTo(X, Y))); x.closePath();
-  if (full) { x.fillStyle = RED; x.fill(); } else { x.strokeStyle = MUT; x.lineWidth = 1; x.stroke(); }
+/** Titre de section avec une précision en gris à côté. */
+function h2n(x, text, note, X, Y, w = LW - 2 * MX) {
+  const tw = T(x, text, X, Y, { px: 10, w: 700, ls: 1.4 });
+  const nw = note ? T(x, note, X + tw + 8, Y, { px: 8.5, color: MUT, max: w - tw - 30 }) + 8 : 0;
+  hline(x, X + tw + nw + 8, X + w, Y - 3);
 }
+const kindNames = m => [['x01', 'X01'], ['cricket', 'Cricket'], ['killer', 'Killer'], ['cible', 'Exercices']].filter(([k]) => m.counts[k]);
+/** Rangée de tableau : avatar carré + pseudo. */
+function who2(x, p, X, Y, s, max) {
+  face(x, p, X, Y, s);
+  T(x, p.name.toUpperCase(), X + s + 6, Y + s * 0.7, { px: Math.min(10, s * 0.55), w: 700, max });
+}
+const vw = (won, played) => (played ? `${won}/${played}` : '–');
 
-// ------------------------------------------------------------------ feuille A : podium et cartes
-function pageA(x, m, who) {
-  header(x, m, 'A', 'PODIUM ET CARTES');
-  h2(x, 'PODIUM', MX, 112);
-  const base = 336;
-  const pod = [m.rows[1], m.rows[0], m.rows[2]];
-  const hs = [86, 120, 64], marks = ['2', '1', '3'];
-  pod.forEach((r, k) => {
+// ------------------------------------------------------------------ feuille 1 : le bilan
+function pageBilan(x, m, who, ex) {
+  header(x, m, titleDate(m), 'BILAN', 1);
+  const rows = m.rows;
+  // Podium : 2e, 1er, 3e (victoires sur toutes les parties).
+  const pod = [[rows[1], 2], [rows[0], 1], [rows[2], 3]];
+  const pw = (LW - 2 * MX - 2 * 10) / 3, Y0 = 110;
+  pod.forEach(([r, place], k) => {
     if (!r) return;
-    const p = who(r.id), cx = LW / 2 + (k - 1) * 164, top = base - hs[k], s = k === 1 ? 50 : 40;
-    rect(x, cx - 75, top, 150, hs[k], k === 1 ? INK : F18);
-    T(x, marks[k], cx, top + hs[k] / 2 + 11, { px: 30, w: 700, color: k === 1 ? PAPER : INK, align: 'center' });
-    T(x, `${shortLabel('average').toUpperCase()} ${dec(r.average)}`, cx, top - 8, { px: 10, color: MUT, align: 'center' });
-    T(x, plural(r.won, 'VICTOIRE', 'VICTOIRES'), cx, top - 21, { px: 10, color: MUT, align: 'center' });
-    T(x, p.name.toUpperCase(), cx, top - 36, { px: k === 1 ? 14 : 12, w: 700, align: 'center', max: 150 });
-    face(x, p, cx - s / 2, top - 52 - s, s);
+    const X = MX + k * (pw + 10), first = place === 1, h = first ? 150 : 128, Y = Y0 + (first ? 0 : 22), p = who(r.id);
+    if (first) rect(x, X, Y, pw, h, INK); else frame(x, X, Y, pw, h);
+    const fg = first ? PAPER : INK, dim = first ? mix(PAPER, 0.7, INK) : MUT;
+    face(x, p, X + pw / 2 - 22, Y + 14, 44);
+    T(x, place === 1 ? '1ER' : `${place}E`, X + pw / 2, Y + 82, { px: first ? 24 : 22, w: 800, color: fg, align: 'center' });
+    T(x, p.name.toUpperCase(), X + pw / 2, Y + 100, { px: 11.5, w: 700, color: fg, ls: 1, align: 'center', max: pw - 12 });
+    T(x, `${plural(r.won, 'victoire', 'victoires')} · ${plural(r.played, 'partie', 'parties')}`, X + pw / 2, Y + 117, { px: 8.5, color: dim, align: 'center', max: pw - 10 });
   });
-  // Cartes des joueurs
-  h2(x, 'LES JOUEURS', MX, 360);
-  const y0 = 372, rows = Math.ceil(m.rows.length / 2), gap = 10;
-  const ch = Math.min(160, (LH - 30 - 102 - 14 - y0 - (rows - 1) * gap) / rows);
-  const tourTop = y0 + rows * ch + (rows - 1) * gap + 14;
-  const cw = (LW - 2 * MX - gap) / 2;
-  const maxAvg = Math.max(1, ...m.rows.map(r => r.average || 0));
-  m.rows.forEach((r, i) => {
-    const X = MX + (i % 2) * (cw + gap), Y = y0 + Math.floor(i / 2) * (ch + gap);
-    frame(x, X, Y, cw, ch);
-    x.save(); x.translate(X, Y);
-    const s = ch / 160; x.scale(s, s);
-    card(x, m, who, r, i, cw / s, maxAvg);
-    x.restore();
+  // La soirée en chiffres
+  let y = 288;
+  h2n(x, 'LA SOIRÉE EN CHIFFRES', '', MX, y);
+  const gl = ex.games;
+  const dartsBy = k => gl.filter(g => g.kind === k).reduce((n, g) => n + (g.darts || 0), 0);
+  const darts = gl.reduce((n, g) => n + (g.darts || 0), 0) || m.totals.darts;
+  const names = kindNames(m);
+  const mo = ex.palmares.moto ? ex.palmares.moto.count : 0;
+  const tiles = [
+    ['PARTIES', String(m.games), names.map(([k, n]) => `${m.counts[k]} ${n}`).join(' · ')],
+    ['FLÉCHETTES', String(darts), names.map(([k, n]) => `${dartsBy(k)} ${n}`).join(' · ')],
+    ['VERRES', String(m.drinks), m.drinks ? litersText(m.liters) : 'rien bu'],
+    ['MOQUERIES', String(ex.mockeries.total), mo ? `dont ${plural(mo, 'moto', 'motos')} au fossé` : 'zéro, bravo'],
+  ];
+  const tw = (LW - 2 * MX) / 4;
+  tiles.forEach(([t, v, sub], k) => {
+    const X = MX + k * tw;
+    frame(x, X, y + 12, tw + (k < 3 ? 1 : 0), 72);
+    T(x, t, X + 10, y + 28, { px: 8, color: MUT, ls: 1.2 });
+    T(x, v, X + 10, y + 54, { px: 22, w: 800 });
+    const items = sub.split(' · ');
+    const two = items.length > 2 ? [items.slice(0, 2).join(' · '), items.slice(2).join(' · ')] : [sub];
+    two.forEach((line, q) => T(x, line, X + 10, y + 66 + q * 10, { px: 7.5, color: MUT, max: tw - 16 }));
   });
-  // 0.11.2 (Guillaume : personne ne paie sa tournée) : qui a gagné chaque partie, à la place des tournées.
-  h2(x, 'QUI A GAGNÉ CHAQUE PARTIE', MX, tourTop + 8);
-  if (m.timeline.length > 10) { winsTally(x, m, who, tourTop + 20); footer(x, 1); return; }
-  const gs = m.timeline, n = Math.max(1, gs.length), g6 = 6;
-  const bw = (LW - 2 * MX - g6 * (n - 1)) / n;
-  gs.forEach((g, k) => {
-    const X = MX + k * (bw + g6), Y = tourTop + 20;
-    frame(x, X, Y, bw, 66);
-    T(x, hhmm(g.at), X + bw / 2, Y + 13, { px: bw < 44 ? 7 : 9, color: MUT, align: 'center' });
-    if (g.abandoned || !g.winner) { T(x, g.abandoned ? 'ABANDON' : '—', X + bw / 2, Y + 40, { px: bw < 50 ? 6.5 : 8, w: 700, color: MUT, align: 'center', max: bw - 4 }); return; }
-    const p = who(g.winner), s = Math.min(24, bw - 10);
-    face(x, p, X + bw / 2 - s / 2, Y + 20, s);
-    T(x, p.name.toUpperCase(), X + bw / 2, Y + 58, { px: bw < 50 ? 6.5 : 8.5, w: 700, align: 'center', max: bw - 6 });
+  // Classement tous les jeux
+  y += 114;
+  h2n(x, 'CLASSEMENT', '· tous les jeux', MX, y);
+  const cols = [['VICTOIRES', 'won'], ['PARTIES', 'played'], ...kindNames(m).map(([k, n]) => [n.toUpperCase(), k]), ['VERRES', 'drinks'], ['MOQUERIES', 'mock']];
+  const nameW = 150, x0 = MX + 8 + nameW, cw = (LW - MX - x0) / cols.length;
+  const room = 770 - y; // jusqu'aux trophées
+  const rh = Math.max(14, Math.min(26, (room - 40) / Math.max(1, rows.length)));
+  cols.forEach(([t], k) => T(x, t, x0 + (k + 1) * cw - 4, y + 22, { px: 7.5, color: MUT, ls: 0.8, align: 'right' }));
+  T(x, 'JOUEUR', MX + 8, y + 22, { px: 7.5, color: MUT, ls: 0.8 });
+  hline(x, MX, LW - MX, y + 28, INK, 1);
+  const shown = rows.slice(0, Math.floor((room - 34) / rh));
+  shown.forEach((r, i) => {
+    const Y = y + 28 + i * rh, p = who(r.id), s = Math.min(18, rh - 6);
+    T(x, i + 1, MX + 4, Y + rh / 2 + 3.5, { px: 9, w: 700 });
+    face(x, p, MX + 18, Y + (rh - s) / 2, s);
+    T(x, p.name.toUpperCase(), MX + 18 + s + 6, Y + rh / 2 + 3.5, { px: 9.5, w: 700, max: nameW - s - 14 });
+    cols.forEach(([, key], k) => {
+      const R = x0 + (k + 1) * cw - 4, by = r.by || {};
+      let v;
+      if (key === 'won') { T(x, r.won, R, Y + rh / 2 + 4.5, { px: 12, w: 800, align: 'right' }); return; }
+      if (key === 'played') v = r.played;
+      else if (key === 'drinks') v = r.drinks;
+      else if (key === 'mock') v = ex.mockeries.byPlayer[r.id] || 0;
+      else v = by[key] ? vw(by[key].won, by[key].played) : '–';
+      T(x, v, R, Y + rh / 2 + 3.5, { px: 9.5, color: v === '–' ? MUT : INK, align: 'right' });
+    });
+    hline(x, MX, LW - MX, Y + rh, RULE, 0.4);
   });
-  footer(x, 1);
-}
-
-/** Plus de 10 parties : combien de parties chacun a gagnées (une case par joueur, du plus au moins). */
-function winsTally(x, m, who, Y) {
-  const count = Object.fromEntries(m.rows.map(r => [r.id, 0]));
-  for (const g of m.timeline) if (g.winner && !g.abandoned) count[g.winner] = (count[g.winner] || 0) + 1;
-  const ids = m.rows.map(r => r.id).sort((a, b) => count[b] - count[a]);
-  const n = ids.length, gap = 6, bw = (LW - 2 * MX - gap * (n - 1)) / n;
-  ids.forEach((id, k) => {
-    const X = MX + k * (bw + gap), p = who(id), s = Math.min(24, bw - 10);
-    frame(x, X, Y, bw, 66);
-    face(x, p, X + bw / 2 - s / 2, Y + 8, s);
-    T(x, p.name.toUpperCase(), X + bw / 2, Y + 44, { px: 8.5, w: 700, align: 'center', max: bw - 6 });
-    T(x, count[id] ? plural(count[id], 'VICTOIRE', 'VICTOIRES') : 'AUCUNE', X + bw / 2, Y + 58, { px: 8.5, w: count[id] ? 700 : 400, color: count[id] ? INK : MUT, align: 'center', max: bw - 6 });
-  });
-}
-
-function card(x, m, who, r, i, W, maxAvg) {
-  const p = who(r.id);
-  face(x, p, 10, 10, 30);
-  T(x, `${i + 1}. ${p.name.toUpperCase()}`, 48, 23, { px: 12, w: 700, max: W - 48 - 130 });
-  T(x, `${r.won} GAGNÉE${r.won > 1 ? 'S' : ''} SUR ${r.played} · ${r.busts} ${label('busts').toUpperCase()}`, 48, 37, { px: 10, color: MUT, max: W - 48 - 130 });
-  // Moyenne de chaque partie jouée (à son échelle).
-  T(x, 'MOYENNE PAR PARTIE', 10, 58, { px: 9, color: MUT, ls: 0.9 });
-  const vals = m.timeline.map(g => g.avg[r.id]).filter(v => v !== undefined && v !== null);
-  const sw = W - 150, sh = 30, sy = 66;
-  if (vals.length) {
-    const lo = Math.min(...vals) - 3, hi = Math.max(...vals) + 3;
-    const px = k => 12 + (vals.length > 1 ? k * (sw - 4) / (vals.length - 1) : (sw - 4) / 2);
-    const py = v => sy + sh - 3 - (v - lo) / (hi - lo) * (sh - 6);
-    x.strokeStyle = INK; x.lineWidth = 1.4; x.beginPath();
-    vals.forEach((v, k) => (k ? x.lineTo(px(k), py(v)) : x.moveTo(px(k), py(v))));
-    x.stroke();
-    vals.forEach((v, k) => rect(x, px(k) - 1.6, py(v) - 1.6, 3.2, 3.2, INK));
-    // Version 0.8.1 : la valeur de chaque partie au-dessus du point (une sur deux ou trois si elles sont serrées).
-    const every = Math.max(1, Math.ceil(24 / ((sw - 4) / Math.max(1, vals.length - 1))));
-    vals.forEach((v, k) => { if (k % every === 0 || k === vals.length - 1) T(x, dec(v, 0), px(k), py(v) - 4, { px: 7.5, w: 700, color: INK, align: 'center', halo: true }); });
-  }
-  const aw = T(x, dec(r.average), 10, 118, { px: 20, w: 700 });
-  const bx = 10 + aw + 10, bwid = Math.min(110, W - 150 - aw - 10);
-  if (bwid > 20) { frame(x, bx, 110, bwid, 8, INK, 1); rect(x, bx, 110, bwid * (r.average || 0) / maxAvg, 8, INK); }
-  let tx = 10;
-  for (const [t, v] of [[shortLabel('bestVisit').toUpperCase(), r.best], [shortLabel('worstVisit').toUpperCase(), r.worst ?? '—'], [shortLabel('tons').toUpperCase(), r.tons]]) {
-    tx += T(x, t, tx, 138, { px: 9, color: MUT, ls: 0.5 }) + 5;
-    tx += T(x, v, tx, 138, { px: 11, w: 700 }) + 14;
-  }
-  // Verres dessinés dans l'ordre où ils ont été pris (0.8.2 : la pinte est une chope, elle compte pour 2).
-  const list = m.drinkList[r.id] || [];
-  const gn = Math.min(list.length, Math.floor((W - 172) / 9.5));
-  for (let k = 0; k < gn; k++) drinkGlyph(x, list[k], 10 + k * 9.5, 146, 7.5);
-  T(x, drinksText(r.tally), 10 + gn * 9.5 + (gn ? 4 : 0), 155, { px: 10, color: MUT, max: W - 172 - gn * 9.5 });
-  // Cible et triples, à droite.
-  board(x, m.sectors[r.id] || {}, W - 66, 66, 52);
-  T(x, `TRIPLES ${pct(r.tripleRate)}`, W - 66, 138, { px: 9, color: MUT, ls: 0.6, align: 'center' });
-}
-
-// ------------------------------------------------------------------ feuille B : chronologie
-function pageB(x, m, who) {
-  header(x, m, 'B', 'CHRONOLOGIE');
-  h2(x, 'LA SOIRÉE HEURE PAR HEURE', MX, 112);
-  let lx = MX;
-  lx += T(x, 'Carré : vainqueur · ', lx, 130, { px: 9, color: MUT });
-  glass(x, lx + 1, 122, 6.5, MUT);
-  lx += 9 + T(x, ' : un verre, à son heure', lx + 9, 130, { px: 9, color: MUT });
-  if (m.rows.some(r => r.tally.pints)) { pintGlyph(x, lx + 8, 123, 6.5, MUT); T(x, ' : une pinte', lx + 17, 130, { px: 9, color: MUT }); }
-  const n = m.rows.length;
-  const L = MX + 94, R = LW - MX - 4;
-  const lastDrink = Math.max(0, ...Object.values(m.drinkTimes).flat());
-  const T0 = m.start - 10 * 60e3, T1 = Math.max(m.endAt, lastDrink) + 10 * 60e3;
-  // Un soir : l'axe est l'heure. Plusieurs jours (parties regroupées à la main) : une case égale par partie, et chaque
-  // verre placé dans la partie où il a été bu, à proportion.
-  const slots = m.timeline.length || 1;
-  const byGame = t => { let k = m.timeline.findIndex((g, i) => t < (m.timeline[i + 1] ? m.timeline[i + 1].at : Infinity)); if (k < 0) k = 0;
-    const g = m.timeline[k]; const f = g ? Math.min(1, Math.max(0, (t - g.at) / Math.max(1, g.end - g.at))) : 0; return (k + 0.1 + 0.8 * f) / slots; };
-  const tx = m.oneDay ? t => L + (t - T0) / (T1 - T0) * (R - L) : t => L + byGame(t) * (R - L);
-  const gx = (g, k) => (m.oneDay ? tx(g.at) : L + k / slots * (R - L));
-  const hy = 142, laneTop = 196, laneH = Math.min(34, 420 / Math.max(1, n)), laneBot = laneTop + n * laneH;
-  // Heures
-  const step = T1 - T0 > 8 * 3600e3 ? 60 : 30;
-  const first = new Date(T0); first.setMinutes(Math.ceil(first.getMinutes() / step) * step, 0, 0);
-  for (let t = first.getTime(); m.oneDay && t <= T1; t += step * 60e3) {
-    const full = new Date(t).getMinutes() === 0;
-    vline(x, tx(t), laneTop - 6, laneBot, RULE, full ? 0.8 : 0.4, full ? null : [2, 3]);
-    if (full) T(x, hhmm(t), tx(t), laneBot + 14, { px: 9, color: MUT, align: 'center' });
-  }
-  // Parties
-  m.timeline.forEach((g, k) => {
-    const next = m.timeline[k + 1];
-    const x0 = gx(g, k), x1 = Math.max(x0 + 4, (next ? gx(next, k + 1) : m.oneDay ? tx(g.end) : R) - (m.oneDay ? 3 : 1)), w = x1 - x0;
-    rect(x, x0, hy, w, 44, k % 2 ? F08 : F14);
-    if (!m.oneDay) vline(x, x0, laneTop - 6, laneBot, RULE, 0.4, [2, 3]);
-    if (w > 34) T(x, hhmm(g.at), x0 + 4, hy + 12, { px: 8, color: MUT });
-    if (w > 16) T(x, `P${g.n}`, x0 + 4, hy + 24, { px: w < 26 ? 7 : 9, w: 700 });
-    if (g.winner) {
-      const p = who(g.winner), q = Math.min(11, w - 4);
-      rect(x, x0 + (w > 16 ? 4 : 2), hy + 29, q, q, p.color);
-      if (w > 44) T(x, p.initials, x0 + 19, hy + 38, { px: 8, w: 700 });
-    } else if (g.abandoned && w > 40) T(x, 'ABANDON', x0 + 4, hy + 38, { px: 7, color: MUT });
-  });
-  // Joueurs : verres à leur heure, et le cumul en escalier.
-  m.rows.forEach((r, j) => {
-    const p = who(r.id), y = laneTop + j * laneH, base = y + laneH - 8, s = Math.min(24, laneH - 8);
-    face(x, p, MX, y + 1, s);
-    T(x, p.name.toUpperCase(), MX + s + 6, y + Math.min(12, laneH / 2), { px: laneH < 26 ? 8 : 9, w: 700, max: L - MX - s - 10 });
-    if (laneH >= 22) T(x, drinksText(r.tally), MX + s + 6, y + Math.min(23, laneH - 6), { px: 8, color: MUT });
-    hline(x, L, R, base, RULE, 0.6);
-    const ds = m.drinkList[r.id] || [];
-    const stepH = Math.min(2, (laneH - 16) / Math.max(1, r.drinks));
-    x.strokeStyle = RULE; x.lineWidth = 1; x.beginPath(); x.moveTo(L, base);
-    let lvl = 0; // cumul en verres de 25 cl : une pinte monte de 2
-    ds.forEach(d => { x.lineTo(tx(d.t), base - lvl * stepH); lvl += d.pint ? 2 : 1; x.lineTo(tx(d.t), base - lvl * stepH); });
-    x.lineTo(R, base - lvl * stepH); x.stroke();
-    const gs = Math.min(8, laneH * 0.3);
-    ds.forEach(d => drinkGlyph(x, d, tx(d.t) - gs / 2, base - gs * 1.25 - 4, gs));
-  });
-  // Moyenne de chaque partie
-  let y = laneBot + 42;
-  h2(x, 'MOYENNE DE CHAQUE PARTIE', MX, y);
-  const CH = 200, cy0 = y + 18, gsN = m.timeline.length;
-  const all = m.timeline.flatMap(g => Object.values(g.avg)).filter(v => v !== null && v !== undefined);
-  const lo = Math.max(0, Math.floor((Math.min(...all, 30) - 5) / 10) * 10), hi = Math.ceil((Math.max(...all, 40) + 5) / 10) * 10;
-  const cx = k => MX + 34 + (gsN > 1 ? k * (LW - 2 * MX - 34 - 128) / (gsN - 1) : (LW - 2 * MX - 162) / 2);
-  const cy = v => cy0 + CH - 24 - (v - lo) / (hi - lo) * (CH - 34);
-  for (let v = lo; v <= hi; v += 10) { hline(x, MX + 34, LW - MX - 122, cy(v), RULE, 0.4); T(x, v, MX + 28, cy(v) + 3, { px: 8, color: MUT, align: 'right' }); }
-  const every = Math.ceil(gsN / 14);
-  m.timeline.forEach((g, k) => { if (k % every === 0 || k === gsN - 1 && gsN <= 14) T(x, gsN > 7 ? `P${g.n}` : `P${g.n} ${hhmm(g.at)}`, cx(k), cy0 + CH - 6, { px: 8, color: MUT, align: 'center' }); });
-  const ends = [];
-  const cols = m.timeline.map(() => []); // valeurs de chaque partie, à écrire à côté des points (0.8.1)
-  m.rows.forEach((r, j) => {
-    const p = who(r.id);
-    const pts = m.timeline.map((g, k) => (g.avg[r.id] === undefined || g.avg[r.id] === null ? null : [cx(k), cy(g.avg[r.id]), k, g.avg[r.id]])).filter(Boolean);
-    if (!pts.length) return;
-    x.strokeStyle = p.color; x.lineWidth = j === 0 ? 2.6 : 1.4; x.beginPath();
-    pts.forEach(([X, Y], k) => (k ? x.lineTo(X, Y) : x.moveTo(X, Y))); x.stroke();
-    pts.forEach(([X, Y]) => rect(x, X - 2.5, Y - 2.5, 5, 5, p.color));
-    pts.forEach(([X, Y, k, v]) => cols[k].push({ X, Y, v, color: p.color }));
-    ends.push({ p, y: pts.at(-1)[1] });
-  });
-  const colW = gsN > 1 ? (cx(1) - cx(0)) : 200;
-  if (colW >= 22) {
-    for (const col of cols) {
-      col.sort((a, b) => a.Y - b.Y);
-      let last = -Infinity;
-      for (const c of col) {
-        const ly = Math.max(c.Y + 3, last + 8.5);
-        T(x, dec(c.v, 0), c.X + 5, ly, { px: 7.5, w: 700, color: c.color, halo: true });
-        last = ly;
-      }
-    }
-  }
-  ends.sort((a, b) => a.y - b.y).forEach((e, k, arr) => { e.ly = Math.max(e.y, k ? arr[k - 1].ly + 11 : -Infinity); });
-  ends.forEach(e => T(x, e.p.name.toUpperCase(), LW - MX - 90, e.ly + 3, { px: 9, w: 700, color: e.p.color, max: 90 }));
+  if (shown.length < rows.length) T(x, `… et ${rows.length - shown.length} autres joueurs (voir le tableau de bord)`, MX + 8, y + 28 + shown.length * rh + 12, { px: 8, color: MUT });
   // Trophées
-  y = cy0 + CH + 26;
-  h2(x, 'LES TROPHÉES', MX, y);
-  const tw = (LW - 2 * MX - 16) / 3;
-  m.trophies.forEach((t, k) => {
-    const X = MX + (k % 3) * (tw + 8), Y = y + 14 + Math.floor(k / 3) * 60, inv = t.key === 'king';
-    if (inv) rect(x, X, Y, tw, 52, INK); else frame(x, X, Y, tw, 52);
-    face(x, who(t.id), X + 9, Y + 9, 34);
-    T(x, t.label.toUpperCase(), X + 52, Y + 17, { px: 8.5, color: inv ? PAPER : MUT, ls: 0.6, max: tw - 58 });
-    T(x, who(t.id).name.toUpperCase(), X + 52, Y + 31, { px: 11.5, w: 700, color: inv ? PAPER : INK, max: tw - 58 });
-    T(x, `${t.value}${t.detail ? ` · ${t.detail}` : ''}`, X + 52, Y + 44, { px: 9, color: inv ? PAPER : INK, max: tw - 58 });
+  y += 28 + shown.length * rh + 34;
+  h2n(x, 'TROPHÉES', '', MX, y);
+  const tr = trophyList(m, who, ex);
+  const cwt = (LW - 2 * MX - 16) / 3, nrows = Math.max(1, Math.ceil(tr.length / 3)), th = Math.min(54, (LH - 40 - (y + 12) - (nrows - 1) * 6) / nrows);
+  tr.forEach((t, k) => {
+    const X = MX + (k % 3) * (cwt + 8), Y = y + 12 + Math.floor(k / 3) * (th + 6);
+    const shame = !!t.shame;
+    frame(x, X, Y, cwt, th, shame ? RED : RULE);
+    T(x, t.label.toUpperCase(), X + 10, Y + 14, { px: 7.5, color: shame ? RED : MUT, ls: 0.9, max: cwt - 16 });
+    T(x, `${t.name.toUpperCase()}${t.value ? ` · ${t.value}` : ''}`, X + 10, Y + 29, { px: 10.5, w: 700, color: shame ? RED : INK, max: cwt - 16 });
+    if (th > 40) T(x, t.detail || '', X + 10, Y + 43, { px: 8, color: MUT, max: cwt - 16 });
   });
-  y += 14 + Math.ceil(m.trophies.length / 3) * 60 + 22;
-  // Lot 9 : la moyenne de chacun au fil des verres (avant la liste des parties), s'il y a eu des verres.
-  if (m.drinks > 0 && m.levels) {
-    const rowH = Math.min(17, Math.max(11, (LH - 60 - y - 60) / (m.rows.length + 1)));
-    h2(x, 'MOYENNE AU FIL DES VERRES', MX, y);
-    const c0 = MX + 140, cw = (LW - MX - c0) / 6;
-    ['AUCUN', '1 VERRE', '2', '3', '4', '5 ET +'].forEach((h, k) => T(x, h, c0 + k * cw + cw / 2, y + 18, { px: 8, color: MUT, align: 'center', ls: 0.5 }));
-    m.rows.forEach((r, j) => {
-      const Y = y + 22 + j * rowH, lv = m.levels[r.id], p = who(r.id);
-      rect(x, MX, Y + 2, rowH - 4, rowH - 4, p.color);
-      T(x, p.name.toUpperCase(), MX + rowH + 2, Y + rowH - 4, { px: Math.min(9, rowH - 4), w: 700, max: c0 - MX - rowH - 8 });
-      const maxAvg = Math.max(1, ...lv.levels.map(L => L.average || 0));
-      lv.levels.forEach((L, k) => {
-        const X = c0 + k * cw;
-        if (!L.darts) { T(x, '·', X + cw / 2, Y + rowH - 4, { px: 9, color: RULE, align: 'center' }); return; }
-        rect(x, X + 2, Y + 2, (cw - 4) * (L.average / maxAvg), rowH - 4, L.level === lv.best ? mix(RED, 0.35, PAPER) : F08);
-        T(x, dec(L.average), X + cw / 2, Y + rowH - 4, { px: Math.min(9, rowH - 4), w: L.level === lv.best ? 800 : 400, align: 'center' });
-      });
-      hline(x, MX, LW - MX, Y + rowH, RULE, 0.4);
-    });
-    y += 22 + m.rows.length * rowH + 24;
-  }
-  // Les parties, s'il reste de la place.
-  const room = Math.floor((LH - 40 - y - 16) / 15);
-  if (room >= 2) {
-    h2(x, 'LES PARTIES', MX, y);
-    const shown = m.timeline.length > room ? room - 1 : room;
-    if (shown < m.timeline.length) T(x, `… et ${m.timeline.length - shown} autres parties (liste complète dans l'historique)`, MX, y + 20 + shown * 15, { px: 9, color: MUT });
-    m.timeline.slice(0, shown).forEach((g, k) => {
-      const Y = y + 20 + k * 15;
-      T(x, `P${g.n}`, MX, Y, { px: 9, w: 700 });
-      T(x, hhmm(g.at), MX + 34, Y, { px: 9, color: MUT });
-      T(x, `${g.startScore}`, MX + 82, Y, { px: 9, color: MUT });
-      T(x, g.abandoned ? 'abandonnée' : g.winner ? `gagnée par ${who(g.winner).name}` : '—', MX + 122, Y, { px: 9, w: 700, max: 250 });
-      T(x, plural(g.players.length, 'joueur', 'joueurs'), LW - MX, Y, { px: 9, color: MUT, align: 'right' });
-    });
-  }
-  footer(x, 2);
+  footer(x, m, 1);
 }
 
-// ------------------------------------------------------------------ feuille C : duels et cibles
-function pageC(x, m, who) {
-  header(x, m, 'C', 'DUELS ET CIBLES');
+/** Trophées de la feuille 1 : d'abord les honneurs, puis ceux de la honte (cadre rouge). [{ label, name, value, detail, shame? }] */
+function trophyList(m, who, ex) {
+  const out = [];
+  const T0 = key => m.trophies.find(t => t.key === key);
+  const add = (label, id, value, detail, shame = false) => { if (id !== undefined && id !== null) out.push({ label, name: who(id).name, value, detail, shame }); };
+  const king = T0('king'); if (king) add('Roi de la soirée', king.id, '', king.value);
+  const best = T0('best'); if (best) add(best.label, best.id, best.value, best.detail);
+  const avgH = m.highlights.find(h => h.key === 'average'); if (avgH) add(avgH.label, avgH.id, avgH.value, 'une partie de X01');
+  const ck = m.rows.filter(r => r.by.cricket && r.by.cricket.mpr).sort((a, b) => b.by.cricket.mpr - a.by.cricket.mpr)[0];
+  if (ck) add('Roi du Cricket', ck.id, dec(ck.by.cricket.mpr, 2), 'marques par volée');
+  const df = T0('defis'); if (df) add(df.label, df.id, '', `${df.value}${df.detail ? `, ${df.detail}` : ''}`);
+  const rg = T0('regular'); if (rg) add(rg.label, rg.id, '', rg.value);
+  const th = T0('drinks'); if (th) add(th.label, th.id, '', `${th.value} · ${th.detail}`);
+  // La honte
+  const top = kind => { const p = ex.palmares[kind]; if (!p) return null; const e = Object.entries(p.byPlayer).sort((a, b) => b[1] - a[1])[0]; return e ? { id: e[0], n: e[1] } : null; };
+  const firstOf = kind => ex.games.flatMap(g => g.moments.filter(mo => mo.kind === kind).map(mo => ({ ...mo, n: g.n })))[0];
+  const moto = top('moto');
+  if (moto) { const f = firstOf('moto'); add('Motarde du fossé', moto.id, `${moto.n} fois`, f ? `partie ${f.n}, à la suite` : '', true); }
+  const uns = top('uns');
+  const onesH = m.highlights.find(h => h.key === 'ones');
+  if (uns || onesH) {
+    const id = uns ? uns.id : onesH.id, row = m.rows.find(r => r.id === id), f = ex.games.flatMap(g => g.moments).find(mo => mo.kind === 'uns' && mo.player === id);
+    add('Roi des uns', id, row ? `${row.ones} uns` : '', f ? `une volée ${f.darts.map(d => d.replace(/^S/, '')).join(' · ')}` : 'fléchettes dans le 1', true);
+  }
+  const bu = T0('busts');
+  if (bu) { const bs = ex.games.flatMap(g => g.moments).filter(mo => mo.kind === 'bust' && mo.player === bu.id).sort((a, b) => b.remaining - a.remaining)[0];
+    add('Roi du bust', bu.id, bu.value.replace(' bust', ''), bs ? `dont ${bs.darts.map(oneDart).join(' puis ')} sur ${bs.remaining}` : '', true); }
+  return out;
+}
+
+// ------------------------------------------------------------------ feuille 2 : par jeu
+/** Tableau : cols [{ t, k (clé), w (poids), fmt?, dir? (1 : le plus haut est le meilleur, -1 : le plus bas), left? }] ; rows [{ id, ...valeurs }]. */
+function table(x, who, Y, cols, rows, rh) {
+  const W = LW - 2 * MX, nameW = 138, rest = W - nameW - 8, tot = cols.reduce((n, c) => n + (c.w || 1), 0);
+  // Poids → largeur ; un petit tableau (2 colonnes) ne s'étire pas : le bloc de colonnes reste collé à droite.
+  const unit = Math.min(rest / tot, 100);
+  let cx = LW - MX - unit * tot;
+  const pos = cols.map(c => { const w = unit * (c.w || 1), o = { c, X: cx, w }; cx += w; return o; });
+  T(x, 'JOUEUR', MX + 6, Y + 8, { px: 7, color: MUT, ls: 0.8 });
+  pos.forEach(({ c, X, w }) => T(x, c.t, c.left ? X + 6 : X + w - 6, Y + 8, { px: 7, color: MUT, ls: 0.4, align: c.left ? 'left' : 'right', max: w - 4 }));
+  hline(x, MX, LW - MX, Y + 13, INK, 1);
+  let y = Y + 13;
+  const best = {};
+  for (const c of cols) {
+    if (!c.dir) continue;
+    const vals = rows.map(r => r[c.k]).filter(v => typeof v === 'number' && Number.isFinite(v));
+    if (vals.length > 1 && new Set(vals).size > 1) best[c.k] = c.dir > 0 ? Math.max(...vals) : Math.min(...vals);
+  }
+  rows.forEach(r => {
+    const p = who(r.id), s = Math.min(16, rh - 5);
+    face(x, p, MX + 4, y + (rh - s) / 2, s);
+    T(x, p.name.toUpperCase(), MX + 4 + s + 6, y + rh / 2 + 3.5, { px: 9, w: 700, max: nameW - s - 10 });
+    pos.forEach(({ c, X, w }) => {
+      const v = r[c.k], top = best[c.k] !== undefined && v === best[c.k];
+      if (top) rect(x, X, y + 1, w, rh - 2, INK);
+      const str = c.fmt ? c.fmt(v, r) : (v === null || v === undefined ? '—' : String(v));
+      T(x, str, c.left ? X + 6 : X + w - 6, y + rh / 2 + 3.5, { px: 9, w: top ? 800 : 400, color: top ? PAPER : INK, align: c.left ? 'left' : 'right', max: w - 8 });
+    });
+    y += rh;
+    hline(x, MX, LW - MX, y, RULE, 0.4);
+  });
+  return y;
+}
+const sub = (rows, key) => rows.filter(r => r.by[key]);
+
+function pageParJeu(x, m, who, ex) {
+  header(x, m, 'PAR JEU', 'JEUX', 2);
+  const detailsOf = k => [...new Set(ex.games.filter(g => g.kind === k && g.detail).map(g => g.detail))];
+  const blocks = [];
+  if (m.counts.x01) blocks.push({ title: 'X01', note: `${plural(m.counts.x01, 'partie', 'parties')} · ${detailsOf('x01').join(', ')}`, rows: sub(m.rows, 'x01').map(r => ({ id: r.id, vp: r.by.x01, avg: r.average, f9: r.first9, best: r.best || null, worst: r.worst, tons: r.tons, tr: r.tripleRate, co: r.checkoutRate, bu: r.busts })),
+    cols: [{ t: 'V / P', k: 'vp', fmt: v => vw(v.won, v.played), w: 0.9 }, { t: 'MOY. / 3 FL.', k: 'avg', dir: 1, fmt: v => dec(v), w: 1.3 }, { t: '9 PREM.', k: 'f9', dir: 1, fmt: v => dec(v), w: 1 },
+      { t: 'MEILL. VOLÉE', k: 'best', dir: 1, w: 1.3 }, { t: 'PIRE', k: 'worst', dir: 1, w: 0.8 }, { t: '100+', k: 'tons', dir: 1, w: 0.8 },
+      { t: 'TRIPLES', k: 'tr', dir: 1, fmt: v => pct(v), w: 1 }, { t: 'DOUBLE FIN', k: 'co', dir: 1, fmt: v => pct(v), w: 1.1 }, { t: 'BUSTS', k: 'bu', w: 0.8 }] });
+  if (m.counts.cricket) blocks.push({ title: 'CRICKET', note: `${plural(m.counts.cricket, 'partie', 'parties')} · ${detailsOf('cricket').join(', ').toLowerCase()}`, rows: sub(m.rows, 'cricket').map(r => ({ id: r.id, vp: r.by.cricket, mpr: r.by.cricket.mpr, marks: r.by.cricket.marks, bv: r.by.cricket.bestVisit, darts: r.by.cricket.darts })),
+    cols: [{ t: 'V / P', k: 'vp', fmt: v => vw(v.won, v.played), w: 0.9 }, { t: 'MARQUES / VOLÉE', k: 'mpr', dir: 1, fmt: v => dec(v, 2), w: 1.5 }, { t: 'MARQUES', k: 'marks', dir: 1, w: 1 },
+      { t: 'MEILL. VOLÉE', k: 'bv', dir: 1, fmt: v => (v === null ? '—' : `${v} m.`), w: 1.2 }, { t: 'FLÉCHETTES', k: 'darts', w: 1 }] });
+  if (m.counts.killer) blocks.push({ title: 'KILLER', note: plural(m.counts.killer, 'partie', 'parties'), rows: sub(m.rows, 'killer').map(r => ({ id: r.id, vp: r.by.killer, kills: r.by.killer.kills, kv: r.by.killer.killerVisits, taken: r.by.killer.taken })),
+    cols: [{ t: 'V / P', k: 'vp', fmt: v => vw(v.won, v.played), w: 0.9 }, { t: 'ÉLIMINATIONS', k: 'kills', dir: 1, w: 1.2 }, { t: 'VOLÉES KILLER', k: 'kv', dir: 1, w: 1.2 }, { t: 'VIES PERDUES', k: 'taken', w: 1.1 }] });
+  const exo = new Map(ex.games.filter(g => g.kind === 'cible').map(g => [g.id, g]));
+  if (m.counts.cible) blocks.push({ title: 'EXERCICES À PLUSIEURS', note: plural(m.counts.cible, 'partie', 'parties'), rows: sub(m.rows, 'cible').map(r => ({ id: r.id, won: r.by.cible,
+    list: r.by.cible.list.map(l => `${(exo.get(l.id) || {}).detail || l.exercise} ${l.place}${l.place === 1 ? 'er' : 'e'}${l.score === null || l.score === undefined ? '' : ` (${l.score})`}`).join(' · ') })),
+    cols: [{ t: 'V / P', k: 'won', fmt: v => vw(v.won, v.played), w: 0.9 }, { t: 'EXERCICE · PLACE (SCORE)', k: 'list', left: true, w: 4 }] });
+  const drinkRows = m.drinkRows.filter(r => r.units > 0);
+  const defis = m.rows.filter(r => r.defisOk + r.defisKo);
+  const lineN = blocks.reduce((n, b) => n + b.rows.length, 0) + drinkRows.length + (m.drinkRows.length > drinkRows.length ? 1 : 0) + defis.length;
+  const fixed = blocks.length * 40 + 40 + 40 + 20;
+  const rh = Math.max(13, Math.min(22, (LH - 40 - 112 - fixed) / Math.max(1, lineN)));
+  let y = 112;
+  for (const b of blocks) {
+    h2n(x, b.title, `· ${b.note}`, MX, y + 8);
+    y = table(x, who, y + 16, b.cols, b.rows, rh) + 20;
+  }
+  // Verres
+  const where = Object.fromEntries(drinkRows.map(r => [r.id, ex.games.filter(g => g.moments.some(mo => mo.kind === 'verres' && mo.byPlayer[r.id])).map(g => g.n)]));
+  h2n(x, 'VERRES', m.drinks ? `· ${m.drinks} en tout, ${litersText(m.liters)}` : '· rien bu ce soir', MX, y + 8);
+  y += 16;
+  if (drinkRows.length) {
+    y = table(x, who, y, [{ t: 'VERRES 25 CL', k: 'g', w: 1.1 }, { t: 'PINTES', k: 'p', w: 0.8 }, { t: 'EN TOUT', k: 'l', fmt: v => litersText(v), w: 1 },
+      { t: 'QUAND', k: 'w', left: true, w: 2.4 }], drinkRows.map(r => ({ id: r.id, g: r.tally.glasses, p: r.tally.pints, l: r.tally.liters, w: where[r.id].length ? `pendant ${where[r.id].length > 1 ? 'les parties' : 'la partie'} ${where[r.id].join(', ')}` : 'entre deux parties' })), rh);
+    const zero = m.drinkRows.filter(r => !r.units).map(r => who(r.id).name);
+    if (zero.length) { T(x, `${zero.join(', ')} : 0`, MX + 6, y + rh / 2 + 3.5, { px: 8.5, color: MUT, max: LW - 2 * MX - 12 }); y += rh; }
+  }
+  y += 20;
+  // Défis
+  h2n(x, 'DÉFIS', m.totals.defis ? `· ${m.totals.defisOk} réussis sur ${m.totals.defis}` : '· aucun défi ce soir', MX, y + 8);
+  if (defis.length) table(x, who, y + 16, [{ t: 'RÉUSSIS', k: 'ok', dir: 1, w: 1 }, { t: 'RATÉS', k: 'ko', w: 1 }], defis.map(r => ({ id: r.id, ok: r.defisOk, ko: r.defisKo })).sort((a, b) => b.ok - a.ok || a.ko - b.ko), rh);
+  footer(x, m, 2);
+}
+
+// ------------------------------------------------------------------ feuille 3 : les moments
+const TAGS = { moto: ['MOTO', 'red'], uns: ['ROI DES UNS', 'red'], serie: ['SÉRIE', 'red'], bust: ['BUST', 'red'], zero: ['ZÉRO', 'red'], low: ['SOUS 20', 'red'],
+  ton: ['100', 'ink'], volee: ['VOLÉE', 'ink'], defi: ['DÉFI', 'line'], verres: ['VERRES', 'ink'] };
+const KIND_ORDER = ['moto', 'uns', 'serie', 'bust', 'zero', 'low', 'ton', 'volee', 'defi', 'verres'];
+const PLUS = (n) => `+${n}`;
+const oneDart = d => d.replace(/^S/, '');
+
+/** Une ligne de moment : { kind, text, quote? }. */
+function momentLine(mo, who) {
+  const dd = mo.darts ? mo.darts.map(oneDart).join(' · ') : '';
+  switch (mo.kind) {
+    case 'moto': return { kind: 'moto', text: `${mo.name}, ${plural(mo.value, 'point', 'points')} (${(mo.values || []).join(' · ')})`, quote: mo.quote };
+    case 'uns': return { kind: 'uns', text: `${mo.name}, ${dd} = ${plural(mo.value, 'point', 'points')}`, quote: mo.quote };
+    case 'serie': return { kind: 'serie', text: `${mo.name}, ${mo.value} volées de suite sous 20` };
+    case 'bust': return { kind: 'bust', text: `${mo.name}, ${mo.total} sur un reste de ${mo.remaining}`, quote: mo.quote };
+    case 'zero': return { kind: 'zero', text: `${mo.name}, volée à zéro` };
+    case 'low': return { kind: 'low', text: `${mo.name}, ${plural(mo.value, 'point', 'points')} (${dd})` };
+    case 'ton': return { kind: 'ton', text: `${mo.name} marque ${mo.value} (${dd})` };
+    case 'volee': return { kind: 'volee', text: `${mo.name}, ${mo.value} marques en une volée : ${mo.darts.filter(d => d !== '0').map(oneDart).join(' · ')}` };
+    case 'defi': return { kind: 'defi', text: `${mo.name} réussit « ${mo.short} »` };
+    case 'verres': return { kind: 'verres', text: Object.entries(mo.byPlayer).map(([id, u]) => `${who(id).name} ${PLUS(u)}`).join(', ') };
+    default: return { kind: mo.kind, text: mo.name || '' };
+  }
+}
+/** Regroupe les moments d'une même sorte (niveau 1) : une ligne par sorte et par partie, « Guillaume ×4, Tsia ». */
+function groupLines(game, who) {
+  const by = new Map();
+  for (const mo of game.moments) { if (!by.has(mo.kind)) by.set(mo.kind, []); by.get(mo.kind).push(mo); }
+  return [...by].sort((a, b) => KIND_ORDER.indexOf(a[0]) - KIND_ORDER.indexOf(b[0])).map(([kind, list]) => {
+    if (kind === 'verres') return momentLine(list[0], who);
+    if (list.length === 1) return momentLine(list[0], who);
+    const cnt = new Map();
+    for (const mo of list) cnt.set(mo.name, (cnt.get(mo.name) || 0) + 1);
+    return { kind, text: `${list.length} : ${[...cnt].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(', ')}` };
+  });
+}
+const KIND_COUNT = { moto: ['moto', 'motos'], uns: ['roi des uns', 'rois des uns'], serie: ['série', 'séries'], bust: ['bust', 'busts'], zero: ['zéro', 'zéros'], low: ['sous 20', 'sous 20'], ton: ['100+', '100+'], volee: ['volée', 'volées'], defi: ['défi', 'défis'] };
+const summaryLine = game => {
+  const cnt = {};
+  for (const mo of game.moments) cnt[mo.kind] = (cnt[mo.kind] || 0) + 1;
+  const t = KIND_ORDER.filter(k => cnt[k] && k !== 'verres').map(k => `${cnt[k]} ${KIND_COUNT[k][cnt[k] > 1 ? 1 : 0]}`).join(' · ');
+  return t ? [{ kind: 'sum', text: t }] : [];
+};
+const gameTitle = g => `P${g.n} · ${g.label}${g.detail ? ` ${g.detail}` : ''}`;
+const gameWho = (g, who) => {
+  if (g.abandoned) return '· abandonnée';
+  const names = (g.winners || []).map(id => who(id).name);
+  if (!names.length) return '';
+  if (g.kind === 'x01' && g.players.length === 2 && names.length === 1) return `· ${names[0]} bat ${who(g.players.find(id => id !== g.winners[0])).name}`;
+  return `· ${names.join(' et ')} ${names.length > 1 ? 'gagnent' : 'gagne'}, ${plural(g.players.length, 'joueur', 'joueurs')}`;
+};
+
+/** Étiquette d'un genre de moment : carré plein rouge / encre, ou cadre. Renvoie la largeur. */
+function tag(x, kind, X, Y, w, h) {
+  const [t, st] = TAGS[kind] || [String(kind).toUpperCase(), 'line'];
+  if (st === 'red') rect(x, X, Y, w, h, RED); else if (st === 'ink') rect(x, X, Y, w, h, INK); else frame(x, X, Y, w, h, INK);
+  T(x, t, X + w / 2, Y + h / 2 + 3, { px: 7, w: 700, color: st === 'line' ? INK : ON_RED, ls: 0.6, align: 'center', max: w - 4 });
+}
+
+function frise(x, W, games, who, level, y0, show) {
+  const LH_ = 15.5, GH = 22, TIMEW = 36, LINE = TIMEW + 12, TX = LINE + 16, TAGW = 76;
+  let y = y0;
+  const rowsOf = g => (level === 0 ? g.moments.map(mo => momentLine(mo, who)) : level === 1 ? groupLines(g, who) : summaryLine(g));
+  const plan = games.map(g => ({ g, rows: rowsOf(g) }));
+  const need = plan.reduce((n, p) => n + GH + p.rows.length * LH_ + 4, 0);
+  if (!show) return need;
+  vline(x, LINE + 2.5, y0, y0 + need - 4, INK, 2);
+  for (const { g, rows } of plan) {
+    T(x, hhmm(g.at), 0, y + 12, { px: 8.5, color: MUT });
+    rect(x, LINE - 2, y + 4, 9, 9, INK);
+    const tw = T(x, gameTitle(g), TX, y + 12, { px: 10, w: 700 });
+    T(x, gameWho(g, who), TX + tw + 6, y + 12, { px: 8, color: MUT, max: W - TX - tw - 10 });
+    y += GH;
+    for (const r of rows) {
+      if (r.kind !== 'sum') tag(x, r.kind, TX, y, TAGW, LH_ - 3);
+      const X = r.kind === 'sum' ? TX : TX + TAGW + 8;
+      const w1 = T(x, r.text, X, y + 9.5, { px: 8.5, max: W - X });
+      if (r.quote && W - X - w1 > 120) T(x, `« ${r.quote} »`, X + w1 + 6, y + 9.5, { px: 7.5, color: MUT, max: W - X - w1 - 8 });
+      y += LH_;
+    }
+    y += 4;
+  }
+  return need;
+}
+
+const PALMARES = [['moto', 'MOTO DANS LE FOSSÉ'], ['uns', 'ROI DES UNS'], ['bust', 'BUSTS'], ['serie', 'SÉRIE NOIRE'], ['low', 'VOLÉES SOUS 20'], ['zero', 'VOLÉE À ZÉRO']];
+
+function pageMoments(x, m, who, ex) {
+  header(x, m, 'LES MOMENTS', 'MOMENTS', 3);
+  const games = ex.games;
+  // Palmarès (en bas)
+  const bh = 44, pTop = LH - 40 - (3 * bh + 2 * 6) - 22;
+  const frTop = 106, avail = pTop - 14 - frTop;
+  const W = LW - 2 * MX - 0;
+  // Niveau de détail : le plus complet dont la hauteur tient (réduction jusqu'à 78 %), sinon une ligne par partie.
+  let level = 0;
+  for (; level < 2; level++) if (frise(x, W, games, who, level, 0, false) * 0.78 <= avail) break;
+  const need = frise(x, W, games, who, level, 0, false);
+  let shownGames = games, room = avail;
+  if (need * 0.6 > avail) { // même une ligne par partie ne tient pas : on coupe la fin (et on garde une ligne pour le dire)
+    room = avail - 16;
+    const per = need / Math.max(1, games.length);
+    shownGames = games.slice(0, Math.max(1, Math.floor(room / per / 0.6)));
+  }
+  const need2 = frise(x, W, shownGames, who, level, 0, false);
+  const s = Math.min(1, room / need2);
+  x.save();
+  x.translate(MX, frTop); x.scale(s, s);
+  frise(x, (LW - 2 * MX) / s, shownGames, who, level, 0, true);
+  x.restore();
+  if (shownGames.length < games.length) T(x, `… et ${games.length - shownGames.length} parties de plus (tableau de bord de l'appli)`, MX, frTop + need2 * s + 10, { px: 8, color: MUT });
+  // Palmarès des moqueries
+  h2n(x, 'PALMARÈS DES MOQUERIES', `· ${ex.mockeries.total} en tout`, MX, pTop);
+  const cw = (LW - 2 * MX - 8) / 2;
+  const allMo = games.flatMap(g => g.moments.map(mo => ({ ...mo, n: g.n })));
+  PALMARES.forEach(([kind, title], k) => {
+    const X = MX + (k % 2) * (cw + 8), Y = pTop + 10 + Math.floor(k / 2) * (bh + 6), p = ex.palmares[kind];
+    frame(x, X, Y, cw, bh, RED);
+    T(x, p ? p.count : 0, X + 22, Y + 30, { px: 24, w: 800, color: RED, align: 'center' });
+    T(x, title, X + 46, Y + 14, { px: 7, w: 700, color: RED, ls: 0.9 });
+    if (!p) { T(x, 'PERSONNE', X + 46, Y + 27, { px: 9.5, w: 700 }); T(x, 'bravo', X + 46, Y + 38, { px: 7.5, color: MUT }); return; }
+    const who_ = Object.entries(p.byPlayer).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${who(id).name.toUpperCase()}${n > 1 ? ` ×${n}` : ''}`).join(', ');
+    T(x, who_, X + 46, Y + 27, { px: 9.5, w: 700, max: cw - 54 });
+    const parts = [...new Set(allMo.filter(mo => mo.kind === kind).map(mo => mo.n))];
+    let det = `${parts.length > 1 ? 'parties' : 'partie'} ${parts.join(', ')}`;
+    if (kind === 'serie') det = `${Math.max(...allMo.filter(mo => mo.kind === 'serie').map(mo => mo.value))} volées de suite sous 20`;
+    else if (kind === 'low') det = 'hors fin de manche';
+    else if (kind === 'bust') { const b = allMo.filter(mo => mo.kind === 'bust').sort((a, c) => c.remaining - a.remaining)[0]; det = `le plus beau : ${b.darts.map(oneDart).join(' puis ')} sur un reste de ${b.remaining}`; }
+    T(x, det, X + 46, Y + 38, { px: 7.5, color: MUT, max: cw - 54 });
+  });
+  footer(x, m, 3);
+}
+
+// ------------------------------------------------------------------ feuille 4 : duels et cibles (le Cricket compte dans « qui bat qui »)
+function pageDuels(x, m, who) {
+  header(x, m, 'DUELS ET CIBLES', 'DUELS', 4);
   const ids = m.rows.map(r => r.id), n = ids.length;
   // Qui bat qui
   h2(x, 'QUI BAT QUI', MX, 112, 300);
@@ -464,115 +558,21 @@ function pageC(x, m, who) {
     const fav = SECT.filter(s => sec[s]).sort((a, b) => sec[b] - sec[a]).slice(0, 3);
     T(x, fav.length ? `SECTEURS FÉTICHES ${fav.join(' · ')}` : 'AUCUNE FLÉCHETTE', cx, Y + 2 * r + 35, { px: 8.5, color: MUT, align: 'center', max: colW - 6 });
   });
-  footer(x, 3);
-}
-
-// ------------------------------------------------------------------ feuille D : chiffres, défis et badges (0.11.1)
-function pageD(x, m, who, extra) {
-  header(x, m, 'D', 'CHIFFRES, DÉFIS ET BADGES');
-  const n = m.rows.length, W = LW - 2 * MX, LBL = 150, cw = (W - LBL) / Math.max(1, n);
-  // Tous les chiffres : une ligne par chiffre, une colonne par joueur ; le meilleur de chaque ligne en gras sur gris.
-  h2(x, 'TOUS LES CHIFFRES', MX, 112);
-  m.rows.forEach((r, j) => {
-    const p = who(r.id), X = MX + LBL + j * cw;
-    face(x, p, X + cw / 2 - 9, 122, 18);
-    T(x, p.name.toUpperCase(), X + cw / 2, 152, { px: 8.5, w: 700, align: 'center', max: cw - 4 });
-  });
-  const badgesOf = id => (extra.badges || []).filter(b => b.id === id).length;
-  const rowsDef = [
-    ['PARTIES · VICTOIRES', r => `${r.played} · ${r.won}`, r => r.won, 1],
-    [label('average').toUpperCase(), r => dec(r.average), r => r.average, 1], [label('first9').toUpperCase(), r => dec(r.first9), r => r.first9, 1],
-    [label('bestVisit').toUpperCase(), r => r.best || '—', r => r.best, 1], [label('worstVisit').toUpperCase(), r => r.worst ?? '—', r => r.worst, 1],
-    [label('tons').toUpperCase(), r => r.tons, r => r.tons, 1], [`VOLÉES ${label('ton40')}`, r => r.ton40, r => r.ton40, 1], [label('max'), r => r.max, r => r.max, 1],
-    [label('busts').toUpperCase(), r => r.busts, r => r.busts, -1], [label('tripleRate').toUpperCase(), r => pct(r.tripleRate), r => r.tripleRate, 1],
-    [label('doubleHitRate').toUpperCase(), r => pct(r.doubleHitRate), r => r.doubleHitRate, 1], [label('checkoutRate').toUpperCase(), r => pct(r.checkoutRate), r => r.checkoutRate, 1], [label('bestFinish').toUpperCase(), r => r.bestFinish || '—', r => r.bestFinish, 1],
-    [label('shortestLeg').toUpperCase(), r => (r.shortestLeg ? `${r.shortestLeg} fl.` : '—'), r => (r.shortestLeg ? -r.shortestLeg : null), 1],
-    [label('darts').toUpperCase(), r => r.darts, r => r.darts, 0], [shortLabel('ones').toUpperCase(), r => r.ones, r => r.ones, 0], [label('bulls').toUpperCase(), r => r.bulls, r => r.bulls, 1],
-    ['TRIPLES 20', r => r.t20, r => r.t20, 1], [label('misses').toUpperCase(), r => r.misses, r => r.misses, -1],
-    ['DÉFIS RÉUSSIS', r => (r.defisOk + r.defisKo ? `${r.defisOk} / ${r.defisOk + r.defisKo}` : '—'), r => r.defisOk, 1],
-    ['BADGES', r => badgesOf(r.id), r => badgesOf(r.id), 1], ['VERRES 25 CL', r => r.tally.glasses, r => r.tally.glasses, 0], ['PINTES', r => r.tally.pints, r => r.tally.pints, 0],
-  ];
-  const rh = 16.5;
-  let y = 160;
-  rowsDef.forEach(([label, fmt, val, dir], i) => {
-    if (i % 2) rect(x, MX, y, W, rh, F08);
-    T(x, label, MX + 4, y + 11.5, { px: 8.5, color: MUT, ls: 0.6, max: LBL - 8 });
-    const vals = m.rows.map(val).map(v => (v === null || v === undefined ? null : v));
-    const ok = vals.filter(v => v !== null);
-    const best = dir && ok.length > 1 && new Set(ok).size > 1 ? (dir > 0 ? Math.max(...ok) : Math.min(...ok)) : null;
-    m.rows.forEach((r, j) => {
-      const X = MX + LBL + j * cw, top = best !== null && vals[j] === best;
-      if (top) rect(x, X + 1, y + 1, cw - 2, rh - 2, F18);
-      T(x, fmt(r), X + cw / 2, y + 11.5, { px: 9.5, w: top ? 800 : 400, align: 'center', max: cw - 4 });
-    });
-    y += rh;
-  });
-  hline(x, MX, LW - MX, y);
-  T(x, 'Grisé : le meilleur de la ligne (le moins de bust et de fléchettes hors cible).', MX, y + 13, { px: 8, color: MUT });
-  // Défis de la soirée : bilan de chacun, puis la liste en deux colonnes.
-  const defis = m.defiList || [];
-  const dTop = y + 34;
-  h2(x, `DÉFIS DE LA SOIRÉE · ${defis.filter(d => d.ok).length} RÉUSSIS SUR ${defis.length}`, MX, dTop);
-  let dy = dTop + 14;
-  const badges = extra.badges || [];
-  const bTopMin = LH - 40 - Math.min(Math.ceil(badges.length / 2), 8) * 30 - 36;
-  if (!defis.length) { T(x, 'Aucun défi ce soir (option « Défis » au lancement d\'une partie).', MX, dy + 10, { px: 9.5, color: MUT }); dy += 22; }
-  else {
-    const withDefis = m.rows.filter(r => r.defisOk + r.defisKo);
-    const sw = W / Math.max(1, Math.min(4, withDefis.length));
-    withDefis.forEach((r, j) => {
-      const X = MX + (j % 4) * sw, Y = dy + Math.floor(j / 4) * 22, p = who(r.id);
-      face(x, p, X, Y, 16);
-      T(x, p.name.toUpperCase(), X + 22, Y + 12, { px: 9, w: 700, max: sw - 100 });
-      star(x, X + sw - 62, Y + 8, 6, true); T(x, r.defisOk, X + sw - 52, Y + 12, { px: 10, w: 800 });
-      star(x, X + sw - 32, Y + 8, 6, false); T(x, r.defisKo, X + sw - 22, Y + 12, { px: 10, w: 800 });
-    });
-    dy += Math.ceil(withDefis.length / 4) * 22 + 6;
-    const lh = 15, colW = W / 2, room = Math.max(2, Math.floor((bTopMin - dy - 10) / lh)) * 2;
-    const shown = defis.slice(0, defis.length > room ? room - 1 : room);
-    shown.forEach((d, k) => {
-      const col = k < Math.ceil(shown.length / 2) ? 0 : 1, row = col ? k - Math.ceil(shown.length / 2) : k;
-      const X = MX + col * colW, Y = dy + row * lh;
-      star(x, X + 6, Y + 6, 5, d.ok);
-      T(x, `P${d.game}`, X + 16, Y + 10, { px: 8.5, color: MUT });
-      const p = who(d.id);
-      rect(x, X + 38, Y + 2, 9, 9, p.color);
-      T(x, DEFIS[d.key] ? DEFIS[d.key].short : d.key, X + 52, Y + 10, { px: 9, w: 700, max: 96 });
-      T(x, `${p.name} · ${d.ok ? 'réussi' : 'raté'}`, X + 152, Y + 10, { px: 8.5, color: MUT, max: colW - 158 });
-    });
-    if (shown.length < defis.length) T(x, `… et ${defis.length - shown.length} de plus (liste complète dans l'appli).`, MX + colW, dy + Math.ceil(shown.length / 2) * lh + 10, { px: 8.5, color: MUT });
-    dy += Math.ceil(shown.length / 2) * lh + 6;
-  }
-  // Badges de la soirée, en deux colonnes.
-  const bTop = Math.max(dy + 20, Math.min(bTopMin, dy + 20));
-  h2(x, `BADGES DE LA SOIRÉE · ${badges.length}`, MX, bTop);
-  if (!badges.length) T(x, 'Aucun badge gagné ce soir.', MX, bTop + 24, { px: 9.5, color: MUT });
-  else {
-    const colW = W / 2, bh = 30, rows = Math.max(1, Math.floor((LH - 40 - bTop - 14) / bh));
-    const shown = badges.slice(0, badges.length > rows * 2 ? rows * 2 - 1 : rows * 2);
-    const half = Math.ceil(shown.length / 2);
-    shown.forEach((b, k) => {
-      const col = k < half ? 0 : 1, row = col ? k - half : k;
-      const X = MX + col * colW, Y = bTop + 12 + row * bh, p = who(b.id);
-      face(x, p, X, Y + 3, 20);
-      T(x, b.label.toUpperCase(), X + 28, Y + 12, { px: 9.5, w: 800, max: colW - 36 });
-      T(x, `${p.name} · ${b.desc}`, X + 28, Y + 24, { px: 8.5, color: MUT, max: colW - 36 });
-    });
-    if (shown.length < badges.length) T(x, `… et ${badges.length - shown.length} de plus (liste complète dans l'appli).`, MX + colW + 28, bTop + 12 + (shown.length - half) * bh + 14, { px: 8.5, color: MUT });
-  }
-  footer(x, 4);
+  footer(x, m, 4);
 }
 
 /**
- * Les 4 feuilles du rapport (canvas PAGE_W × PAGE_H) : [A, B, C, D].
- * m = soireeModel(…) ; who(id) → { name, initials, color, img?, photo? } ; extra = { badges: [{ id, label, desc }] } ;
- * mk(w, h) → canvas.
+ * Les 4 feuilles du rapport (canvas PAGE_W × PAGE_H) : [1 bilan, 2 par jeu, 3 les moments, 4 duels et cibles].
+ * m = soireeModel(…) ; who(id) → { name, initials, color, img?, photo? } ; extra = { moments: soireeMoments(…) } (sans lui, la frise
+ * ne montre que les parties) ; mk(w, h) → canvas.
  */
 export function drawSoireeReport(m, who, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, extra = {}) {
-  const endAt = Math.max(m.end || m.start, ...m.timeline.map(g => g.end));
+  const ex = extra.moments || soireeMoments([], m);
+  const endAt = Math.max(m.end || m.start, ...(m.gameList || []).map(g => g.end), ...m.timeline.map(g => g.end));
   const mm = { ...m, endAt, oneDay: endAt - m.start <= 14 * 3600e3 };
-  return [pageA, pageB, pageC, pageD].map(fn => { const { c, x } = sheet(mk); fn(x, mm, who, extra); return c; });
+  return [pageBilan, pageParJeu, pageMoments, pageDuels].map(fn => { const { c, x } = sheet(mk); fn(x, mm, who, ex); return c; });
 }
+
 
 /** Nom du fichier du rapport, sans extension (accepté par l'APK : Bridge.saveFile, strela-soiree-AAAAMMJJ-HHMM). */
 export const reportFileBase = ms => { const d = new Date(ms); return `strela-soiree-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}`; };

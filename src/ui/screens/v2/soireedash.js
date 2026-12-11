@@ -22,6 +22,8 @@ import { avatarHtml, ICONS, iconSvg, initials, colorIndex } from '../../avatars.
 import { AVATAR_COLORS, AVATAR_INK } from '../../theme.js';
 import { drawSoireeReport, faceImage, reportFileBase } from '../../soireereport.js';
 import { soireeModel } from '../../../engine/soiree.js';
+import { soireeMoments } from '../../../engine/moments.js';
+import { SPEECH } from '../../feedback.js';
 import { EXERCISES } from '../../../engine/training.js';
 import { pdfFromJpegs, sheetFonts, PAGE_W, PAGE_H } from '../../sheet.js';
 import { deliverFile } from '../printsheet.js';
@@ -74,7 +76,7 @@ const modelOf = sid => {
   const { games, ck, party } = soireeGamesOf(sid);
   // Verres : lus dans le registre de la soirée (source unique) ; sans registre (soirée jamais migrée), ceux des parties.
   const drinks = store.soirees && store.soirees[sid] ? soireeDrinkEntries(sid) : null;
-  return { games, ck, party, m: soireeModel(games, id => playerById(id).name, ck, { party, drinks }) };
+  return { games, ck, party, drinks, m: soireeModel(games, id => playerById(id).name, ck, { party, drinks }) };
 };
 
 // ------------------------------------------------------------------ écran
@@ -226,17 +228,17 @@ export function soireeDashScreen(sid) {
       ${block('dash-badges', 'Badges de la soirée', `${won.length} gagné${won.length > 1 ? 's' : ''}`, 'Les badges gagnés pendant les parties de la soirée, joueur par joueur : un badge n\'est gagné qu\'une fois (le premier 180…), sauf les badges à rangs (bronze, argent, or), cumulés sur toutes les parties. Touchez un badge pour sa signification, et la partie et la volée où il a été gagné.', badgesBody)}
       ${block('dash-drinks', 'Verres', `${drinksText(m.tally)}${m.drinks ? ` · ${litersText(m.liters)}` : ''}`, 'Les verres de chacun sur toute la soirée : verres de 25 cl et pintes de 50 cl comptés à part, et le volume bu ; les verres pris entre deux parties (écran Soirée) comptent aussi. Un oubli ou une erreur dans une partie : ouvrez la partie (bloc Parties), section Verres, et corrigez avec − et +. Si les verres ont été resaisis dans chaque nouvelle partie (avant le mode soirée), le bouton ci-dessous ne garde que les verres nouveaux de chaque partie. Les tournées notées par l\'ancienne version peuvent être retirées d\'un appui, et remises.', `${tallyTiles}<div class="sec">Par joueur</div><ul class="dlist2">${drinkRows}</ul>${byHour}<p class="note"><a href="#/soiree">Ajouter ou retirer un verre : écran Verres</a>.</p>${tfix}${fix}`)}
       ${anyDrinks ? block('dash-levels', 'Au fil des verres', 'moyenne selon les verres déjà bus', `${esc(label('average'))} de chacun selon le nombre de verres déjà bus quand il lance (0, 1, 2… ; une pinte compte pour 2). Encadré : le niveau où il a le mieux joué ce soir (9 fléchettes au moins). Touchez un avatar pour ses stats.`, lvTable) : ''}
-      ${block('dash-summary', 'Résumé à partager', 'image pour la conversation des joueurs', 'Une image verticale (format téléphone) à envoyer dans la conversation des joueurs : podium, six faits marquants, défis et badges de la soirée. Elle est enregistrée dans Téléchargements/Strela puis le menu de partage s\'ouvre.', `${st.summary ? `<div class="dsum"><img src="${st.summary}" alt="Résumé de la soirée"></div>` : ''}
+      ${block('dash-summary', 'Résumé à partager', 'image pour la conversation des joueurs', 'Une image verticale (format téléphone) à envoyer dans la conversation des joueurs : le roi de la soirée, le classement tous jeux, quatre moments forts (moto dans le fossé, roi des uns, meilleure volée, roi du bust…) et les verres. Elle est enregistrée dans Téléchargements/Strela puis le menu de partage s\'ouvre.', `${st.summary ? `<div class="dsum"><img src="${st.summary}" alt="Résumé de la soirée"></div>` : ''}
       <div class="btns two"><button type="button" class="btn" data-act="dash-summary-see" data-arg="${esc(sid)}"${st.busy ? ' disabled' : ''}>${ico('image')} ${st.summary ? 'MASQUER' : 'APERÇU'}</button>
         <button type="button" class="btn primary" data-act="dash-summary" data-arg="${esc(sid)}"${st.busy ? ' disabled' : ''}>${ico('download')} PARTAGER</button></div>`)}
-      ${block('dash-report', 'Rapport à imprimer', '4 feuilles A4 · image ou PDF', 'A · podium et cartes des joueurs · B · la soirée heure par heure, courbes, trophées · C · qui bat qui, chiffres comparés, cibles · D · tous les chiffres de chacun, défis et badges de la soirée. IMAGE : les 4 feuilles l\'une sous l\'autre ; PDF : 4 pages A4, enregistrées dans Téléchargements/Strela puis le menu de partage s\'ouvre (Imprimer, Drive, mail…).', `${st.preview ? `<div class="dpages">${st.preview.map((u, k) => `<img src="${u}" alt="Feuille ${'ABCD'[k]}">`).join('')}</div>`
+      ${block('dash-report', 'Rapport à imprimer', '4 feuilles A4 · image ou PDF', '1 · le bilan : podium, la soirée en chiffres, classement tous jeux, trophées · 2 · par jeu : un tableau par jeu joué (X01, Cricket, Killer, exercices), les verres, les défis · 3 · les moments : la soirée partie par partie (moqueries, 100+, belles volées, défis, verres) et le palmarès des moqueries · 4 · qui bat qui (Cricket compris), chiffres comparés, cibles. IMAGE : les 4 feuilles l\'une sous l\'autre ; PDF : 4 pages A4, enregistrées dans Téléchargements/Strela puis le menu de partage s\'ouvre (Imprimer, Drive, mail…).', `${st.preview ? `<div class="dpages">${st.preview.map((u, k) => `<img src="${u}" alt="Feuille ${k + 1}">`).join('')}</div>`
         : `<button type="button" class="btn" data-act="dash-preview" data-arg="${esc(sid)}"${st.busy ? ' disabled' : ''}>${ico('image')} VOIR LES 4 FEUILLES</button>`}
       <div class="btns two">${btn('png', 'IMAGE')}${btn('pdf', 'PDF')}</div>`)}
       ${st.busy || st.msg ? `<p class="note" role="status">${st.busy ? 'Préparation…' : esc(st.msg)}</p>` : ''}
     </div></div>`;
 }
 
-// ------------------------------------------------------------------ rapport à imprimer (3 feuilles, soireereport.js)
+// ------------------------------------------------------------------ rapport à imprimer (4 feuilles, soireereport.js)
 /** Ce qu'il faut au rapport pour dessiner un joueur : pseudo, initiales, couleur, pictogramme ou photo chargés. */
 async function faces(ids) {
   const out = {};
@@ -254,11 +256,19 @@ async function faces(ids) {
 }
 
 export async function reportPages(sid) {
-  const { games, m } = modelOf(sid);
-  if (!games.length) return null;
+  const { m, moments } = modelWithMoments(sid);
+  if (!m.games) return null;
   await sheetFonts();
   const who = await faces(m.rows.map(r => r.id));
-  return { m, pages: drawSoireeReport(m, who, undefined, { badges: reportBadges(games, m) }) };
+  return { m, pages: drawSoireeReport(m, who, undefined, { moments }) };
+}
+
+/** 0.35.0 : le modèle de la soirée et ses moments (recalculés depuis les fléchettes ; réplique citée : la première de la liste). */
+function modelWithMoments(sid) {
+  const { games, ck, party, drinks, m } = modelOf(sid);
+  const name = id => playerById(id).name;
+  const moments = soireeMoments([...games, ...ck, ...party], m, { name, drinks, quote: (kind, n, v) => SPEECH.flop(kind, n, v, 0) });
+  return { m, moments };
 }
 
 const dataUrlBytes = url => { const b = atob(url.slice(url.indexOf(',') + 1)); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
@@ -291,26 +301,12 @@ async function exportDash(kind, sid) {
   status.set(sid, { ...(status.get(sid) || {}), busy: false, msg }); refresh();
 }
 
-/** 0.11.1 : badges de la soirée pour la feuille D et le résumé : [{ id, label, desc }]. */
-function reportBadges(games, m) {
-  return soireeBadges(games, m).map(x => { const b = badgeByKey(x.key); return { id: x.id, label: x.name, desc: badgeShort(b, x.tier) }; });
-}
-
-/** Lot 9 : record personnel battu pendant la soirée (le premier trouvé, meilleure volée d'abord), pour le résumé. */
-function soireeRecord(games) {
-  const at = new Set(games.map(g => g.startedAt));
-  const recs = allHonours().events.filter(e => e.kind === 'record' && at.has(e.at));
-  const r = recs.find(e => e.key === 'visit') || recs[0];
-  const short = { visit: 'volée', avg: 'moyenne', leg: 'manche', fin: 'finition' };
-  return r ? { id: r.id, label: short[r.key] || r.label, value: r.value } : null;
-}
-
-async function summaryCanvas(sid) {
-  const { games, m } = modelOf(sid);
-  if (!games.length) return null;
+export async function summaryCanvas(sid) {
+  const { m, moments } = modelWithMoments(sid);
+  if (!m.games) return null;
   await sheetFonts();
   const who = await faces(m.rows.map(r => r.id));
-  return { m, c: drawSoireeSummary(m, who, { record: soireeRecord(games), badges: soireeBadges(games, m).length }) };
+  return { m, c: drawSoireeSummary(m, who, { moments }) };
 }
 
 async function summaryDash(sid, share) {
@@ -335,7 +331,7 @@ async function summaryDash(sid, share) {
   status.set(sid, { ...(status.get(sid) || {}), ...patch }); refresh();
 }
 
-/** Aperçu des 3 feuilles à l'écran (images réduites). */
+/** Aperçu des 4 feuilles à l'écran (images réduites). */
 async function previewDash(sid) {
   status.set(sid, { ...(status.get(sid) || {}), busy: true }); refresh();
   try {

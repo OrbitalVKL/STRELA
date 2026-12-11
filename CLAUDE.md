@@ -88,8 +88,10 @@ src/ui/pictofx.js         une animation par pictogramme d'avatar (lot 7.9) : 37 
 src/ui/screens/soiree.js  soirée (lot 7.6) : joueurs de la soirée, verres cumulés d'une partie à l'autre
 src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la 0.8.0) : home2.js, history2.js (historique complet, via Stats ›
                           Parties › Toutes les parties), soireedash.js (tableau de bord d'une soirée) ; engine/soiree.js : son modèle (pur, testé) ;
-                          src/ui/soireereport.js : rapport de soirée en 4 feuilles A4 (A podium, B chronologie, C duels,
-                          D chiffres, défis et badges — 0.11.1)
+                          src/ui/soireereport.js : rapport de soirée en 4 feuilles A4 (0.35.0 : 1 bilan, 2 par jeu, 3 les moments,
+                          4 duels et cibles) ; src/engine/moments.js : moments de la soirée recalculés depuis les fléchettes
+                          (moto, roi des uns, série, bust, 100+, volée de Cricket, défis, verres ; tests/moments.test.js) ;
+                          src/ui/soireesummary.js : résumé à partager (1080 × 1920, 4 moments forts)
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
 tools/animations.mjs      captures des animations de tour figées à plusieurs instants (lot 7.4)
 src/ui/sheet.js           fiche de score : modèle, dessin sur canvas (demi-page A5 paysage ou A4, lot 7.3), PDF (lot 7.1) ; screens/printsheet.js : boutons et envoi

@@ -93,6 +93,18 @@ export function flop(state) {
   return null;
 }
 
+/** Lot 7.8 : le pseudo Angelina (sans tenir compte de la casse, des accents ni des espaces autour). */
+export const isAngelina = name => String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'angelina';
+
+/**
+ * Lot 7.8 : la moquerie d'Angelina (volée sous 20 points, hors bust) devient la moto dans le fossé ; le roi des uns passe avant.
+ * Une seule règle, pour l'écran de jeu et pour les moments de la soirée (moments.js). `name(rang)` → pseudo du joueur de la volée.
+ */
+export function motoFlop(f, v, name) {
+  if (!f || !v || v.bust || f.kind === 'uns' || f.kind === 'bust' || v.scored >= 20) return f;
+  return isAngelina(name(v.player)) ? { kind: 'moto', value: v.scored } : f;
+}
+
 // Lot 7.6 : place d'une volée parmi d'autres (celles de la soirée, ou de la partie hors soirée), au résultat.
 export const VISIT_RANK_MIN = 9; // volées en tout (celle-ci comprise) avant de classer quoi que ce soit
 export const VISIT_RANK_TOP = 3;

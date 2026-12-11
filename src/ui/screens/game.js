@@ -28,7 +28,7 @@ import { sound, dartSound, say, SPEECH, verdictSound } from '../feedback.js';
 import { x01Verdict, defiSound, GOOD_VISIT } from '../../engine/verdict.js';
 import { correctDart, locateDart, visitStart, CORRECT_ERRORS } from '../../engine/correct.js';
 import { turnAnimOf, turnFxKind, syncTurnFx } from '../turnfx.js';
-import { leader, flop, visitStanding, standings } from '../../engine/ranking.js';
+import { leader, flop, motoFlop, visitStanding, standings } from '../../engine/ranking.js';
 import { playerRecords, isVisitRecord } from '../../engine/records.js';
 import { defiOf, defiResult, DEFIS } from '../../engine/defis.js';
 import { gameBadgesSay, gameBadgesSound } from '../honours.js';
@@ -829,15 +829,6 @@ registerVoice('#/jeu', {
 
 /** Après le rendu : l'annonce vocale ne passe jamais avant l'écran. */
 const later = fn => setTimeout(fn, 0);
-
-/** Lot 7.8 : le pseudo Angelina (sans tenir compte de la casse, des accents ni des espaces autour). */
-export const isAngelina = name => String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'angelina';
-
-/** Lot 7.8 : la moquerie d'Angelina (volée sous 20, hors bust) devient la moto dans le fossé ; le roi des uns d'abord. */
-export function motoFlop(f, v, name) {
-  if (!f || !v || v.bust || f.kind === 'uns' || f.kind === 'bust' || v.scored >= 20) return f;
-  return isAngelina(name(v.player)) ? { kind: 'moto', value: v.scored } : f;
-}
 
 // ------------------------------------------------------------------ célébration 100+ / 140+ / 180 / finition (lot 3)
 // Bandeau en haut de l'écran, gradué : discret en vidéo inverse pour 100+, plus haut à la couleur du joueur pour 140+,

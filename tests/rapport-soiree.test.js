@@ -1,4 +1,4 @@
-// Rapport d'une soirée en 4 feuilles (lot 7.8, version 0.8.0 ; 0.11.1 : feuille D ; Playwright, sauté s'il est absent) : les feuilles A4 sont
+// Rapport d'une soirée en 4 feuilles (lot 7.8, version 0.8.0 ; 0.35.0 : bilan, par jeu, moments, duels ; Playwright, sauté s'il est absent) : les feuilles A4 sont
 // dessinées avec les vrais avatars (pictogrammes chargés), l'aperçu les montre à l'écran, le PDF a 4 pages, et une
 // « soirée » regroupée sur plusieurs jours se dessine aussi (axe par partie au lieu de l'heure).
 import { test } from 'node:test';
@@ -8,7 +8,7 @@ import { show } from '../tools/lib/layout.mjs';
 
 const pw = await loadPlaywright();
 
-test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu, PDF de 4 pages, soirée sur plusieurs jours', { skip: !pw && 'Playwright absent', timeout: 120e3 }, async () => {
+test('rapport de soirée : 4 feuilles A4 (bilan, par jeu, moments, duels), aperçu, PDF de 4 pages, soirée sur plusieurs jours', { skip: !pw && 'Playwright absent', timeout: 120e3 }, async () => {
   const srv = await serve();
   const browser = await pw.chromium.launch();
   try {
@@ -25,7 +25,7 @@ test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu
     });
     assert.equal(info.n, 4);
     assert.deepEqual(info.sizes, [[1240, 1754], [1240, 1754], [1240, 1754], [1240, 1754]]);
-    assert.ok(info.defis > 0, 'la soirée fictive a des défis (feuille D)');
+    assert.ok(info.defis > 0, 'la soirée fictive a des défis (feuille 2)');
     // 0.8.1 : un joueur touché sur le tableau de bord ouvre ses stats (0.24.0 : son profil), dont le retour revient au
     // tableau de bord (même après être passé à un autre onglet) ; les explications sont derrière (i).
     await page.waitForSelector('.dash2');
@@ -65,6 +65,37 @@ test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu
     });
     assert.equal(multi.n, 4);
     assert.ok(multi.games > 20);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});
+
+test('0.35.0 : la soirée X01 + Cricket + Killer + exercice se dessine en 4 feuilles A4 et en résumé 1080 × 1920, avec ses moments', { skip: !pw && 'Playwright absent', timeout: 120e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 410, height: 900 } });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(`${srv.url}?maquette#/sommaire`);
+    await page.waitForFunction(() => window.__strela);
+    await show(page, { scene: 'bilan-tous-jeux' });
+    const info = await page.evaluate(async () => {
+      const mod = await import('/src/ui/screens/v2/soireedash.js');
+      const r = await mod.reportPages('s1');
+      const s = await mod.summaryCanvas('s1');
+      // Chaque feuille et le résumé ont de l'encre : pas de page blanche, pas d'image vide.
+      const inked = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] !== d[0] || d[i + 1] !== d[1]) n++; return n; };
+      return { counts: r.m.counts, kinds: r.m.gameList.map(g => g.kind), sizes: r.pages.map(c => [c.width, c.height]), ink: r.pages.map(inked), sum: [s.c.width, s.c.height, inked(s.c)] };
+    });
+    assert.deepEqual(info.counts, { x01: 4, cricket: 1, killer: 1, cible: 1 });
+    assert.deepEqual(info.kinds.slice(-3), ['cricket', 'killer', 'cible']);
+    assert.deepEqual(info.sizes, [[1240, 1754], [1240, 1754], [1240, 1754], [1240, 1754]]);
+    info.ink.forEach(n => assert.ok(n > 500, `feuille dessinée (${n})`));
+    assert.deepEqual(info.sum.slice(0, 2), [1080, 1920]);
+    assert.ok(info.sum[2] > 500, 'résumé dessiné');
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

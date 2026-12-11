@@ -77,3 +77,9 @@ Rapport en 4 feuilles A4 (remplace A podium / B chronologie / C duels / D chiffr
    volées à 100+, meilleure volée de Cricket de chaque partie, défis réussis, verres ; palmarès des moqueries.
 4. **Duels et cibles** : comme avant, Cricket compris dans les duels.
 Résumé à partager (1080 × 1920) : vainqueur, classement tous jeux, 4 moments forts, verres.
+
+Réalisé (0.35.0) : `src/engine/moments.js › soireeMoments(games, m, { name, drinks, quote })` (m = `soireeModel`), rapport
+`src/ui/soireereport.js › drawSoireeReport(m, who, mk, { moments })`, résumé `soireesummary.js › drawSoireeSummary(m, who, { moments })`
+et `summaryMoments`. La règle de la moto (`motoFlop`, `isAngelina`) vit dans `engine/ranking.js` (game.js l'importe). Une volée = une
+moquerie au plus ; les « sous 20 » comptent dans le total des moqueries. Débordement de la feuille 3 : lignes regroupées par genre,
+puis une ligne par partie, puis réduction jusqu'à 60 % et « … et n parties de plus » (jamais de page de suite).
