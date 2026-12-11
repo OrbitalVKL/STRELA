@@ -77,7 +77,7 @@ test('tableau de bord : pas de lien vers un joueur supprimé ; Historique : le C
       const last = Math.max(...sg.map(g => g.startedAt));
       // Un Cricket de la soirée, joué par deux joueurs d'elle.
       const base = store.ckGames[0] || null;
-      const ck = { ...(base || { darts: [{ segment: 20, multiplier: 3 }], config: { game: 'cricket', mode: 'points', legsToWin: 1 } }), id: 'ck-s1', startedAt: last + 60000, endedAt: last + 600000 };
+      const ck = { ...(base || { darts: [{ segment: 20, multiplier: 3 }], config: { game: 'cricket', mode: 'points', legsToWin: 1 } }), id: 'ck-s1', soiree: 's1', startedAt: last + 60000, endedAt: last + 600000 };
       ck.config = { ...ck.config, players: ids.slice(1, 3) };
       ck.darts = [{ segment: 20, multiplier: 3 }];
       store.ckGames.push(ck);

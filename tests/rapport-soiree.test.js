@@ -33,7 +33,7 @@ test('rapport de soirée : 4 feuilles A4 (D : chiffres, défis, badges), aperçu
     assert.equal(await page.locator('.dash2 [data-fold="dash-hl"] .fold-body').isHidden(), true, 'faits marquants repliés');
     assert.ok((await page.locator('.dash2 [data-fold="dash-hl"] .fsm').textContent()).trim().length > 5, 'ligne de résumé');
     assert.equal(await page.locator('.dash2 [data-fold="dash-players"] > .fold-body').isVisible(), true, 'joueurs ouverts');
-    await page.click('.podium a >> nth=0');
+    await page.click('.drank a >> nth=0');
     await page.waitForSelector('.spx'); // lot C1b : Stats › Parties sur ce joueur
     assert.equal(await page.getAttribute('header.top a.back', 'href'), '#/soiree/s1');
     await page.click('.sx-fbtn'); await page.click('.sx-sheet .sx-x'); // un rendu de plus : le retour reste le tableau de bord

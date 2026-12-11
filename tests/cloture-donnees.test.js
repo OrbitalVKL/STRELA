@@ -203,12 +203,16 @@ test('I2 : soirée X01 puis Cricket : le verre n\'est jamais dans le Cricket et 
       const s = await import('/src/ui/store.js');
       const { soireeModel } = await import('/src/engine/soiree.js');
       s.endSoiree();
-      return { inCk: (s.store.ckGames.find(g => g.id === 'c1').drinks || {})[id]?.length || 0, reg: s.soireeDrinkTotal('s').units, model: soireeModel(s.store.games.filter(g => g.soiree === 's')).drinks };
+      // Le tableau de bord de la soirée : mêmes parties (par `soiree`) et mêmes verres (registre) que l'écran.
+      const dash = await import('/src/ui/screens/v2/soireedash.js');
+      const { games, ck, party } = dash.soireeGamesOf('s');
+      const m = soireeModel(games, x => x, ck, { party, drinks: s.soireeDrinkEntries('s') });
+      return { inCk: (s.store.ckGames.find(g => g.id === 'c1').drinks || {})[id]?.length || 0, reg: s.soireeDrinkTotal('s').units, dash: m.drinks, cricket: m.counts.cricket };
     }, moi);
     assert.equal(out.inCk, 0, 'jamais dans le Cricket');
-    // 0.35.0 : le compte de la soirée est lu au registre (soireeDrinkTotal) ; le modèle du tableau de bord le lira à la tâche des écrans.
     assert.equal(out.reg, 1, 'le registre de la soirée compte le verre');
-    assert.ok(out.model <= 1);
+    assert.equal(out.dash, 1, 'le tableau de bord de la soirée compte le verre');
+    assert.equal(out.cricket, 1, 'le Cricket est dans la soirée (par son identifiant, 0.35.0)');
   } finally { await browser.close(); await srv.close(); }
 });
 

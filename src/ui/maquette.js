@@ -4,6 +4,7 @@ import { store } from './store.js';
 import { pres } from './presence.js';
 import { MOCK_PLAYERS, EXTRA_PLAYERS, mockGames, mockSeason, mockCricket, mockTrainings } from './mock.js';
 import { SEED_SETS, armoryRecord } from '../engine/dartsets.js';
+import { migrateSoirees } from '../engine/soireedrinks.js';
 import { presetVoice } from './voiceinput.js';
 import { presetOnline } from './online.js';
 
@@ -32,6 +33,7 @@ export function resetMock() {
   store.draft = null;
   store.setupDraft = null;
   store.soiree = null; // lot 7.6
+  store.soirees = {}; // 0.35.0 : registre des verres
   store.soireeDraft = null;
   store.crop = null;
   // Lot 8 : entraînement (séances de Guillaume, ses deux jeux de fléchettes)
@@ -86,6 +88,11 @@ export function givePhoto(id) {
   if (p) p.avatar = { kind: 'photo', photo: SAMPLE_PHOTO, color: p.avatar.color };
 }
 
+/** 0.35.0 : le registre des verres des soirées fictives (comme la migration au chargement), à refaire quand les parties changent. */
+export function rebuildMockSoirees() {
+  store.soirees = migrateSoirees({}, { games: [...store.games, ...store.ckGames, ...store.ptGames], live: store.soiree }).registry;
+}
+
 /** Lot 7.8 (maquette de la refonte) : une saison de soirées (plusieurs parties le même soir), pour la courbe zoomable,
  *  le classement et la navigation dans l'historique. Remplace les parties fictives. */
 export function seasonMock() {
@@ -94,4 +101,5 @@ export function seasonMock() {
   store.current = null;
   store.soiree = null;
   store.games = mockSeason(store.players.filter(p => !p.archived));
+  rebuildMockSoirees();
 }

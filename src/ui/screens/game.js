@@ -10,7 +10,7 @@
 // Après la 3e fléchette ou un bust, la volée reste affichée jusqu'à VALIDER (turn.js) ; ANNULER reste possible.
 // À la validation, « À TOI, PSEUDO » occupe le haut de l'écran ~0,8 s, puis le bandeau du joueur glisse en place.
 import { store, allGames, currentState, playerById, archiveCurrent, deleteCurrent, animationsOn, saveCurrent, legEndPending, addDrink, removeDrink, drinksHere, gameDrinking, gameDrinkTally, gameFinished } from '../store.js';
-import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount, drinkPair } from '../drinks.js';
+import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount, drinkPair, soireeGlass } from '../drinks.js';
 import { esc, ico, avg, OUT_SHORT, maquetteButtons } from '../dom.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
 import { throwDart, undoDart, computeState } from '../../engine/x01.js';
@@ -150,6 +150,7 @@ function band(v, slide) {
       ${withRank(avatarHtml(player, 56), placesOf(s), v.shown)}
       <div class="who"><span class="nm" data-shrink>${esc(player.name)}</span>
         <span class="legs" data-fit="5">${leader(s) === v.shown && !pend ? '<b class="ld"><span class="lg">EN TÊTE</span><span class="sh">1ER</span></b>' : ''}${state}<span class="mn"><span class="lg">MANCHE </span><span class="sh">M</span>${s.legNumber}</span>${legs}</span></div>
+      ${soireeGlass('pause sv')}
       <button type="button" class="pause" data-act="pause" data-press aria-label="Pause">${ico('pause')}</button>
     </header>`;
 }

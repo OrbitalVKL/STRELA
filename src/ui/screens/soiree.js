@@ -4,16 +4,18 @@
 // les parties gardent leurs verres et le cumul de la soirée (store.js, « soirée »).
 import {
   store, activePlayers, playerById, currentState, resumeRoute, startSoiree, endSoiree, joinSoiree, leaveSoiree,
-  soireeDrinks, soireeTotal, soireeAddDrink, soireeRemoveDrink, soireeDrinkTally, soireeEndBlocked,
+  soireeDrinks, soireeTotal, soireeAddDrink, soireeRemoveDrink, soireeDrinkTally, soireeEndBlocked, soireeDrinkEntries,
 } from '../store.js';
 import { esc, ico, topBar, plural } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
-import { go, refresh, buzz, BUZZ } from '../nav.js';
+import { go, refresh, buzz, BUZZ, previousHash } from '../nav.js';
+import { litersText } from '../../engine/alcohol.js';
 import { autoBackup } from '../autobackup.js';
 import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount, drinkPair } from '../drinks.js';
 
 let blockedMsg = null; // fin refusée : message d'une ligne
 let ending = false; // confirmation de TERMINER LA SOIRÉE
+let adding = false; // 0.35.0 : choix du joueur à ajouter (AJOUTER UN JOUEUR)
 
 const hhmm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')} H ${String(d.getMinutes()).padStart(2, '0')}`; };
 
@@ -60,39 +62,72 @@ function before() {
   </div>`;
 }
 
-/** Pendant : verres de chacun depuis le début de la soirée (− / + VERRE), ajout de joueurs, fin de la soirée. */
+const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
+const MONTHS = ['JANV.', 'FÉVR.', 'MARS', 'AVR.', 'MAI', 'JUIN', 'JUIL.', 'AOÛT', 'SEPT.', 'OCT.', 'NOV.', 'DÉC.'];
+const hm = ms => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+/** Écran d'où l'on vient si c'est une partie en cours (le bouton verre des jeux), sinon l'accueil. */
+const backHref = () => { const from = previousHash(); return from && /^#\/(jeu|cricket|killer|cible)$/.test(from) ? from : '#/'; };
+/** Parties de la soirée (jouées, dans l'ordre) : le numéro « P1 » est le même que celui du tableau de bord. */
+const soireeGameIds = sid => [...store.games, ...store.ckGames, ...store.ptGames, ...[store.current, store.ck, store.pt].filter(Boolean)]
+  .filter(g => g.soiree === sid && !g.owner && g.darts && g.darts.length).sort((a, b) => a.startedAt - b.startedAt).map(g => g.id);
+
+/** Pendant (maquette C, 0.35.0) : verres de chacun depuis le début de la soirée (− / compte / +1), derniers verres, ajout de joueurs, fin. */
 function running() {
   const sv = store.soiree;
-  const games = [...store.games, ...(store.current ? [store.current] : [])].filter(g => g.soiree === sv.id && g.darts && g.darts.length).length;
+  const gids = soireeGameIds(sv.id);
+  const entries = soireeDrinkEntries(sv.id);
+  const total = soireeTotal();
+  const at = d => new Date(d);
+  const head = `${DAYS[at(sv.startedAt).getDay()]} ${at(sv.startedAt).getDate()} ${MONTHS[at(sv.startedAt).getMonth()]}`;
+  const lastOf = id => entries.filter(e => e.p === id).sort((a, b) => a.t - b.t).pop();
   const rows = sv.players.map(id => {
     const p = playerById(id);
     const n = soireeDrinks(id);
-    return `<li>${avatarHtml(p, 32)}<div class="col"><span class="nm ell">${esc(p.name)}</span>${drinkCount(soireeDrinkTally(id))}</div>
+    const last = lastOf(id);
+    const gi = last && last.g ? gids.indexOf(last.g) : -1;
+    const sub = last ? `dernier ${last.found ? 'retrouvé' : hm(last.t)}${gi >= 0 ? ` · P${gi + 1}` : ''}` : 'aucun verre';
+    return `<li>${avatarHtml(p, 40)}<div class="col"><span class="nm ell">${esc(p.name)}</span>${n ? drinkCount(soireeDrinkTally(id)) : ''}<span class="last">${esc(sub)}</span></div>
       <button type="button" class="mv" data-act="soiree-minus" data-arg="${esc(id)}" ${n ? '' : 'disabled'} aria-label="Retirer le dernier verre de ${esc(p.name)}">${ico('minus')}</button>
-      <button type="button" class="mv add" data-act="soiree-plus" data-arg="${esc(id)}" aria-label="${esc(plusLabel(p.name))}">${plusDrink()}</button>
+      <span class="num"><b>${n}</b><small>VERRES</small></span>
+      <button type="button" class="mv add" data-act="soiree-plus" data-arg="${esc(id)}" aria-label="${esc(plusLabel(p.name))}">+1</button>
       <button type="button" class="mv out" data-act="soiree-leave" data-arg="${esc(id)}" aria-label="${esc(p.name)} quitte la soirée">${ico('close')}</button></li>`;
   }).join('');
+  // Derniers verres : les verres retrouvés à la mise à jour sont groupés (« Guillaume +2, Jérémy +2 »).
+  const lines = [];
+  const found = new Map();
+  for (const e of entries) {
+    if (e.found) { const k = e.t; if (!found.has(k)) found.set(k, []); found.get(k).push(e); continue; }
+    lines.push({ t: e.t, text: `${esc(playerById(e.p).name)} +${e.v ? '1 pinte' : '1'}`, game: e.g ? gids.indexOf(e.g) : -1 });
+  }
+  for (const [t, list] of found) {
+    const by = new Map(); for (const e of list) by.set(e.p, (by.get(e.p) || 0) + (e.v ? 2 : 1));
+    const gi = gids.findIndex(id => id && [...store.games, ...store.ckGames, ...store.ptGames].some(g => g.id === id && Math.abs(g.startedAt - t) <= 1500));
+    lines.push({ t, text: `${[...by].map(([p, n]) => `${esc(playerById(p).name)} +${n}`).join(', ')} <em>(retrouvés à la mise à jour)</em>`, game: gi });
+  }
+  lines.sort((a, b) => b.t - a.t);
+  const lastList = lines.length ? `<ul class="vlast">${lines.slice(0, 8).map(l => `<li><span class="t">${hm(l.t)}</span><span>${l.text}</span><span class="t">${l.game >= 0 ? `P${l.game + 1}` : ''}</span></li>`).join('')}</ul>`
+    : '<p class="note">Aucun verre pour l\'instant.</p>';
   if (blockedMsg && !soireeEndBlocked()) blockedMsg = null; // le refus ne reste pas affiché une fois la cause levée
   const end = ending
     ? `<div class="confirm" role="alertdialog" aria-label="Terminer la soirée ?"><p class="alert-h">TERMINER LA SOIRÉE ?</p>
         <p class="small">Les parties restent dans l'historique avec leurs verres. La prochaine partie repartira de zéro verre.</p>
         <div class="btns two"><button type="button" class="btn" data-act="soiree-end-no">NON</button><button type="button" class="btn alert" data-act="soiree-end-yes">TERMINER</button></div></div>`
     : `${blockedMsg ? `<p class="small" role="alert">${esc(blockedMsg)}</p>` : ''}<button type="button" class="btn danger" data-act="soiree-end">TERMINER LA SOIRÉE</button>`;
-  const s = currentState();
-  const playing = s && store.current.darts.length && s.status === 'playing';
-  const main = store.current
+  const main = store.current || store.ck || store.pt
     ? `<a class="btn primary big" href="${resumeRoute()}">REPRENDRE LA PARTIE</a>`
     : '<a class="btn primary big" href="#/nouvelle">NOUVELLE PARTIE</a>';
-  return `<div class="screen has-dock">${topBar('Soirée', '#/')}
-    <div class="soiree-head inv"><b>SOIRÉE EN COURS</b><span>DEPUIS ${hhmm(sv.startedAt)} · ${plural(games, 'PARTIE', 'PARTIES')} · ${drinkPair(soireeTotal(), 'dk dpair')}</span></div>
+  const pool = adding ? `<div class="sec">Ajouter à la soirée</div>${poolHtml(sv.players, 'soiree-join')}<p class="note">Un joueur ajouté à une nouvelle partie rejoint aussi la soirée. ✕ : le joueur quitte la soirée (ses verres restent comptés s'il revient).</p>` : '';
+  return `<div class="screen has-dock">${topBar('Verres', backHref())}
+    <div class="soiree-head inv"><b>SOIRÉE DU ${head}</b><span>${plural(total.units, 'verre servi', 'verres servis')} · ${litersText(total.liters)} · ${plural(gids.length, 'partie', 'parties')}</span></div>
     <div class="pad">
-      <div class="sec" style="margin-bottom:0">Joueurs et verres <span class="n">${sv.players.length}</span></div>
-      ${sv.players.length ? `${drinkSizeSeg()}<ul class="drinks soiree">${rows}</ul>` : '<p class="note">Plus personne dans la soirée : ajoutez des joueurs.</p>'}
-      <p class="note" style="margin:0">Les verres de 25 cl et les pintes sont comptés à part. ${playing ? 'Pendant la partie, un verre d\'un joueur de la partie y est noté, au tour où il a été pris.' : 'Les verres comptent depuis le début de la soirée, toutes parties confondues.'} Qui a bu ne conduit pas.</p>
-      <div class="sec">Ajouter à la soirée</div>
-      ${poolHtml(sv.players, 'soiree-join')}
-      <p class="note">Un joueur ajouté à une nouvelle partie rejoint aussi la soirée. ✕ : le joueur quitte la soirée (ses verres restent comptés s'il revient).</p>
-      ${store.games.some(g => g.soiree === sv.id) ? `<a class="btn" href="#/soiree/${esc(sv.id)}" style="margin-top:16px">${ico('stats')} TABLEAU DE BORD DE LA SOIRÉE</a>` : ''}
+      ${drinkSizeSeg()}
+      <div class="sec">Joueurs de la soirée <span class="n">${sv.players.length}</span></div>
+      ${sv.players.length ? `<ul class="vrows">${rows}</ul>` : '<p class="note">Plus personne dans la soirée : ajoutez des joueurs.</p>'}
+      <div class="sec">Derniers verres</div>${lastList}
+      <p class="note">Un seul compteur par joueur pour toute la soirée, d'où qu'on vienne : +1 dès qu'un verre est servi, − retire le dernier. Les verres de 25 cl et les pintes sont comptés à part. Qui a bu ne conduit pas.</p>
+      ${pool}
+      <button type="button" class="btn ghost" data-act="soiree-adding" style="margin-top:12px">${ico(adding ? 'close' : 'plus')} ${adding ? 'FERMER' : 'AJOUTER UN JOUEUR'}</button>
+      ${gids.length ? `<a class="btn" href="#/soiree/${esc(sv.id)}" style="margin-top:12px">${ico('stats')} TABLEAU DE BORD DE LA SOIRÉE</a>` : ''}
       <div class="sec">Fin de soirée</div>
       ${end}
     </div>
@@ -104,7 +139,8 @@ export const actions = {
   'soiree-pick'(id) { const d = draft(); if (!d.players.includes(id)) d.players.push(id); refresh(); },
   'soiree-unpick'(i) { draft().players.splice(Number(i), 1); refresh(); },
   'soiree-start'() { const d = draft(); if (!d.players.length) return; startSoiree(d.players); store.soireeDraft = null; buzz(BUZZ.dart); refresh(); },
-  'soiree-join'(id) { joinSoiree([id]); store.setupDraft = null; refresh(); },
+  'soiree-join'(id) { joinSoiree([id]); store.setupDraft = null; adding = false; refresh(); },
+  'soiree-adding'() { adding = !adding; refresh(); },
   'soiree-leave'(id) { leaveSoiree(id); store.setupDraft = null; refresh(); },
   'soiree-plus'(id) { soireeAddDrink(id, Date.now(), pintMode()); buzz(BUZZ.dart); refresh(); },
   'soiree-minus'(id) { soireeRemoveDrink(id); buzz(BUZZ.undo); refresh(); },

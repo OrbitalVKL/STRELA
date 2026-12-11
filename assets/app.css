@@ -3209,3 +3209,76 @@ ol.rules li { margin: 0 0 4px; }
   .ptwho { padding: 4px 8px; }
   .ptwho .av { --s: 40px !important; }
 }
+
+/* ---------------------------------------------------------------- bilan de soirée tous jeux (0.35.0, maquettes A à D) */
+.dgames { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: var(--rule); }
+.dgames li { display: grid; justify-items: center; gap: 4px; padding: 12px 4px 10px; border-right: var(--rule); min-width: 0; }
+.dgames li:last-child { border-right: 0; }
+.dgames b { font-size: 26px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.dgames small { font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dgames li.zero { color: var(--faint); }
+.drank { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+.drank li { border-bottom: var(--rule); }
+.drank li:first-child { background: color-mix(in srgb, var(--fg) 7%, var(--bg)); }
+.drank a { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 6px 8px; color: var(--fg); text-decoration: none; }
+.drank .rk { flex: 0 0 22px; font-size: 20px; font-weight: 800; text-align: center; }
+.drank .av { flex-shrink: 0; }
+.drank .col { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.drank .nm { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; text-transform: uppercase; }
+.drank .col small { font-size: 10.5px; color: var(--dim); letter-spacing: 0.04em; }
+.drank .sq { display: inline-flex; gap: 2px; flex: 0 0 auto; }
+.drank .sq i { width: 8px; height: 8px; border: 1.5px solid var(--fg); }
+.drank .sq i.on { background: var(--fg); }
+.drank .sc { flex: 0 0 auto; display: grid; justify-items: end; }
+.drank .sc b { font-size: 24px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.drank .sc small { font-size: 9.5px; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+.hrow.gl { grid-template-columns: auto minmax(0, 1fr) auto; padding-left: 8px; padding-right: 8px; }
+.hrow.gl .t { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.hrow.gl .t b { color: var(--fg); }
+.hrow.gl .g { color: var(--fg); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hrow.gl .r { display: grid; justify-items: end; gap: 1px; }
+.hrow.gl .win .nm { font-weight: 800; text-transform: uppercase; }
+.hrow.gl .vs { font-size: 10px; color: var(--dim); max-width: 100%; }
+.pcards .gblk { border-top: var(--rule); }
+.pcards .gh { padding: 8px 10px 0; }
+.pcards .gh b { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.pcards .gh b::after { content: ''; flex: 1; border-top: 1px dashed var(--faint); }
+.pcards .gblk .pks .pk { border-bottom: 0; }
+.pcards .cl { list-style: none; margin: 0; padding: 4px 10px 8px; display: grid; gap: 2px; }
+.pcards .cl li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; font-size: 12.5px; }
+.pcards .cl b { font-weight: 800; }
+.pcards .cl span:last-child { color: var(--dim); font-variant-numeric: tabular-nums; }
+.dtot.three { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 0; }
+.dtot.three li { text-align: center; }
+.hbars { list-style: none; margin: 0 0 8px; padding: 0; display: flex; gap: 4px; border-bottom: var(--rule); }
+.hbars li { flex: 1 1 0; min-width: 0; height: 130px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.hbars .bw { flex: 1 1 auto; width: 100%; display: flex; align-items: flex-end; min-height: 0; }
+.hbars i { display: block; width: 100%; min-height: 2px; background: var(--fg); }
+.hbars b { font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hbars small { font-size: 9.5px; color: var(--dim); letter-spacing: 0.06em; }
+/* Écran Verres (maquette C) */
+.vtabs { margin: 12px 0 0; }
+.vrows { list-style: none; margin: 0; padding: 0; border-top: var(--rule); }
+.vrows li { display: grid; grid-template-columns: auto minmax(0, 1fr) 40px 40px 60px 28px; align-items: center; gap: 6px; min-height: 76px; padding: 8px 0; border-bottom: var(--rule); }
+.vrows .col { min-width: 0; display: grid; gap: 3px; }
+.vrows .nm { font-size: 16px; font-weight: 800; text-transform: uppercase; }
+.vrows .last { font-size: 10.5px; color: var(--dim); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrows .mv { height: 48px; border: var(--rule); display: grid; place-items: center; }
+.vrows .mv:disabled { color: var(--faint); }
+.vrows .mv.add { height: 56px; display: flex; justify-content: center; align-items: center; gap: 2px; border: 0; background: var(--inv-bg); color: var(--inv-fg); font-size: 20px; font-weight: 800; }
+.vrows .mv.add svg { width: 18px; height: 18px; }
+.vrows .mv.out { width: 28px; height: 36px; border: 0; color: var(--dim); }
+.vrows .num { display: grid; justify-items: center; line-height: 1; }
+.vrows .num b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.vrows .num small { font-size: 8.5px; color: var(--dim); letter-spacing: 0.1em; margin-top: 3px; }
+.vlast { list-style: none; margin: 0; padding: 0; }
+.vlast li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--faint); font-size: 12.5px; }
+.vlast .t { color: var(--dim); font-variant-numeric: tabular-nums; }
+.vlast em { font-style: normal; color: var(--dim); }
+/* Bouton verre de la barre des jeux : verre + total de la soirée */
+.sv { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; color: inherit; text-decoration: none; font-size: 11px; font-weight: 800; line-height: 1; letter-spacing: 0.04em; }
+.sv svg { width: 20px; height: 20px; }
+.ckhead a.act.sv { width: 44px; height: 44px; }
+.gband a.pause.sv { flex-basis: 52px; display: flex; flex-direction: column; gap: 1px; text-decoration: none; }
+.gband a.pause.sv svg { width: 22px; height: 22px; }
+.gband a.pause.sv:active { background: var(--av-ink); color: var(--pc); }

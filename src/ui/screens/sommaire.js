@@ -17,13 +17,13 @@ import { correctDart } from '../../engine/correct.js';
 import { topBar, ico } from '../dom.js';
 import { parseDart } from '../../engine/darts.js';
 import { SECTORS } from '../../engine/board.js';
-import { simulateGame, MOCK_PLAYERS, EXTRA_PLAYERS } from '../mock.js';
+import { simulateGame, simulateCricket, MOCK_PLAYERS, EXTRA_PLAYERS } from '../mock.js';
 import { go } from '../nav.js';
 import { dartSetRecord } from '../../engine/dartsets.js';
 import { isDark, applyTheme, presetBackup } from './settings.js';
 import { makeBackup, parseBackup } from '../../data/backup.js';
 import { saveSetting } from '../store.js';
-import { seasonMock } from '../maquette.js';
+import { seasonMock, rebuildMockSoirees } from '../maquette.js';
 import { presetStats2 } from './statsblocks.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
@@ -195,6 +195,30 @@ function mockSoiree({ game = false } = {}) {
     store.current.soiree = 'soiree-1';
     store.current.drinksBefore = { p1: 2, p2: 2, p3: 1 };
   }
+  if (game && store.ck) store.ck.soiree = 'soiree-1'; // 0.35.0 : le Cricket, le Killer et les jeux de cible en soirée aussi
+  if (game && store.pt) store.pt.soiree = 'soiree-1';
+  store.soiree.drinks = {};
+  rebuildMockSoirees(); // 0.35.0 : le registre des verres (le verre hors partie de p3 y passe)
+}
+
+/**
+ * 0.35.0 : la soirée du 1er tableau de bord (s1) avec, en plus, un Cricket à trois (dont p11, qui ne joue qu'au Cricket : ses chiffres),
+ * un Killer à trois et un jeu de cible (serpent) à deux, rangés dans la soirée par `soiree`.
+ */
+function mockSoireeTous() {
+  seasonMock();
+  const xs = store.games.filter(g => g.soiree === 's1').sort((a, b) => a.startedAt - b.startedAt);
+  const t0 = xs[xs.length - 1].startedAt;
+  const crew = xs[0].config.players;
+  const cc = { game: 'cricket', players: [crew[0], crew[1], 'p11'], mode: 'cutthroat', legsToWin: 1 };
+  const cd = simulateCricket(cc, [0.5, 0.4, 0.45], 41);
+  store.ckGames = [...store.ckGames, { id: 'c-s1', startedAt: t0 + 40 * 60e3, endedAt: t0 + 62 * 60e3, config: cc, darts: cd, validated: cd.length, abandoned: false, soiree: 's1' }];
+  store.ptGames = [
+    { id: 'k-s1', startedAt: t0 + 70 * 60e3, endedAt: t0 + 85 * 60e3, config: { game: 'killer', players: [crew[0], crew[1], crew[2] || 'p3'] }, darts: ds(KFIN), validated: ds(KFIN).length, abandoned: false, soiree: 's1' },
+    { id: 'e-s1', startedAt: t0 + 95 * 60e3, endedAt: t0 + 110 * 60e3, config: { game: 'cible', exercise: 'serpent', players: [crew[0], crew[1]], seed: 'e-s1' }, darts: ds(SERP_FIN), validated: ds(SERP_FIN).length, abandoned: false, soiree: 's1' },
+  ];
+  rebuildMockSoirees();
+  return '#/soiree/s1';
 }
 
 /** Préférences de finition d'un joueur fictif : D16 et bull évité. */
@@ -211,7 +235,7 @@ function mockTournee(sid) {
   for (const id of g.config.players) g.drinks[id] = [...(g.drinks[id] || []), { t, at: g.darts.length }];
 }
 const spScene = (player, folds, prep = () => {}) => () => { seasonMock(); presetStats2(); presetStatsParties(); presetStatsUi({ player, filters: {}, path: '/stats/parties', folds }); prep(); return '#/stats/parties'; };
-const v78 = (route, prep = () => {}) => () => { seasonMock(); presetStats2(); presetHistory2(); presetSettings2(); prep(); return route; };
+const v78 = (route, prep = () => {}) => () => { seasonMock(); presetStats2(); presetHistory2(); presetSettings2(); prep(); rebuildMockSoirees(); return route; };
 
 // Lot 8 : séance d'entraînement fabriquée (remplace celle en cours) ; `n` fléchettes tirées autour des cibles, ou la notation.
 /** Lot 9.5 (A3) : la séance X01 solo du 23/11 (501 simple) : bust à V11, T20 seule en bust à V12, victoire à V13. */
@@ -521,6 +545,15 @@ export const SCENES = {
   'v78-soiree-dash-tournees': v78('#/soiree/s1', () => { mockTournee('s1'); presetDashFolds({ open: ['dash-drinks'] }); }),
   'v78-soiree-dash-tournees-ok': v78('#/soiree/s1', () => { mockTournee('s1'); presetDashFolds({ open: ['dash-drinks'] }); presetDashTourAsk('s1'); }),
   'v78-soiree-dash-ancienne': v78('#/soiree/s6'),
+  // 0.35.0 : bilan tous jeux (maquettes A, B, D) et écran Verres (C) ; le bouton verre dans la barre de chaque jeu.
+  'bilan-tous-jeux': () => { const r = mockSoireeTous(); presetDashFolds(); return r; },
+  'bilan-tous-jeux-verres': () => { const r = mockSoireeTous(); presetDashFolds({ open: ['dash-drinks'] }); return r; },
+  'bilan-tous-jeux-tout': () => { const r = mockSoireeTous(); presetDashFolds({ all: true }); return r; },
+  'verres-ecran': () => { store.current = null; store.ck = null; store.pt = null; mockSoiree(); return '#/soiree'; },
+  'verres-jeu-x01': () => { setGame(cfg(['p1', 'p2', 'p3']), 'T20 S20 S5  T19 S19 S3'); mockSoiree({ game: true }); return '#/jeu'; },
+  'verres-jeu-cricket': () => { setCk(['p1', 'p2', 'p3'], CK2, { mode: 'cutthroat' }); mockSoiree({ game: true }); return '#/cricket'; },
+  'verres-jeu-killer': () => { setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4); mockSoiree({ game: true }); return '#/killer'; },
+  'verres-jeu-cible': () => { setPt('cible', ['p1', 'p2', 'p3'], SERP); mockSoiree({ game: true }); return '#/cible'; },
   'v78-historique-selection': v78('#/historique', () => { const ids = store.games.filter(g => !g.soiree).slice(0, 2).map(g => g.id); presetHistory2({ sel: [...ids, store.games[0].id], open: ['s:s1'] }); }),
   'v78-historique-ajouter': v78('#/historique', () => { presetHistory2({ sel: [store.games.find(g => !g.soiree).id], ask: 'attach' }); }),
   'v78-historique-jour': v78('#/historique', () => { const d = new Date(); d.setDate(d.getDate() - 4); d.setHours(19, 0, 0, 0); const players = ['p1', 'p2']; for (let i = 0; i < 2; i++) store.games.push({ id: `jour${i}`, startedAt: d.getTime() + i * 2400e3, config: { startScore: 301, outMode: 'double', legsToWin: 1, players }, darts: simulateGame({ startScore: 301, outMode: 'double', legsToWin: 1, players }, [0.4, 0.4], 70 + i), abandoned: false }); const k = `d:${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; presetHistory2({ open: [k] }); }),
@@ -1075,6 +1108,14 @@ export function sommaire() {
       ${L('v78-soiree-dash-tournees', '★ Tableau de bord : tournées notées', '0.11.2 : RETIRER LES TOURNÉES NOTÉES')}
       ${L('v78-soiree-dash-tournees-ok', '★ Tableau de bord : retirer les tournées ?', '0.11.2 : avant → après')}
       ${L('v78-soiree-dash-ancienne', '★ Tableau de bord d\'une soirée plus ancienne')}
+      ${L('bilan-tous-jeux', '★ Bilan de soirée tous jeux', '0.35.0 : X01, Cricket, Killer, exercice')}
+      ${L('bilan-tous-jeux-verres', '★ Bilan tous jeux : verres déroulés', 'total, par joueur, par heure')}
+      ${L('bilan-tous-jeux-tout', '★ Bilan tous jeux : tout déplié')}
+      ${L('verres-ecran', '★ Écran Verres de la soirée', '0.35.0')}
+      ${L('verres-jeu-x01', '★ Bouton verre dans la barre : X01')}
+      ${L('verres-jeu-cricket', '★ Bouton verre dans la barre : Cricket')}
+      ${L('verres-jeu-killer', '★ Bouton verre dans la barre : Killer')}
+      ${L('verres-jeu-cible', '★ Bouton verre dans la barre : exercice')}
       ${L('v78-historique-selection', '★ Historique : sélection', 'regrouper en soirée')}
       ${L('v78-historique-ajouter', '★ Historique : ajouter à une soirée')}
       ${L('v78-historique-jour', '★ Historique : jour hors soirée', 'EN FAIRE UNE SOIRÉE')}
