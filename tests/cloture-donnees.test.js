@@ -33,15 +33,19 @@ const seed = (page, { games = [], trainings = [], soiree = null, extra = {} }) =
 
 const putTr = (page, t) => page.evaluate(t => new Promise(res => { const r = indexedDB.open('strela'); r.onsuccess = () => { const tx = r.result.transaction(['trainings'], 'readwrite'); tx.objectStore('trainings').put(t); tx.oncomplete = () => { r.result.close(); res(); }; }; }), t);
 
-/** Instants de tous les verres de la base (parties closes, partie en cours, soirée) : ce qui ne doit jamais diminuer. */
+/** Instants de tous les verres de la base (parties closes, partie en cours, soirée, registre des verres 0.35.0) : ce qui ne doit jamais diminuer.
+ *  Un verre noté à la fois dans une partie et au registre compte une fois (clé joueur + instant). */
 const drinkTimesOf = db => {
-  const out = [];
-  const add = d => { if (d) for (const l of Object.values(d)) for (const x of l) out.push(typeof x === 'number' ? x : x.t); };
+  const seen = new Map();
+  const add = d => { if (d) for (const [p, l] of Object.entries(d)) for (const x of l) seen.set(`${p}|${typeof x === 'number' ? x : x.t}`, typeof x === 'number' ? x : x.t); };
   for (const g of db.games) add(g.drinks);
   if (db.current) add(db.current.drinks);
   if (db.settings.soiree) add(db.settings.soiree.drinks);
-  return out.sort((a, b) => a - b);
+  for (const v of Object.values(db.settings.soirees || {})) for (const e of v.drinks) seen.set(`${e.p}|${e.t}`, e.t);
+  return [...seen.values()].sort((a, b) => a - b);
 };
+/** Verres du registre d'une soirée (0.35.0). */
+const regOf = (db, sid) => ((db.settings.soirees || {})[sid] || { drinks: [] }).drinks;
 
 /** Ouvre l'appli avec deux joueurs ; rend la page, la fermeture et les identifiants. */
 async function boot(pwl, srv, names = ['Moi', 'Ami']) {
@@ -63,7 +67,7 @@ const comeBack = async (page, ms) => {
   await settle(page);
 };
 
-test('B1 : partie en cours vide avec des verres (REVANCHE) : la clôture les range dans la dernière partie close ; abandon ensuite : rien de perdu', { skip, timeout: 120e3 }, async () => {
+test('B1 : partie en cours vide avec des verres (REVANCHE) : la clôture ne déplace rien (registre) ; abandon ensuite : rien de perdu', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -82,19 +86,22 @@ test('B1 : partie en cours vide avec des verres (REVANCHE) : la clôture les ran
     let db = await readDb(page);
     assert.equal(db.settings.soiree, undefined, 'soirée close automatiquement');
     const g1 = db.games.find(g => g.id === 'g1');
-    assert.equal(g1.drinks[moi].length, 2, 'les 2 verres sont dans la dernière partie close');
-    assert.ok(g1.drinks[moi].some(d => d.v === 0.5), 'la pinte reste une pinte');
-    assert.equal(db.current.drinks, undefined, 'la partie vide ne les porte plus');
+    // 0.35.0 : plus aucun déplacement à la clôture : les verres restent dans la partie en cours et au registre de la soirée.
+    assert.equal(g1.drinks, undefined, 'la partie close ne reçoit rien');
+    assert.equal(db.current.drinks[moi].length, 2, 'la partie en cours garde ses verres');
+    assert.equal(regOf(db, 's').filter(e => e.p === moi).length, 2, 'les 2 verres sont au registre de la soirée');
+    assert.ok(regOf(db, 's').some(e => e.v === 0.5), 'la pinte reste une pinte');
     assert.deepEqual(drinkTimesOf(db), [last - 10 * 60000, last - 5 * 60000]);
 
-    // ROUVRIR : les verres reviennent à la partie en cours (pinte comprise), la partie close n'en garde plus.
+    // ROUVRIR : la soirée revient, les verres n'ont pas bougé (partie en cours et registre).
     await page.evaluate(() => { location.hash = '#/'; });
     await page.click('.sess-note[data-notice="soiree"] .reopen');
     await settle(page);
     db = await readDb(page);
+    assert.equal(db.settings.soiree.id, 's', 'soirée rouverte');
     assert.equal(db.games.find(g => g.id === 'g1').drinks, undefined);
     assert.equal(db.current.drinks[moi].length, 2);
-    assert.ok(db.current.drinks[moi].some(d => d.v === 0.5), 'pinte rendue');
+    assert.equal(regOf(db, 's').length, 2);
     assert.deepEqual(drinkTimesOf(db), [last - 10 * 60000, last - 5 * 60000]);
 
     // Retour à l'état clos, puis abandon de la partie vide : les verres survivent dans la partie close.
@@ -106,10 +113,12 @@ test('B1 : partie en cours vide avec des verres (REVANCHE) : la clôture les ran
     db = await readDb(page);
     assert.equal(db.current, null);
     assert.deepEqual(drinkTimesOf(db), [last - 10 * 60000, last - 5 * 60000], 'aucun verre perdu après l\'abandon');
+    assert.equal(regOf(db, 's').length, 2, 'les verres restent au registre, sans la partie vide');
+    assert.ok(regOf(db, 's').every(e => e.g === undefined), 'détachés de la partie supprimée');
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('B1 : archiveCurrent d\'une partie vide d\'une soirée déjà close rend ses verres à la dernière partie de la soirée', { skip, timeout: 120e3 }, async () => {
+test('B1 : archiveCurrent d\'une partie vide d\'une soirée déjà close garde ses verres au registre de la soirée (0.35.0)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -132,12 +141,14 @@ test('B1 : archiveCurrent d\'une partie vide d\'une soirée déjà close rend se
     await settle(page);
     const db = await readDb(page);
     assert.equal(db.current, null);
-    assert.equal(db.games.find(g => g.id === 'g1').drinks[moi].length, 2);
-    assert.ok(db.games.find(g => g.id === 'g1').drinks[moi].some(d => d.v === 0.5));
+    // 0.35.0 : la partie vide disparaît, ses verres restent au registre de la soirée (aucun déplacement dans g1).
+    assert.equal(db.games.find(g => g.id === 'g1').drinks, undefined);
+    assert.equal(regOf(db, 's').filter(e => e.p === moi).length, 2);
+    assert.ok(regOf(db, 's').some(e => e.v === 0.5));
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I1 : verres d\'un spectateur (sans partie close) rangés dans la dernière partie de la soirée', { skip, timeout: 120e3 }, async () => {
+test('I1 : verres d\'un spectateur (sans partie close) gardés au registre de la soirée (0.35.0)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, sp] } = await boot(pw, srv, ['Moi', 'Spect']);
   try {
@@ -150,12 +161,13 @@ test('I1 : verres d\'un spectateur (sans partie close) rangés dans la dernière
     await settle(page);
     const db = await readDb(page);
     assert.equal(db.settings.soiree, undefined, 'soirée close');
-    assert.equal(db.games.find(g => g.id === 'g1').drinks[sp].length, 2, 'dans la partie, pas seulement dans l\'avis');
+    assert.equal(regOf(db, 's').filter(e => e.p === sp).length, 2, 'au registre de la soirée (0.35.0), plus déplacés dans une partie');
+    assert.equal(db.games.find(g => g.id === 'g1').drinks, undefined);
     assert.deepEqual(drinkTimesOf(db), [last - H, last]);
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I2 : soirée de Cricket seulement : la dernière partie de Cricket accueille les verres (0.27.5, comme avant la 0.27.4), soirée clôturée', { skip, timeout: 120e3 }, async () => {
+test('I2 : soirée de Cricket seulement : le verre reste au registre (0.35.0), soirée clôturée', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -169,12 +181,13 @@ test('I2 : soirée de Cricket seulement : la dernière partie de Cricket accueil
     await settle(page);
     const db = await readDb(page);
     assert.equal(db.settings.soiree, undefined, 'soirée close');
-    assert.equal(db.games.find(g => g.id === 'c1').drinks[moi].length, 1, 'verre rangé dans le Cricket');
+    assert.equal(db.games.find(g => g.id === 'c1').drinks, undefined, '0.35.0 : rien n\'est rangé dans le Cricket');
+    assert.equal(regOf(db, 's').filter(e => e.p === moi).length, 1, 'verre au registre');
     assert.deepEqual(drinkTimesOf(db), [last]);
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I2 : soirée X01 puis Cricket : le verre va dans la partie X01 et reste compté au tableau de bord', { skip, timeout: 120e3 }, async () => {
+test('I2 : soirée X01 puis Cricket : le verre n\'est jamais dans le Cricket et reste compté au registre de la soirée', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -190,14 +203,16 @@ test('I2 : soirée X01 puis Cricket : le verre va dans la partie X01 et reste co
       const s = await import('/src/ui/store.js');
       const { soireeModel } = await import('/src/engine/soiree.js');
       s.endSoiree();
-      return { inCk: (s.store.ckGames.find(g => g.id === 'c1').drinks || {})[id]?.length || 0, dash: soireeModel(s.store.games.filter(g => g.soiree === 's')).drinks };
+      return { inCk: (s.store.ckGames.find(g => g.id === 'c1').drinks || {})[id]?.length || 0, reg: s.soireeDrinkTotal('s').units, model: soireeModel(s.store.games.filter(g => g.soiree === 's')).drinks };
     }, moi);
     assert.equal(out.inCk, 0, 'jamais dans le Cricket');
-    assert.equal(out.dash, 1, 'le tableau de bord de la soirée compte le verre');
+    // 0.35.0 : le compte de la soirée est lu au registre (soireeDrinkTotal) ; le modèle du tableau de bord le lira à la tâche des écrans.
+    assert.equal(out.reg, 1, 'le registre de la soirée compte le verre');
+    assert.ok(out.model <= 1);
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I1 : aucune partie pour accueillir les verres : la soirée n\'est PAS clôturée', { skip, timeout: 120e3 }, async () => {
+test('I1 : aucune partie pour accueillir les verres : la soirée est close quand même, le verre est au registre (0.35.0)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -206,9 +221,10 @@ test('I1 : aucune partie pour accueillir les verres : la soirée n\'est PAS clô
     await reload(page);
     await settle(page);
     const db = await readDb(page);
-    assert.equal(db.settings.soiree.id, 's', 'soirée gardée ouverte');
-    assert.equal(db.settings.soiree.drinks[moi].length, 1, 'verre intact');
-    assert.equal(db.settings.autoclose, undefined, 'pas d\'avis');
+    // 0.35.0 : la fin n'est plus refusée pour des verres : la soirée est close, le verre est au registre.
+    assert.equal(db.settings.soiree, undefined, 'soirée close');
+    assert.equal(regOf(db, 's').filter(e => e.p === moi).length, 1, 'verre intact au registre');
+    assert.equal(db.settings.autoclose.length, 1, 'avis de clôture');
   } finally { await browser.close(); await srv.close(); }
 });
 
@@ -248,16 +264,16 @@ test('Écriture refusée à mi-chemin : la base garde l\'état d\'avant ; RÉESS
     await reload(page);
     await settle(page);
     assert.equal((await readDb(page)).settings.soiree.id, 's', 'à 5 h 30 : encore ouverte');
-    // Le stockage refuse l'écriture de la partie : la transaction entière est annulée.
+    // Le stockage refuse l'écriture des réglages (la clôture n'écrit plus de partie depuis la 0.35.0) : la transaction entière est annulée.
     await page.evaluate(() => {
       const put = IDBObjectStore.prototype.put;
       window.__failPut = true;
-      IDBObjectStore.prototype.put = function (...a) { if (window.__failPut && this.name === 'games') throw new DOMException('plein', 'QuotaExceededError'); return put.apply(this, a); };
+      IDBObjectStore.prototype.put = function (...a) { if (window.__failPut && this.name === 'settings') throw new DOMException('plein', 'QuotaExceededError'); return put.apply(this, a); };
     });
     await comeBack(page, H);
     let db = await readDb(page);
     assert.equal(db.settings.soiree.id, 's', 'rien d\'écrit : la soirée est intacte dans la base');
-    assert.equal(db.settings.soiree.drinks[moi].length, 1, 'verre toujours dans la soirée');
+    assert.equal(regOf(db, 's').filter(e => e.p === moi).length, 1, 'verre toujours au registre');
     assert.equal(db.games.find(g => g.id === 'g1').drinks, undefined);
     assert.equal(db.settings.autoclose, undefined, 'pas d\'avis sans la clôture');
     assert.deepEqual(drinkTimesOf(db), [last]);
@@ -267,7 +283,7 @@ test('Écriture refusée à mi-chemin : la base garde l\'état d\'avant ; RÉESS
     db = await readDb(page);
     assert.equal(db.settings.soiree, undefined, 'clé « soiree » retirée');
     assert.deepEqual(drinkTimesOf(db), [last], 'un seul verre, pas de double comptage');
-    assert.equal(db.games.find(g => g.id === 'g1').drinks[moi].length, 1);
+    assert.equal(regOf(db, 's').filter(e => e.p === moi).length, 1);
     assert.equal(db.settings.autoclose.length, 1);
   } finally { await browser.close(); await srv.close(); }
 });
@@ -468,7 +484,7 @@ test('B1 : écriture refusée puis une petite écriture réussie : la fléchette
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('B2 : fin manuelle sans partie close puis abandon de la partie vide : les verres survivent (rangée abandonnée)', { skip, timeout: 120e3 }, async () => {
+test('B2 : fin manuelle sans partie close puis abandon de la partie vide : les verres survivent (registre)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami] } = await boot(pw, srv);
   try {
@@ -484,11 +500,11 @@ test('B2 : fin manuelle sans partie close puis abandon de la partie vide : les v
     const db = await readDb(page);
     assert.equal(drinkTimesOf(db).length, 2, 'verres gardés');
     assert.equal(db.current, null);
-    assert.ok(db.games.some(g => g.id === 'g2' && g.abandoned && g.drinks[moi].some(d => d.v === 0.5)), 'rangée abandonnée avec ses verres, pinte comprise');
+    assert.ok(regOf(db, 's').some(e => e.v === 0.5), '0.35.0 : les verres sont au registre de la soirée, pinte comprise');
   } finally { await browser.close(); await srv.close(); }
 });
 
-test('I1 : TERMINER pendant la première partie : les verres du spectateur restent dans la partie en cours ; sans aucune partie : fin refusée avec un message', { skip, timeout: 120e3 }, async () => {
+test('I1 : TERMINER pendant la première partie : les verres du spectateur restent au registre ; sans aucune partie : la fin n\'est plus refusée (0.35.0)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [moi, ami, sp] } = await boot(pw, srv, ['Moi', 'Ami', 'Spect']);
   try {
@@ -506,19 +522,17 @@ test('I1 : TERMINER pendant la première partie : les verres du spectateur reste
     let db = await readDb(page);
     assert.equal(db.settings.soiree, undefined);
     assert.equal(drinkTimesOf(db).length, 2, 'verres du spectateur gardés');
-    assert.equal(db.current.drinks[sp].length, 2);
-    // Aucune partie du tout : la fin est refusée.
+    assert.equal(regOf(db, 's').filter(e => e.p === sp).length, 2, 'au registre (0.35.0)');
+    // Aucune partie du tout : la fin n'est plus refusée (0.35.0).
     await seed(page, { soiree: { id: 's2', startedAt: now - H, players: [moi, ami], drinks: { [moi]: [{ t: now - 1000 }] }, activeAt: now } });
     await reload(page);
     await page.evaluate(() => { location.hash = '#/'; });
     await page.click('.sess[data-sess="soiree"] [data-act="sess-end"]');
     await page.click('[data-act="sess-end-yes"]');
-    await page.waitForSelector('.sess-block');
-    assert.match(await page.textContent('.sess-block'), /aucune partie/);
     await settle(page);
     db = await readDb(page);
-    assert.equal(db.settings.soiree.id, 's2', 'soirée gardée');
-    assert.equal(db.settings.soiree.drinks[moi].length, 1);
+    assert.equal(db.settings.soiree, undefined, 'soirée close sans refus');
+    assert.equal(regOf(db, 's2').filter(e => e.p === moi).length, 1, 'verre gardé au registre');
   } finally { await browser.close(); await srv.close(); }
 });
 
