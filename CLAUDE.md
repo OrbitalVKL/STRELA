@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, ordre de passage de soirée selon le classement depuis la 0.34.1) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -272,6 +272,14 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 - Choix faits sans Guillaume (à lui dire) : verres hors partie non envoyés aux amis ; FUSIONNER garde le registre local d'une soirée
   déjà présente ; un verre retrouvé est daté juste avant la partie qui le montre ; Killer : « volées killer » au lieu de « fois killer ».
 - Intégration attendue : PR « ordre de passage » (store.js › soireeRanking) → utiliser ranking.js › rankAll (classement tous jeux).
+
+## État (version 0.34.1 : ordre de passage en soirée)
+
+- **0.34.1** (11/12) : demande de Guillaume. En soirée, « Tiré au sort » suit le classement de la soirée à l'envers (le 1er lance en dernier) :
+  src/engine/order.js › `soireeOrder` (pur, tests/ordre-soiree.test.js), store.js › `orderFor` / `soireeRanking` (X01 de la soirée + Cricket lancé
+  depuis son début, `rankPlayers`), pour X01, Cricket, Killer, cible et REVANCHE. Aucune migration.
+- Choix faits sans Guillaume (annoncés) : 1re partie = vrai tirage ; non classés en tête (mélangés) ; ex æquo parfaits mélangés ; en ligne = vrai tirage ;
+  Killer / cible ne comptent pas au classement (à revoir quand le bilan de soirée comptera tous les jeux : remplacer `soireeRanking`).
 
 ## État (version 0.34.0 : Killer et jeux de cible à plusieurs)
 

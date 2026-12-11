@@ -4,7 +4,7 @@
 // sortie, ni handicap, ni défis, ni « jusqu'au bout ».
 // 0.34.0 : deux jeux de plus, KILLER (2 joueurs au moins, règles fixes) et EXERCICES (les jeux de cible de l'entraînement,
 // joués à plusieurs, une volée chacun) ; ni l'un ni l'autre n'a de départ, de sortie, de handicap ni de défis.
-import { store, activePlayers, playerById, startGame, currentState, startCricket, ckState, startKiller, startCible, ptState } from '../store.js';
+import { store, activePlayers, playerById, soireeOrderActive, startGame, currentState, startCricket, ckState, startKiller, startCible, ptState } from '../store.js';
 import { rulesText } from './cricket.js';
 import { esc, ico, topBar } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
@@ -95,6 +95,7 @@ export function newGame() {
       <div class="sec">${d.shuffle ? 'Joueurs' : 'Ordre de passage'} <span class="n">${d.players.length}/${MAX_PLAYERS}</span></div>
       ${order}
       <div class="seg" style="margin-top:12px">${seg('shuffle', 'oui', 'Tiré au sort', d.shuffle ? 'oui' : 'non')}${seg('shuffle', 'non', 'Dans cet ordre', d.shuffle ? 'oui' : 'non')}</div>
+      ${d.shuffle && soireeOrderActive() ? '<p class="note">En soirée : le premier du classement lance en dernier.</p>' : ''}
       ${pool.length || !activePlayers().length ? `<div class="sec">${chosen.length ? 'Ajouter' : 'Joueurs'}</div>${poolHtml}` : ''}
       ${full ? '<p class="note">8 joueurs au plus.</p>' : ''}
       ${gameSeg}
