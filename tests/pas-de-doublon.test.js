@@ -57,7 +57,7 @@ test('détail d\'une séance X01 solo : aucun libellé du glossaire en double, l
     // Toutes les lignes affichées : tuiles (petit libellé + valeur) et lignes de l'Évolution.
     const rows = await page.evaluate(() => {
       const out = [];
-      for (const k of document.querySelectorAll('.kpis .kpi, .rs-grid .ktile')) out.push({ from: 'tuile', label: k.querySelector('small').textContent.trim(), value: k.querySelector('b').textContent.replace(/\s+/g, ' ').trim() });
+      for (const k of document.querySelectorAll('.kpis .kpi, .rs-grid .ktile')) out.push({ from: 'tuile', label: (k.querySelector('small.kl > span') || k.querySelector('small')).textContent.trim(), value: k.querySelector('b').textContent.replace(/\s+/g, ' ').trim() });
       for (const li of document.querySelectorAll('.evl li')) {
         const s = li.querySelector('span').cloneNode(true);
         s.querySelectorAll('button').forEach(b => b.remove());

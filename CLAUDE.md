@@ -113,7 +113,8 @@ src/ui/screens/training.js entraînement : choix, saisie (pavé S INT./S EXT., c
                           (#/stats/entrainement, /exercices, /parties ; engine/statsentrainement.js, engine/statssolo.js), trainexport.js : exports ;
                           src/ui/boardinput.js : saisie au doigt sur la cible (loupe), commune au jeu et à l'entraînement
 src/engine/trends.js      tendances (10 dernières séances), période des stats, axe du temps des courbes (lot 8 du 23/11) ;
-                          src/ui/heat.js : échelle des cartes de chaleur ; src/ui/modeband.js : bandeau des pages de stats
+                          src/ui/heat.js : échelle des cartes de chaleur ; src/ui/modeband.js : bandeau des pages de stats ;
+                          src/ui/deltapill.js : pastille d'écart et carré de sens des tuiles de stats
 installer.html            page d'installation (lot 8 du 23/11), publiée sur Pages ; guide : src/ui/installguide.js
 src/ui/screens/welcome.js bienvenue et mise en place guidée, tutoriel, installer ; src/ui/trainreport.js : feuille KPI (exportée depuis Stats › Entraînement › Exercices, trainexport.js) ;
                           src/engine/aiexport.js : export pour une IA

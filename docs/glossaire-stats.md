@@ -57,6 +57,7 @@ Sens : ↑ plus haut = mieux, ↓ plus bas = mieux, · ni l'un ni l'autre.
 - **Séances mises de côté** (`excluded`) : exclues de tout chiffre, compte, niveau et record (`countedTrainings`, engine/training.js).
 - **Habitude** (`habit`) : `habit(values)` = moyenne des valeurs connues ; `habitOf(kind, liste, joueur, options)` = moyenne de toutes les parties précédentes du joueur hors soirée en cours (séances : toutes les séances précédentes du même exercice, hors celle affichée) ; `compare(valeur, habitude, sens)` → { value, habit, delta, sense: 'mieux' | 'moins' | 'egal' | null }. Source : `src/engine/habit.js`.
 - **Flèche de comparaison** (Stats › Parties, lot C1) : valeur de la dernière séance affichée contre l'habitude, jamais la valeur de la période ; l'habitude garde le départ et la source de l'écran. Totaux et meilleures valeurs : moyenne par séance.
+- **Écart en pastille** : couleur d'après `dir` (↑ / ↓ du carré de la tuile), signe et triangle d'après la variation réelle, unité écrite et accordée, taux en `%` (docs/interface.md « Écarts en pastille », `src/ui/deltapill.js`).
 - **Forme du soir** : moyenne de la soirée comparée à l'habitude (`formOfEvening`, engine/evolution.js), même base aux Stats et au tableau de bord de soirée.
 - **Record** : valeur + date + source viennent d'une seule fonction (`recordsOfPlayer`, engine/records.js) ; à valeur égale, la première partie qui l'a atteint.
   Toutes les parties comptent, quel que soit le départ (101 à 701, handicap compris) depuis la 0.28.1.

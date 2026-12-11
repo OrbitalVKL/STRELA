@@ -23,7 +23,7 @@ const TRAP = 'x"><img src=x onerror="window.__xss=1">'; // identifiant piégé :
 /** Ouvre tous les blocs repliés (et les (i)) de l'écran, jusqu'aux blocs imbriqués. */
 const openAll = page => page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
 /** Paires (libellé, valeur) de tout ce qui est écrit en tuile, en chiffre de bloc ou en record. */
-const pairsOf = page => page.$$eval('.spx .kpi, .spx .ktile, .spx-recs li', els => els.map(e => { const l = e.querySelector('small, .rl'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
+const pairsOf = page => page.$$eval('.spx .kpi, .spx .ktile, .spx-recs li', els => els.map(e => { const l = e.querySelector('small.kl > span, .rl') || e.querySelector('small'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
 
 test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami en lecture seule', { skip, timeout: 240e3 }, async () => {
   const srv = await serve();
@@ -104,10 +104,10 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
 
     // Chiffres clés : 6 tuiles du glossaire, écart à l'habitude (parties d'avant identiques : « comme d'habitude »), fiche.
     const labels = ['average', 'won', 'bestVisit', 'checkoutRate', 'doubleHitRate', 'tripleRate'].map(label);
-    const tiles = await page.$$eval('.spx-grid .ktile', a => a.map(t => ({ k: t.dataset.k, text: t.innerText, small: t.querySelector('small').innerText })));
+    const tiles = await page.$$eval('.spx-grid .ktile', a => a.map(t => ({ k: t.dataset.k, text: t.innerText, small: t.querySelector('small span').innerText })));
     assert.equal(tiles.length, 6);
     tiles.forEach((t, i) => { assert.ok(t.small.toLowerCase().startsWith(labels[i].toLowerCase()), `${t.small} / ${labels[i]}`); assert.match(t.text, /habitude/); });
-    assert.match(tiles[0].text, /dernière séance [▲▼] [+−]\d+,\d\nhabitude \d+,\d/); // la dernière séance contre l'habitude, avec son sens
+    assert.match(tiles[0].text, /dernière séance\n[▲▼] [+−]\d+,\d pts?\nhabitude \d+,\d/); // la dernière séance contre l'habitude, avec son sens
     assert.match(tiles[1].small, /VICTOIRES · \d+\/\d+/i);
     assert.match(tiles[1].text, /2\sabandons à part/);
     for (const t of await page.$$('.spx-grid .ktile')) assert.ok((await t.boundingBox()).height >= 44);
@@ -214,7 +214,7 @@ test('Stats › Parties : séances, tuiles, courbe, blocs repliés, filtres, ami
     await page.click('.sx-sheet [data-act="sf-start"][data-arg="cricket"]');
     await page.click('[data-act="sf-apply"]');
     assert.match(await page.innerText('.sx-sum'), /Cricket/);
-    const ck = await page.$$eval('.spx-grid .ktile', a => a.map(t => ({ k: t.dataset.k, value: t.querySelector('b').innerText, small: t.querySelector('small').innerText })));
+    const ck = await page.$$eval('.spx-grid .ktile', a => a.map(t => ({ k: t.dataset.k, value: t.querySelector('b').innerText, small: t.querySelector('small span').innerText })));
     assert.deepEqual(ck.map(t => t.k), ['mpr', 'ckWon', 'ckMarks', 'ckDarts', 'ckPlayed', 'ckBest']);
     assert.deepEqual(ck.map(t => t.small.toLowerCase().split(' ·')[0]), ['mpr', 'victoires', 'marques', 'fléchettes', 'parties', 'meilleure volée de marques']);
     assert.ok(ck.filter(t => t.value === '—').length < 6, JSON.stringify(ck));

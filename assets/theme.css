@@ -39,6 +39,7 @@
   --red: #9E4A4A;
   --red-text: #C26A6A;
   --red-ink: #F6ECEC;
+  --pas-ink: #FAF8F4;
   --inv-fg: #0C0F12;
   --inv-bg: #CFD2D4;
   /* Fonds d'avatar (identiques dans les deux thèmes), encre des pictogrammes, calque du mode nuit */
@@ -118,6 +119,7 @@
   --red: #9E4A4A;
   --red-text: #9E4A4A;
   --red-ink: #F6ECEC;
+  --pas-ink: #FAF8F4;
   --inv-fg: #ECEDEE;
   --inv-bg: #14171A;
   color-scheme: light;
@@ -131,6 +133,7 @@
     --red: #9E4A4A;
     --red-text: #9E4A4A;
     --red-ink: #F6ECEC;
+    --pas-ink: #FAF8F4;
     --inv-fg: #ECEDEE;
     --inv-bg: #14171A;
     color-scheme: light;

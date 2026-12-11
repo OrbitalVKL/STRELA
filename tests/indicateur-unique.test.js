@@ -12,7 +12,7 @@ const skip = !pw && 'Playwright absent';
 
 /** Paires « libellé | valeur » des éléments de chiffre d'un écran (le libellé est le premier <small>, la valeur le premier <b>). */
 const pairs = (page, sel) => page.$$eval(sel, els => els.map(e => {
-  const l = e.querySelector('small, .rl'); const v = e.querySelector('b');
+  const l = e.querySelector('small.kl > span, .rl') || e.querySelector('small'); const v = e.querySelector('b');
   return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`;
 }));
 const noDup = (list, what) => assert.equal(new Set(list).size, list.length, `${what} : paire répétée ${list.filter((x, i) => list.indexOf(x) !== i).join(' ; ')}`);

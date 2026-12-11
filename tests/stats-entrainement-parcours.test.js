@@ -18,7 +18,7 @@ const put = (page, store, rec) => page.evaluate(([s, r]) => new Promise((res, re
 const hit = { segment: 20, multiplier: 1 }, miss = { segment: 5, multiplier: 1 }, off = { segment: 0, multiplier: 1 };
 const grp = (id, at, n, extra = {}) => ({ id, startedAt: at, endedAt: at + 600000, setId: 'ds-torpedo-22', mode: 'coach', exercise: 'groupement', darts: Array.from({ length: 9 }, (_, i) => (i < n ? hit : i === 8 ? off : miss)), ...extra });
 const openAll = page => page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
-const pairsOf = page => page.$$eval('.sxe .kpi, .sxe .ktile', els => els.map(e => { const l = e.querySelector('small'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
+const pairsOf = page => page.$$eval('.sxe .kpi, .sxe .ktile', els => els.map(e => { const l = e.querySelector('small.kl > span') || e.querySelector('small'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
 const flat = s => s.replace(/\s+/g, ' ').trim();
 
 test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fiche', { skip, timeout: 240e3 }, async () => {
@@ -70,7 +70,7 @@ test('Stats › Entraînement : entrée, exercices, filtres, exclusions, ami, fi
     assert.equal(await tileText('prec'), `${precCm} cm`);
     // Dernière séance : les deux exercices du dernier jour ; une ligne chacun.
     assert.equal(await page.locator('[data-block="derniere"] .sxe-r').count(), 2);
-    assert.match(await page.innerText('.ktile[data-k="rate"]'), /dernière séance .* (mieux|moins bien)/);
+    assert.match(await page.innerText('.ktile[data-k="rate"]'), /[▲▼] [+−][\d,]+ %|= égal/);
     assert.match(await page.innerText('.ktile[data-k="rate"]'), /habitude/);
 
     // Un chiffre une seule fois : tous les blocs ouverts, aucune paire en double.

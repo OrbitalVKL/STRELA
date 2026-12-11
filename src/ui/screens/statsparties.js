@@ -27,6 +27,7 @@ import { summaryHtml } from '../evolution.js';
 import { badgeCounts, recentRewards, rewardTile, profileHref } from './profile.js';
 import { refHref } from './infos.js';
 import { sessionBannerHtml } from '../session-banner.js';
+import { LAST_LABEL, sensHtml, sensKeyHtml, pillHtml, pillText, deltaUnit, num1, PILL_HELP } from '../deltapill.js';
 
 // ------------------------------------------------------------------ état de l'écran
 const sp = { lastOpen: true, more: false };
@@ -120,19 +121,17 @@ function previous(sessions, pid) {
 // ------------------------------------------------------------------ étage 2 : chiffres clés
 const decFr = v => (v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ','));
 const FORMAT = { avg: v => avg(v), mpr: decFr, pct: v => pct(v), int: v => (v === null || v === undefined ? '—' : String(Math.round(v))) };
-/** Écart de la dernière séance à l'habitude, dans l'unité du chiffre (« 1,8 », « 2 pts », « 0,12 »). */
+/** Écart de la dernière séance à l'habitude, sans unité (« 1,8 », « 2 », « 0,12 ») ; l'unité s'écrit à part (deltaUnit). */
 function deltaNum(f) {
   const d = Math.abs(f.delta);
-  const num = x => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : String(r).replace('.', ','); };
-  return f.dfmt === 'pct' ? `${num(d * 100)} pt${d * 100 >= 2 ? 's' : ''}` : f.dfmt === 'mpr' ? decFr(d) : f.dfmt === 'int' ? String(Math.round(d)) : avg(d);
+  return f.dfmt === 'pct' ? num1(d * 100) : f.dfmt === 'mpr' ? decFr(d) : f.dfmt === 'int' ? String(Math.round(d)) : avg(d);
 }
-/** Première ligne sous la valeur : « dernière séance ▲ +1,8 » (mieux / moins bien), ou la valeur seule quand ni l'un ni l'autre. */
+/** Ligne sous la valeur : pastille d'écart (verte mieux, rouge moins bien), ou la valeur seule quand le chiffre n'a pas de sens. */
 function lastLine(f) {
   if (f.last === null || f.last === undefined) return '';
   if (f.sense === null) return `<span class="ktr">dernière séance ${FORMAT[f.fmt](f.last)}</span>`;
-  if (f.sense === 'egal') return '<span class="ktr eq">dernière séance égale</span>';
-  const cls = f.sense === 'mieux' ? 'up' : 'down';
-  return `<span class="ktr ${cls}">dernière séance ${f.delta > 0 ? '▲' : '▼'} ${sign(f.delta, deltaNum(f))}</span>`;
+  if (f.sense === 'egal') return LAST_LABEL + pillHtml({ eq: true });
+  return LAST_LABEL + pillHtml({ delta: f.delta, better: f.sense === 'mieux', text: pillText(f.delta, deltaNum(f), deltaUnit(f.term, f.dfmt)) });
 }
 function tile(f, pid) {
   const lab = label(f.term);
@@ -140,7 +139,7 @@ function tile(f, pid) {
   const extra = t ? ` · ${t.won}/${t.finished}` : '';
   const hab = f.habit === null ? 'pas encore d\'habitude' : `habitude ${FORMAT[f.dfmt](f.habit)}`;
   const ab = t && t.abandoned ? `<span class="kd">${plural(t.abandoned, 'abandon', 'abandons')} à part</span>` : '';
-  return `<a class="ktile" href="#/indicateur/p/${encodeURIComponent(pid)}/${f.k}/filtres" data-k="${f.k}"><small>${esc(lab)}${extra}</small><b>${FORMAT[f.fmt](f.value)}</b>
+  return `<a class="ktile" href="#/indicateur/p/${encodeURIComponent(pid)}/${f.k}/filtres" data-k="${f.k}"><small class="kl"><span>${esc(lab)}${extra}</span>${sensHtml(f.dir)}</small><b>${FORMAT[f.fmt](f.value)}</b>
     ${lastLine(f)}<span class="kd">${hab}</span>${ab}<span class="ksrc">${ico('chev')}</span></a>`;
 }
 /** Bloc (i) replié : un bouton, son texte masqué qui s'ouvre sans redessiner l'écran. */
@@ -327,7 +326,7 @@ export function statsPartiesScreen() {
   const past = applyFilters(allGames(), allCkGames(), { ...f, period: 'tout' }, pid);
   const mine = list => list.filter(g => g.config.players.includes(pid));
   const figs = keyFigures({ games, ckGames, habitGames: mine(past.games), habitCkGames: mine(past.ckGames), pid, start: f.start, soireeOf });
-  const keyInfo = infoToggle('sp-i-cles', `La grande valeur porte sur les parties des filtres de l'écran. Dessous : la dernière séance comparée à ton habitude (▲ mieux, ▼ moins bien), puis l'habitude elle-même. Un appui ouvre la fiche du chiffre.${cricketMode ? ' Au filtre Cricket, ce sont les chiffres du Cricket.' : f.start === 'tous' ? ' Victoires : X01 et Cricket ensemble ; les autres chiffres : le X01.' : ' Départ choisi : le X01 de ce départ seulement.'}`, { title: 'Chiffres clés' });
+  const keyInfo = infoToggle('sp-i-cles', `La grande valeur porte sur les parties des filtres de l'écran. Dessous : l'écart de la dernière séance à ton habitude, puis l'habitude elle-même. ${PILL_HELP} Un appui ouvre la fiche du chiffre.${cricketMode ? ' Au filtre Cricket, ce sont les chiffres du Cricket.' : f.start === 'tous' ? ' Victoires : X01 et Cricket ensemble ; les autres chiffres : le X01.' : ' Départ choisi : le X01 de ce départ seulement.'}`, { title: 'Chiffres clés' });
   const habInfo = infoToggle('sp-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
   const curveInfo = infoToggle('sp-i-courbe', `Chaque point est une séance (une soirée, ou les parties d'un même jour) : ${cricketMode ? 'le MPR de ses parties de Cricket' : 'la moyenne / 3 fl. de ses parties de X01'}. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la soirée, ou la première partie de la séance (pour un ami : toujours la première partie).`, { title: 'Courbe' });
   const st = playerStats(games, pid);
@@ -339,7 +338,7 @@ export function statsPartiesScreen() {
   return `<div class="screen spx" data-player="${esc(pid)}">${top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${statsFilterBar()}${note}
       ${lastCard(last, pid)}${previous(sessions.slice(1), pid)}
-      ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}
+      ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}${sensKeyHtml(figs)}
       <div class="kgrid spx-grid">${figs.map(x => tile(x, pid)).join('')}</div>
       ${habInfo.wrap(habInfo.btn)}
       <div class="sec"><span>Courbe</span></div>
