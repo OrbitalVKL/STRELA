@@ -30,6 +30,15 @@ function publish(dir, tag, { v2 = false } = {}) {
 
 const cacheKeys = page => page.evaluate(() => caches.keys());
 
+/** Attend qu'une condition soit vraie (interrogée toutes les 50 ms, 20 s au plus). */
+async function waitFor(cond, what) {
+  const end = Date.now() + 20e3;
+  while (!cond()) {
+    if (Date.now() > end) throw new Error(`délai dépassé : ${what}`);
+    await new Promise(r => setTimeout(r, 50));
+  }
+}
+
 test('mise à jour (service worker et base N + 1) : aucune donnée perdue ni cassée', { skip: !pw && 'Playwright absent', timeout: 120e3 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'strela-maj-'));
   const srv = await serve(dir);
@@ -80,8 +89,19 @@ test('mise à jour (service worker et base N + 1) : aucune donnée perdue ni cas
     assert.deepEqual(await snapshot(pageA), screen);
 
     // Service worker de B : il prend la main et n'efface que l'ancienne copie de fichiers.
+    // Le suivi vient du navigateur (protocole DevTools), pas de la page : la page voit « l'ancienne copie effacée » dès le début
+    // de l'activation, bien avant la fin (la prise de contrôle prend un moment et arrête l'ancien worker). Un rechargement lancé
+    // dans cet intervalle ne reçoit jamais de réponse (Chrome ; constaté 2 fois sur ~8 passages en CI, 30 s de délai dépassé).
+    const sw = await ctx.newCDPSession(pageB);
+    const versions = new Map(); // versionId → état (installing, installed, activating, activated, redundant)
+    sw.on('ServiceWorker.workerVersionUpdated', ev => { for (const v of ev.versions) versions.set(Number(v.versionId), v.status); });
+    await sw.send('ServiceWorker.enable');
     await pageB.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
     await pageB.waitForFunction(async () => (await caches.keys()).join() === 'strela-maj-B', null, { polling: 200 });
+    await waitFor(() => { // le worker de B est activé, celui de A est devenu inutile
+      const ids = [...versions.keys()].sort((a, b) => a - b);
+      return ids.length >= 2 && versions.get(ids.at(-1)) === 'activated' && ids.slice(0, -1).every(i => versions.get(i) === 'redundant');
+    }, 'le service worker de B n’est pas devenu le seul actif');
     await pageB.reload();
     await ready(pageB);
     assert.deepEqual(await readDb(pageB), after, 'toujours intact après l’activation du nouveau service worker');
