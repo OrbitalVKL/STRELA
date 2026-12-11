@@ -2,6 +2,11 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.34.1', date: '2026-12-11', title: 'En soirée, l\'ordre de passage suit le classement', items: [
+    'Avec « Tiré au sort », la première partie de la soirée est un vrai tirage. Ensuite, l\'ordre suit le classement de la soirée à l\'envers : le premier lance en dernier, le deuxième en avant-dernier, et ainsi de suite.',
+    'Un joueur pas encore classé (arrivé en cours de soirée) lance en premier ; des ex æquo sont tirés au sort entre eux. Valable pour tous les jeux et pour REVANCHE.',
+    'Hors soirée et en ligne, rien ne change : vrai tirage au sort.',
+  ] },
   { v: '0.34.0', date: '2026-12-10', title: 'Le Killer, et les jeux de cible à plusieurs', items: [
     'Nouveau jeu KILLER dans Nouvelle partie, avec tes règles : chacun tire son numéro de la main gauche (numéro déjà pris, bull ou hors cible : on relance), puis on vise son numéro pour gagner des vies (simple 1, double 2, triple 3, sans plafond).',
     'À 3 vies ou plus, on est KILLER : on retire des vies aux autres en touchant leur numéro, mais on en perd sur le sien. Sous 3 vies, on redevient joueur normal. Sans être killer, toucher le numéro d\'un autre te coûte ces vies et les lui donne. Sous 0 : éliminé, le dernier en vie gagne.',

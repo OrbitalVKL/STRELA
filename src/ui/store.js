@@ -1084,13 +1084,20 @@ export function playerBac(id, now = Date.now()) {
 }
 
 /** Ordre « tiré au sort » : en soirée il suit le classement de la soirée (engine/order.js), sinon vrai tirage. */
-function orderFor(players) {
-  if (!store.soiree) return shuffled(players);
-  const sid = store.soiree.id;
-  const x01 = store.games.filter(g => g.soiree === sid);
-  const ck = cricketBySoiree(store.games, store.ckGames).get(sid) || [];
-  return soireeOrder(players, rankPlayers(x01, ck));
+// En ligne (un joueur d'un autre téléphone) : vrai tirage, la soirée de l'hôte ne vaut pas pour les invités.
+// Cricket de la soirée en cours : rattaché par le temps (lancé depuis le début de la soirée), même sans X01 rangé.
+function soireeRanking() {
+  const s = store.soiree;
+  const x01 = store.games.filter(g => g.soiree === s.id);
+  const ck = store.ckGames.filter(g => !g.owner && g.startedAt >= s.startedAt);
+  return rankPlayers(x01, ck);
 }
+function orderFor(players) {
+  if (!store.soiree || players.some(id => playerById(id).remote)) return shuffled(players);
+  return soireeOrder(players, soireeRanking());
+}
+/** Vrai si l'ordre « tiré au sort » suivra le classement de la soirée (au moins un joueur classé). */
+export const soireeOrderActive = () => !!store.soiree && soireeRanking().length > 0;
 
 /** Démarre une partie (la précédente, s'il y en a une, est d'abord rangée : abandonnée si elle n'était pas finie). */
 export function startGame(setup) {

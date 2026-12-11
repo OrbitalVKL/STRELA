@@ -74,6 +74,6 @@ test('tirage : la partie (X01, Cricket, Killer et jeux de cible) prend ce tirage
   const store = readFileSync(new URL('../src/ui/store.js', import.meta.url), 'utf8');
   assert.match(store, /import \{ shuffled \} from '\.\.\/engine\/shuffle\.js'/);
   assert.equal((store.match(/setup\.shuffle \? orderFor\(setup\.players\)/g) || []).length, 4, 'startGame, startCricket, startKiller et startCible');
-  assert.match(store, /function orderFor\(players\) \{\n  if \(!store\.soiree\) return shuffled\(players\)/, 'hors soirée : vrai tirage');
+  assert.match(store, /function orderFor\(players\) \{\n  if \(!store\.soiree \|\| players\.some\(id => playerById\(id\)\.remote\)\) return shuffled\(players\)/, 'hors soirée et en ligne : vrai tirage');
   assert.ok(!/sort\(\(\) => Math\.random/.test(store), 'pas de tri au hasard (biaisé)');
 });
