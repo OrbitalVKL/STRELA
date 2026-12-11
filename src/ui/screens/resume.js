@@ -13,6 +13,7 @@ import { x01Summary, cricketSummaryOf, hasPlayed } from '../../engine/resume.js'
 import { countOf } from './stats.js';
 import { isFoldOpen, pickedPlayer } from '../statsui.js';
 import { statsPlayers } from './statsblocks.js';
+import { sensHtml, sensKeyHtml, pillHtml, pillText, deltaUnit, num1, PILL_HELP } from '../deltapill.js';
 
 // ------------------------------------------------------------------ joueur regardé
 const pick = { gid: null, pid: null };
@@ -43,26 +44,24 @@ const dayMonthTime = ms => {
   const d = new Date(ms), z = x => String(x).padStart(2, '0');
   return `${z(d.getDate())}/${z(d.getMonth() + 1)} ${z(d.getHours())}:${z(d.getMinutes())}`;
 };
-const num = x => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : String(r).replace('.', ','); };
 const dec2 = v => (v === null || v === undefined ? '—' : (Math.round(v * 100) / 100).toFixed(2).replace('.', ','));
 // fin : entier sans décimale quand c'en est un (8 fléchettes), sinon une décimale (7,5).
 const fin = v => (v === null || v === undefined ? '—' : Number.isInteger(Math.round(v * 10) / 10) ? String(Math.round(v * 10) / 10) : avg(v));
 const VALUE = { avg, fin, int: v => (v === null || v === undefined ? '—' : String(Math.round(v))), pct, dec2, win: v => (v === null || v === undefined ? '—' : v ? 'Gagnée' : 'Perdue'), done: v => (v === null || v === undefined ? '—' : v ? 'Oui' : 'Non') };
 const HABIT = { avg, fin, int: avg, pct, dec2, win: pct, done: pct };
-function deltaText(t) {
+/** Écart sans unité (« 6,9 », « 0,12 ») ; l'unité vient de deltaUnit. */
+function deltaNumber(t) {
   const d = Math.abs(t.delta);
-  const n = t.fmt === 'pct' ? `${num(d * 100)} pt${d * 100 >= 2 ? 's' : ''}` : t.fmt === 'dec2' ? dec2(d) : t.fmt === 'fin' ? fin(d) : avg(d);
-  return `${t.delta > 0 ? '+' : '−'}${n}`;
+  return t.fmt === 'pct' ? num1(d * 100) : t.fmt === 'dec2' ? dec2(d) : t.fmt === 'fin' ? fin(d) : avg(d);
 }
 function trendLine(t) {
   if (t.sense === null) return '';
-  if (t.sense === 'egal') return '<span class="ktr eq">comme d\'habitude</span>';
-  const better = t.sense === 'mieux';
-  return `<span class="ktr ${better ? 'up' : 'down'}">${t.delta > 0 ? '▲' : '▼'} ${deltaText(t)} · ${better ? 'mieux' : 'moins bien'}</span>`;
+  if (t.sense === 'egal') return pillHtml({ eq: true });
+  return pillHtml({ delta: t.delta, better: t.sense === 'mieux', text: pillText(t.delta, deltaNumber(t), deltaUnit(t.term, t.fmt)) });
 }
 function tile(t, pid, linkable, space = 'p') {
   const hab = t.habit === null ? 'pas encore d\'habitude' : t.fmt === 'win' ? `habitude ${pct(t.habit)} de victoires` : t.fmt === 'done' ? `habitude ${pct(t.habit)} de parties finies` : `habitude ${HABIT[t.fmt](t.habit)}`;
-  const inner = `<small>${esc(label(t.term))}</small><b>${VALUE[t.fmt](t.value)}${t.extra ? `<small> · ${esc(t.extra)}</small>` : ''}</b>${trendLine(t)}<span class="kd">${hab}</span>`;
+  const inner = `<small class="kl"><span>${esc(label(t.term))}</span>${sensHtml(t.dir)}</small><b>${VALUE[t.fmt](t.value)}${t.extra ? `<small> · ${esc(t.extra)}</small>` : ''}</b>${trendLine(t)}<span class="kd">${hab}</span>`;
   const cls = `ktile${t.wide ? ' rs-wide' : ''}`;
   return t.ind && linkable
     ? `<a class="${cls}" href="#/indicateur/${space}/${encodeURIComponent(pid)}/${t.ind}" data-k="${t.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`
@@ -79,7 +78,7 @@ function heat(seg) {
 }
 
 // ------------------------------------------------------------------ (i) replié
-const HABIT_INFO = `${esc(defOf('habit').split(' Sans filtre')[0])} Ici, la flèche compare cette partie à cette habitude : ▲ mieux, ▼ moins bien. Pour le nombre de fléchettes de la finition, seules les parties du même départ comptent.`;
+const HABIT_INFO = `${esc(defOf('habit').split(' Sans filtre')[0])} Ici, la pastille compare cette partie à cette habitude. ${PILL_HELP} Pour le nombre de fléchettes de la finition, seules les parties du même départ comptent.`;
 function habitInfo() {
   const key = 'rs-i-habitude';
   const open = isFoldOpen(key);
@@ -118,7 +117,7 @@ export function resumeHtml(g, { cricket = false, winnerId = null, sub = '', solo
     : `<b>${esc(`${sum.darts} fléchette${sum.darts > 1 ? 's' : ''} sur cette partie`)}</b><br>${esc(heatLegend())}`;
   const tiles = sum.played
     ? `<div class="sec"><span>${mine ? 'Ton résumé' : `Résumé · ${esc(p.name)}`}</span></div>
-      <div class="kgrid spx-grid rs-grid">${sum.tiles.map(t => tile(t, pid, linkable, solo ? 'e' : 'p')).join('')}</div>${habitInfo()}
+      ${sensKeyHtml(sum.tiles)}<div class="kgrid spx-grid rs-grid">${sum.tiles.map(t => tile(t, pid, linkable, solo ? 'e' : 'p')).join('')}</div>${habitInfo()}
       ${sum.phrase ? `<p class="rs-prog">${ico('trophy')}<span>${esc(sum.phrase)}</span></p>` : ''}
       <div class="sec"><span>Carte de chaleur</span></div>
       <section class="card2 rs-heat">${heat(sum.segments)}<p class="note rs-leg">${legend}</p></section>`

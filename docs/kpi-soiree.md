@@ -74,7 +74,7 @@ Rapport en 4 feuilles A4 (remplace A podium / B chronologie / C duels / D chiffr
 2. **Par jeu** : un tableau par jeu joué avec tous les chiffres (meilleur du soir en noir), verres, défis.
 3. **Les moments** : partie par partie (heure, jeu, vainqueur) avec moqueries (moto, roi des uns, série, bust, zéro,
    volée sous 20 — recalculées depuis les fléchettes avec `ranking.js › flop` et la règle de `motoFlop`, rien d'enregistré),
-   volées à 100+, meilleure volée de Cricket de chaque partie, défis réussis, verres ; palmarès des moqueries.
+   volées à 100+, meilleure volée de Cricket de chaque partie, défis réussis, verres ; palmarès des loosers (0.36.0).
 4. **Duels et cibles** : comme avant, Cricket compris dans les duels.
 Résumé à partager (1080 × 1920) : vainqueur, classement tous jeux, 4 moments forts, verres.
 

@@ -170,7 +170,7 @@ const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const initialOf = name => (String(name || '?').trim()[0] || '?').toLocaleUpperCase('fr-FR');
 
 /**
- * Texte de l'écart sous une ligne : « M. +6,1 » (décimal), « G. +9 pts » (pourcentage, en points), « R. +12 » (entier) ;
+ * Texte de l'écart sous une ligne : « M. +6,1 » (décimal), « G. +9 % » (pourcentage), « R. +12 » (entier), « G. −0,8 » quand moins = mieux (signe −) ;
  * « » s'il n'y a pas de gagnant. Si les deux noms commencent par la même lettre, trois lettres du nom du gagnant.
  */
 export function gapText(row, nameA, nameB) {
@@ -178,8 +178,8 @@ export function gapText(row, nameA, nameB) {
   const name = row.winner === 'a' ? nameA : nameB;
   const other = row.winner === 'a' ? nameB : nameA;
   const who = initialOf(name) === initialOf(other) ? String(name).trim().slice(0, 3) : `${initialOf(name)}.`;
-  const g = row.fmt === 'cm' ? `${nf1.format(row.gap)} cm` : row.fmt === 'dec1' ? nf1.format(row.gap) : row.fmt === 'pct' ? `${nf0.format(row.gap * 100)} ${Math.round(row.gap * 100) === 1 ? 'pt' : 'pts'}` : nf0.format(row.gap);
-  return `${who} +${g}`;
+  const g = row.fmt === 'cm' ? `${nf1.format(row.gap)} cm` : row.fmt === 'dec1' ? nf1.format(row.gap) : row.fmt === 'pct' ? `${nf0.format(row.gap * 100)} %` : nf0.format(row.gap);
+  return `${who} ${row.dir < 0 ? '−' : '+'}${g}`;
 }
 
 // ------------------------------------------------------------------ entraînement comparé (0.32.0)

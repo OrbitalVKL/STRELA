@@ -133,7 +133,7 @@ function familyHtml(fam, names, colors, startLabel, pa, pb) {
   const defs = fam.rows.map(r => `<b>${esc(r.label)}</b> : ${esc(defOf(r.key))}`).join(' ');
   const extra = fam.key === 'exercises' ? ' Les chiffres mêlent les exercices communs, pondérés par les fléchettes de chacun.'
     : fam.detail ? ' Détail d\'un exercice : il ne compte pas dans le verdict (l\'ensemble des exercices communs, lui, compte).' : '';
-  const info = infoToggle(`cmp-i-${fam.key}`, `${defs}${extra} L'écart sous chaque ligne est celui du meilleur (« M. +6,1 »). Une égalité, ou un chiffre qui ne dit ni mieux ni moins bien, ne compte pas dans le verdict.`, { title: fam.title });
+  const info = infoToggle(`cmp-i-${fam.key}`, `${defs}${extra} L'écart sous chaque ligne est celui du meilleur (« M. +6,1 » ; « G. −0,8 » pour un chiffre où moins = mieux). Une égalité, ou un chiffre qui ne dit ni mieux ni moins bien, ne compte pas dans le verdict.`, { title: fam.title });
   // 0.33.0 : « ■ NOM A   a – b   NOM B ■ » (les noms sont mis en majuscules par le CSS)
   const head = info.wrap(`<div class="cmp-fhead"><span class="cmp-fn a"><b class="cmp-sq" style="--c:${colors.a}"></b><span class="cmp-fnm">${esc(names.a)}</span></span><span class="cmp-fs"><b>${fam.score[0]}</b> – <b>${fam.score[1]}</b></span><span class="cmp-fn b"><span class="cmp-fnm">${esc(names.b)}</span><b class="cmp-sq" style="--c:${colors.b}"></b></span>${info.btn}</div>`);
   const rows = fam.rows.map(r => rowHtml(r, names, colors, startLabel)).join('');

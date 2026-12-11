@@ -4,7 +4,7 @@
 //   2 · PAR JEU : un tableau par jeu joué (X01, Cricket, Killer, exercices) avec tous les chiffres de l'appli, le meilleur du
 //       soir en vidéo inverse ; les verres, les défis.
 //   3 · LES MOMENTS : la soirée racontée partie par partie (moqueries, 100+, volées de Cricket, défis réussis, verres), puis le
-//       palmarès des moqueries. Les moments viennent de engine/moments.js (recalculés depuis les fléchettes).
+//       palmarès des loosers (0.36.0 : grand looser, une carte avec visuel par catégorie). Les moments viennent de engine/moments.js (recalculés depuis les fléchettes).
 //   4 · DUELS ET CIBLES : qui bat qui (Cricket compris), barres comparées, une grande cible chiffrée par joueur.
 // Trop de parties ou de moments : la frise de la feuille 3 se resserre (les lignes d'un même genre se regroupent, puis une seule
 // ligne par partie), jamais de page de plus. Beaucoup de joueurs : les lignes des tableaux se resserrent.
@@ -14,7 +14,8 @@
 // { name, color, initials, img }.
 import { PAGE_W, PAGE_H } from './sheet.js';
 import { mix } from './theme.js';
-import { litersText, drinksText } from '../engine/alcohol.js';
+import { litersText, drinksText, atLevelText, formText, formReadable, DRINK_LEVELS } from '../engine/alcohol.js';
+import { drawLoserArt } from './loserart.js';
 import { label } from '../engine/glossary.js';
 import { soireeMoments } from '../engine/moments.js';
 
@@ -269,7 +270,7 @@ function trophyList(m, who, ex) {
   }
   const bu = T0('busts');
   if (bu) { const bs = ex.games.flatMap(g => g.moments).filter(mo => mo.kind === 'bust' && mo.player === bu.id).sort((a, b) => b.remaining - a.remaining)[0];
-    add('Roi du bust', bu.id, bu.value.replace(' bust', ''), bs ? `dont ${bs.darts.map(oneDart).join(' puis ')} sur ${bs.remaining}` : '', true); }
+    add('Le plus de busts', bu.id, bu.value.replace(' bust', ''), bs ? `dont ${bs.darts.map(oneDart).join(' puis ')} sur ${bs.remaining}` : '', true); }
   return out;
 }
 
@@ -327,9 +328,23 @@ function pageParJeu(x, m, who, ex) {
     cols: [{ t: 'V / P', k: 'won', fmt: v => vw(v.won, v.played), w: 0.9 }, { t: 'EXERCICE · PLACE (SCORE)', k: 'list', left: true, w: 4 }] });
   const drinkRows = m.drinkRows.filter(r => r.units > 0);
   const defis = m.rows.filter(r => r.defisOk + r.defisKo);
-  const lineN = blocks.reduce((n, b) => n + b.rows.length, 0) + drinkRows.length + (m.drinkRows.length > drinkRows.length ? 1 : 0) + defis.length;
-  const fixed = blocks.length * 40 + 40 + 40 + 20;
-  const rh = Math.max(13, Math.min(22, (LH - 40 - 112 - fixed) / Math.max(1, lineN)));
+  // 0.36.0 : « la forme selon les verres » sous les verres (seulement si on a bu et si quelqu'un est classable). Hauteurs exactes :
+  // chaque tableau = 49 + lignes, verres = 16 (+ 13 + lignes), défis = 16 (+ 13 + lignes) ; le bas de la feuille est à LH - 40.
+  const withForm = m.drinks > 0 && m.rows.some(r => formReadable(m.levels[r.id]));
+  const zeroLine = m.drinkRows.length > drinkRows.length ? 1 : 0;
+  const lineN = blocks.reduce((n, b) => n + b.rows.length, 0) + drinkRows.length + zeroLine + defis.length;
+  const fixedH = blocks.length * 49 + 16 + (drinkRows.length ? 13 : 0) + 20 + 16 + (defis.length ? 13 : 0);
+  const avail = LH - 40 - 112 - fixedH;
+  const rhOf = formH => (avail - formH) / Math.max(1, lineN);
+  // Le bloc forme, du plus complet au plus court : barres, lignes compactes, verdict seul (cadre), verdict seul (une ligne).
+  const modes = [{ mode: 'full', fh: 40 }, { mode: 'compact', fh: 13 }, { mode: 'verdict', fh: 0 }, { mode: 'line', fh: 0 }];
+  const heightOf = md => formHeight(m, md.mode, md.fh);
+  let form = null, rh = 22;
+  if (withForm) {
+    form = modes.find(md => rhOf(heightOf(md)) >= 13 && (md.mode === 'full' || md.mode === 'compact' || m.formVerdict)) || modes[modes.length - 1];
+    if (!m.formVerdict && form.mode === 'line') form = { mode: 'none', fh: 0 };
+    rh = Math.max(13, Math.min(22, rhOf(form.mode === 'none' ? 0 : heightOf(form))));
+  } else rh = Math.max(13, Math.min(22, rhOf(0)));
   let y = 112;
   for (const b of blocks) {
     h2n(x, b.title, `· ${b.note}`, MX, y + 8);
@@ -346,10 +361,85 @@ function pageParJeu(x, m, who, ex) {
     if (zero.length) { T(x, `${zero.join(', ')} : 0`, MX + 6, y + rh / 2 + 3.5, { px: 8.5, color: MUT, max: LW - 2 * MX - 12 }); y += rh; }
   }
   y += 20;
+  if (withForm && form.mode !== 'none') y = formBlock(x, m, who, y, form);
   // Défis
   h2n(x, 'DÉFIS', m.totals.defis ? `· ${m.totals.defisOk} réussis sur ${m.totals.defis}` : '· aucun défi ce soir', MX, y + 8);
   if (defis.length) table(x, who, y + 16, [{ t: 'RÉUSSIS', k: 'ok', dir: 1, w: 1 }, { t: 'RATÉS', k: 'ko', w: 1 }], defis.map(r => ({ id: r.id, ok: r.defisOk, ko: r.defisKo })).sort((a, b) => b.ok - a.ok || a.ko - b.ko), rh);
   footer(x, m, 2);
+}
+
+/** Hauteur d'une rangée de la forme : les barres seulement pour qui a un niveau au top en X01 ; sinon une ligne de texte. */
+const formRowH = (f, mode, fh) => (mode === 'compact' ? fh : (f && f.best !== null ? fh : Math.min(fh, 22)));
+/** Hauteur exacte du bloc forme selon son mode (full, compact, verdict, line). */
+function formHeight(m, mode, fh) {
+  const v = m.formVerdict ? 56 : 0;
+  if (mode === 'verdict') return 18 + 56 + 8;
+  if (mode === 'line') return 18 + 12 + 8;
+  return 18 + v + m.rows.reduce((n, r) => n + formRowH(m.levels[r.id], mode, fh), 0) + 8;
+}
+
+/**
+ * 0.36.0 : la forme selon les verres (feuille 2) : le verre de la forme, puis par joueur les barres de moyenne X01 par niveau de verres.
+ *   form : { mode, fh } choisi par pageParJeu d'après la place (formHeight) : jamais d'avatars minuscules, au pire le verdict seul.
+ */
+function formBlock(x, m, who, y0, { mode, fh }) {
+  const W = LW - 2 * MX, nm = DRINK_LEVELS;
+  h2n(x, 'LA FORME SELON LES VERRES', '· moyenne X01 selon les verres déjà bus', MX, y0 + 8);
+  let y = y0 + 18;
+  const v = m.formVerdict;
+  if (mode === 'line') {
+    T(x, `LE VERRE DE LA FORME : ${atLevelText(v.level).replace(/^au /, 'LE ').replace(/^à jeun$/, 'À JEUN').toUpperCase()} · ${v.text}`, MX, y + 8, { px: 7.5, w: 700, max: W });
+    return y + 12 + 8;
+  }
+  if (v) {
+    frame(x, MX, y, W, 46, INK);
+    drawLoserArt(x, 'verre', MX + 12, y + 7, 50, 26, INK, FONT);
+    T(x, 'LE VERRE DE LA FORME', MX + 76, y + 13, { px: 7, w: 700, color: MUT, ls: 1.1 });
+    T(x, atLevelText(v.level).replace(/^au /, 'LE ').replace(/^à jeun$/, 'À JEUN').toUpperCase(), MX + 76, y + 29, { px: 13, w: 800, ls: 1.2 });
+    T(x, v.text, MX + 76, y + 40, { px: 7.5, color: MUT, max: W - 90 });
+    y += 56;
+  }
+  if (mode === 'verdict') return y + 8;
+  const NW = 132, BW = 160, TX = MX + NW + BW + 18, TW = LW - MX - TX;
+  const none = 'Pas assez de fléchettes pour le dire (9 au moins par niveau)';
+  const fmt2 = n => dec(n, 2);
+  m.rows.forEach(r => {
+    const f = m.levels[r.id], p = who(r.id), rowH = formRowH(f, mode, fh), line = f ? formText(f, dec, fmt2) : null;
+    if (mode === 'compact') { // ligne compacte : joueur, niveau au top, phrase
+      face(x, p, MX, y + 1, 11);
+      T(x, p.name.toUpperCase(), MX + 16, y + 9.5, { px: 8, w: 700, max: NW - 18 });
+      if (line) {
+        const w1 = f.best !== null ? T(x, `AU TOP ${atLevelText(f.best).toUpperCase()}`, MX + NW, y + 9.5, { px: 7.5, w: 800, max: 130 }) : -8;
+        T(x, line, MX + NW + w1 + 8, y + 9.5, { px: 7, color: MUT, max: W - NW - w1 - 10 });
+      } else T(x, none, MX + NW, y + 9.5, { px: 7, color: MUT, max: W - NW });
+      y += rowH;
+      hline(x, MX, LW - MX, y - 2, RULE, 0.4);
+      return;
+    }
+    face(x, p, MX, y + 4, 14);
+    T(x, p.name.toUpperCase(), MX + 20, y + 14, { px: 8.5, w: 700, max: NW - 22 });
+    if (f && f.best !== null) {
+      const vals = f.levels.map(L => (L.darts >= 9 ? L.average : null)), mx = Math.max(...vals.filter(a => a !== null)), mn = Math.min(...vals.filter(a => a !== null));
+      const bw = (BW - 4 * (nm - 1)) / nm, base = y + fh - 11, maxH = Math.max(6, fh - 24);
+      vals.forEach((a, k) => {
+        const X = MX + NW + k * (bw + 4);
+        if (a === null) { T(x, '—', X + bw / 2, base - 2, { px: 7, color: MUT, align: 'center' }); }
+        else {
+          const hgt = Math.max(2, mx === mn ? maxH : 2 + ((a - mn) / (mx - mn)) * (maxH - 2));
+          rect(x, X, base - hgt, bw, hgt, k === f.best ? INK : RULE);
+          T(x, dec(a), X + bw / 2, base - hgt - 2, { px: 6.5, w: k === f.best ? 800 : 400, align: 'center' });
+        }
+        T(x, k === nm - 1 ? `${k}+` : String(k), X + bw / 2, base + 8, { px: 6.5, w: k === f.best ? 800 : 400, color: k === f.best ? INK : MUT, align: 'center' });
+      });
+      T(x, `AU TOP ${atLevelText(f.best).toUpperCase()}`, TX, y + 12, { px: 8, w: 800, ls: 0.4, max: TW });
+      wrap(x, line, TW, 7, Math.max(1, Math.floor((fh - 16) / 8.5))).forEach((ln, i) => T(x, ln, TX, y + 22 + i * 8.5, { px: 7, color: MUT }));
+    } else {
+      T(x, line || none, MX + NW, y + rowH / 2 + 3, { px: 7.5, color: MUT, max: W - NW });
+    }
+    y += rowH;
+    hline(x, MX, LW - MX, y - 2, RULE, 0.4);
+  });
+  return y + 8;
 }
 
 // ------------------------------------------------------------------ feuille 3 : les moments
@@ -437,13 +527,58 @@ function frise(x, W, games, who, level, y0, show) {
   return need;
 }
 
-const PALMARES = [['moto', 'MOTO DANS LE FOSSÉ'], ['uns', 'ROI DES UNS'], ['bust', 'BUSTS'], ['serie', 'SÉRIE NOIRE'], ['low', 'VOLÉES SOUS 20'], ['zero', 'VOLÉE À ZÉRO']];
+
+/** Lignes d'un texte coupé à la largeur `w` (mots entiers), au plus `max` lignes (la dernière coupée avec « … »). */
+function wrap(x, text, w, px, max) {
+  x.font = `400 ${px}px ${FONT}`;
+  const words = String(text).split(' '), lines = [];
+  let cur = '';
+  for (const word of words) {
+    const t = cur ? `${cur} ${word}` : word;
+    if (cur && x.measureText(t).width > w) { lines.push(cur); cur = word; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > max) { const rest = lines.slice(max - 1).join(' '); lines.length = max - 1; lines.push(rest); }
+  return lines;
+}
+
+/** 0.36.0 : le palmarès des loosers (bandeau du grand looser, une carte avec visuel par catégorie). */
+function loosersBlock(x, lo, who, pTop, gh, bh) {
+  const total = lo ? lo.total : 0;
+  h2n(x, 'PALMARÈS DES LOOSERS', `· ${plural(total, 'moquerie', 'moqueries')} en tout`, MX, pTop);
+  const W = LW - 2 * MX;
+  let y = pTop + 10;
+  if (lo && lo.grand) {
+    const g = lo.grand;
+    rect(x, MX, y, W, gh, RED);
+    drawLoserArt(x, 'grand', MX + 12, y + 6, 58, gh - 12, ON_RED, FONT);
+    T(x, 'LE GRAND LOOSER DE LA SOIRÉE', MX + 84, y + 13, { px: 7, w: 700, color: ON_RED, ls: 1 });
+    T(x, g.names.join(', ').toUpperCase(), MX + 84, y + 28, { px: 14, w: 800, color: ON_RED, ls: 1.2, max: W - 84 - 60 });
+    T(x, g.ids.length > 1 ? g.detail : `${plural(g.count, 'moquerie', 'moqueries')}${g.detail ? ` : ${g.detail}` : ''}`, MX + 84, y + 39, { px: 7.5, color: ON_RED, max: W - 84 - 60 });
+    T(x, g.count, MX + W - 16, y + 31, { px: 26, w: 800, color: ON_RED, align: 'right' });
+  } else {
+    frame(x, MX, y, W, gh, RULE);
+    T(x, 'PAS DE GRAND LOOSER : AUCUNE MOQUERIE CE SOIR', MX + 16, y + gh / 2 + 3, { px: 9, w: 700, color: MUT, ls: 0.8 });
+  }
+  y += gh + 6;
+  const cw = (W - 8) / 2;
+  const cards = lo ? lo.cards : [];
+  cards.forEach((c, k) => {
+    const X = MX + (k % 2) * (cw + 8), Y = y + Math.floor(k / 2) * (bh + 6), off = !c.count, col = off ? MUT : RED;
+    frame(x, X, Y, cw, bh, off ? RULE : RED);
+    drawLoserArt(x, c.kind, X + 6, Y + 8, 56, bh - 16, col, FONT);
+    T(x, c.title, X + 70, Y + 12, { px: 7, w: 700, color: col, ls: 0.9 });
+    T(x, c.who, X + 70, Y + 25, { px: 9.5, w: 700, max: cw - 70 - 40 });
+    wrap(x, c.detail, cw - 70 - 40, 7.5, 2).forEach((ln, i) => T(x, ln, X + 70, Y + 36 + i * 9, { px: 7.5, color: MUT }));
+    T(x, c.count, X + cw - 10, Y + 33, { px: 24, w: 800, color: col, align: 'right' });
+  });
+}
 
 function pageMoments(x, m, who, ex) {
   header(x, m, 'LES MOMENTS', 'MOMENTS', 3);
   const games = ex.games;
-  // Palmarès (en bas)
-  const bh = 44, pTop = LH - 40 - (3 * bh + 2 * 6) - 22;
+  // Palmarès des loosers (en bas) : bandeau du grand looser, puis 3 rangées de 2 cartes
+  const gh = 46, bh = 52, pTop = LH - 40 - (gh + 6 + 3 * bh + 2 * 6) - 22;
   const frTop = 106, avail = pTop - 14 - frTop;
   const W = LW - 2 * MX - 0;
   // Niveau de détail : le plus complet dont la hauteur tient (réduction jusqu'à 78 %), sinon une ligne par partie.
@@ -463,25 +598,7 @@ function pageMoments(x, m, who, ex) {
   frise(x, (LW - 2 * MX) / s, shownGames, who, level, 0, true);
   x.restore();
   if (shownGames.length < games.length) T(x, `… et ${games.length - shownGames.length} parties de plus (tableau de bord de l'appli)`, MX, frTop + need2 * s + 10, { px: 8, color: MUT });
-  // Palmarès des moqueries
-  h2n(x, 'PALMARÈS DES MOQUERIES', `· ${ex.mockeries.total} en tout`, MX, pTop);
-  const cw = (LW - 2 * MX - 8) / 2;
-  const allMo = games.flatMap(g => g.moments.map(mo => ({ ...mo, n: g.n })));
-  PALMARES.forEach(([kind, title], k) => {
-    const X = MX + (k % 2) * (cw + 8), Y = pTop + 10 + Math.floor(k / 2) * (bh + 6), p = ex.palmares[kind];
-    frame(x, X, Y, cw, bh, RED);
-    T(x, p ? p.count : 0, X + 22, Y + 30, { px: 24, w: 800, color: RED, align: 'center' });
-    T(x, title, X + 46, Y + 14, { px: 7, w: 700, color: RED, ls: 0.9 });
-    if (!p) { T(x, 'PERSONNE', X + 46, Y + 27, { px: 9.5, w: 700 }); T(x, 'bravo', X + 46, Y + 38, { px: 7.5, color: MUT }); return; }
-    const who_ = Object.entries(p.byPlayer).sort((a, b) => b[1] - a[1]).map(([id, n]) => `${who(id).name.toUpperCase()}${n > 1 ? ` ×${n}` : ''}`).join(', ');
-    T(x, who_, X + 46, Y + 27, { px: 9.5, w: 700, max: cw - 54 });
-    const parts = [...new Set(allMo.filter(mo => mo.kind === kind).map(mo => mo.n))];
-    let det = `${parts.length > 1 ? 'parties' : 'partie'} ${parts.join(', ')}`;
-    if (kind === 'serie') det = `${Math.max(...allMo.filter(mo => mo.kind === 'serie').map(mo => mo.value))} volées de suite sous 20`;
-    else if (kind === 'low') det = 'hors fin de manche';
-    else if (kind === 'bust') { const b = allMo.filter(mo => mo.kind === 'bust').sort((a, c) => c.remaining - a.remaining)[0]; det = `le plus beau : ${b.darts.map(oneDart).join(' puis ')} sur un reste de ${b.remaining}`; }
-    T(x, det, X + 46, Y + 38, { px: 7.5, color: MUT, max: cw - 54 });
-  });
+  loosersBlock(x, ex.loosers, who, pTop, gh, bh);
   footer(x, m, 3);
 }
 

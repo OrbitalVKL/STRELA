@@ -79,12 +79,12 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.match(await page.innerText('.rs-head'), /PATRICK/i);
     assert.match(await page.innerText('.rs-out'), /Victoire contre\s+Gilles · 2 volées/);
     assert.equal(await page.locator('.rs .ktile').count(), 6);
-    assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. 150,5 ▲ \+40,3 · mieux habitude 110,2/i);
+    assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. ↑ 150,5 ▲ \+40,3 pts habitude 110,2/i);
     // habitude moyenne = (120 + 100,33) / 2 = 110,17 ; écart 40,33
-    assert.match(await tileText(page, 'bestVisit'), /MEILLEURE VOLÉE 180 ▲ \+23,5 · mieux habitude 156,5/i); // (180 + 133) / 2
-    assert.match(await tileText(page, 'doubleHitRate'), /17 % ▲ \+11,1 pts · mieux habitude 6 %/i);        // (0 + 1/9) / 2 = 5,6 %
-    assert.match(await tileText(page, 'tripleRate'), /67 % ▲ \+25 pts · mieux habitude 42 %/i);            // 4 sur 6 ; habitude (50 % + 33,3 %) / 2 = 41,7 %
-    assert.match(await tileText(page, 'dartsToFinish'), / 6 ▼ −3 · mieux habitude 9$/i);                       // H2 seule : 9 ; moins = mieux ; entier sans décimale
+    assert.match(await tileText(page, 'bestVisit'), /MEILLEURE VOLÉE ↑ 180 ▲ \+23,5 pts habitude 156,5/i); // (180 + 133) / 2
+    assert.match(await tileText(page, 'doubleHitRate'), /17 % ▲ \+11,1 % habitude 6 %/i);        // (0 + 1/9) / 2 = 5,6 %
+    assert.match(await tileText(page, 'tripleRate'), /67 % ▲ \+25 % habitude 42 %/i);            // 4 sur 6 ; habitude (50 % + 33,3 %) / 2 = 41,7 %
+    assert.match(await tileText(page, 'dartsToFinish'), / 6 ▼ −3 fl\. habitude 9$/i);                       // H2 seule : 9 ; moins = mieux ; entier sans décimale
     assert.equal(await page.locator('.rs .ktile[data-k="dartsToFinish"] .ksrc').count(), 0, 'pas de fiche pour cette tuile');
     assert.match(await page.getAttribute('.rs .ktile[data-k="average"]', 'href'), new RegExp(`^#/indicateur/p/${pid}/average$`));
     assert.match(await page.innerText('.rs-prog'), /Belle progression\. En progrès sur la moyenne, ta plus forte volée, les doubles et les triples|En progrès sur/);
@@ -131,7 +131,7 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     await page.click(`.rs-p[data-arg="g-g|${gid}"]`);
     assert.match(await page.innerText('.rs-head'), /GILLES/i);
     assert.match(await page.innerText('.rs-out'), /Défaite · gagnée par\s+Patrick/);
-    assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. 3,0 /i);
+    assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. ↑ 3,0 /i);
     assert.equal(await page.locator('.rs-p').first().evaluate(b => b.offsetHeight >= 44), true);
 
     // ---- H1 abandonnée : pas de phrase de progression, rien pour finir
@@ -139,11 +139,11 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.match(await page.innerText('.rs-out'), /Partie abandonnée/);
     assert.equal(await page.locator('.rs-prog').count(), 0);
     assert.match(await tileText(page, 'dartsToFinish'), /—/);
-    assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. 120,0 /);
+    assert.match(await tileText(page, 'average'), /MOYENNE \/ 3 FL\. ↑ 120,0 /);
     // H4 (abandonnée, après les autres) : une habitude existe mais aucune flèche « mieux / moins bien »
     await open(page, '#/partie/g-h4');
     assert.match(await tileText(page, 'average'), /habitude \d/);
-    assert.doesNotMatch(await tileText(page, 'average'), /▲|▼|mieux|moins bien/, 'abandonnée : pas de flèche');
+    assert.doesNotMatch(await tileText(page, 'average'), /▲|▼|habitude égale|= égal/, 'abandonnée : pas de pastille');
 
     // ---- première partie de Zoé : pas encore d'habitude
     await open(page, '#/partie/g-z');
@@ -168,9 +168,9 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.match(await page.innerText('header.top h1'), /CRICKET/i);
     assert.match(await page.innerText('.rs-out'), /Victoire contre\s+Gilles/);
     assert.equal(await page.locator('.rs .ktile').count(), 5);
-    assert.match(await tileText(page, 'mpr'), /MPR 7,88 ▲ \+1,88 · mieux habitude 6,00/);
-    assert.match(await tileText(page, 'marks'), /21 ▲ \+9 · mieux habitude 12$/);
-    assert.match(await tileText(page, 'ckBestVisit'), /9 comme d'habitude habitude 9,0/i);
+    assert.match(await tileText(page, 'mpr'), /MPR ↑ 7,88 ▲ \+1,88 mpr habitude 6,00/);
+    assert.match(await tileText(page, 'marks'), /21 ▲ \+9 marques habitude 12$/);
+    assert.match(await tileText(page, 'ckBestVisit'), /9 = égal habitude 9,0/i);
     assert.match(await tileText(page, 'dartsToFinish'), /8 .*pas encore d'habitude/i);
     assert.match(await page.innerText('.rs-date'), /^\d{2}\/\d{2} \d{2}:\d{2}/, 'date du Cricket : jj/mm HH:MM');
     assert.match(await tileText(page, 'ckWon'), /Gagnée/);
@@ -179,7 +179,8 @@ test('Résumé d\'une partie : tuiles, habitude, abandon, première partie, Cric
     assert.ok(await page.locator('.ckvis li').count() >= 5);
     text = await body(page);
     // « Marques » est un mot courant (légendes du tableau) : seuls les libellés propres à une tuile sont comptés.
-    for (const l of ['mpr', 'ckBestVisit', 'dartsToFinish'].map(label)) assert.equal(count(text, l), 1, `Cricket : « ${l} » une fois`);
+    // (0.35.1 : l'unité « mpr » s'écrit aussi dans la pastille d'écart du MPR : le mot compte deux fois, tuile et unité.)
+    for (const l of ['mpr', 'ckBestVisit', 'dartsToFinish'].map(label)) assert.equal(count(text, l), l.toLowerCase() === 'mpr' ? 2 : 1, `Cricket : « ${l} » une fois`);
     await page.click('.rs [data-fold^="rs-ck-rang"] [data-act="sx-fold"]');
     text = await body(page);
     assert.equal(count(text, '7,88'), 1, 'MPR : tuile seulement (Classement ouvert : « voir au-dessus »)');

@@ -21,7 +21,7 @@ const dec2 = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
 const flat = s => s.replace(/\s+/g, ' ').trim();
 const tileText = (page, k, sel = '.sxe') => page.$eval(`${sel} .ktile[data-k="${k}"] > b`, e => e.innerText).then(flat);
 const openAll = page => page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
-const pairsOf = (page, sel) => page.$$eval(sel, els => els.map(e => { const l = e.querySelector('small'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
+const pairsOf = (page, sel) => page.$$eval(sel, els => els.map(e => { const l = e.querySelector('small.kl > span') || e.querySelector('small'); const v = e.querySelector('b'); return `${l ? l.innerText.trim().toLowerCase() : ''} | ${v ? v.innerText.trim() : ''}`; }));
 const noDup = (list, what) => assert.equal(new Set(list).size, list.length, `${what} : paire répétée ${list.filter((x, i) => list.indexOf(x) !== i)}`);
 
 test('Parties solo : X01 et Cricket, départ, exclusions, ami, source, fiche d\'une partie', { skip, timeout: 300e3 }, async () => {
@@ -81,7 +81,7 @@ test('Parties solo : X01 et Cricket, départ, exclusions, ami, source, fiche d\'
     assert.equal(await tileText(page, 'busts'), String(ind.busts));
     assert.equal(await tileText(page, 'checkoutRate'), `${Math.round(ind.checkoutRate * 100)} %`);
     assert.equal(await tileText(page, 'bustCost'), `${Math.round(ind.bustPoints)} pts`);
-    assert.match(await page.innerText('.ktile[data-k="average"]'), /dernière séance .* (mieux|moins bien)/);
+    assert.match(await page.innerText('.ktile[data-k="average"]'), /[▲▼] [+−][\d,]+ pts|= égal/);
     assert.match(await page.innerText('.ktile[data-k="average"]'), /habitude/);
     assert.match(await page.innerText('[data-block="issues"]'), /parties? finies?.*abandon/s);
     assert.ok(!/précision|groupement|\bcm\b/i.test(await page.innerText('.sxe')), 'aucune précision en cm');

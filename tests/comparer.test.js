@@ -198,13 +198,18 @@ test('mêmes valeurs que playerStats et x01Indicators sur les mêmes parties', (
   assert.equal(row(r, 'winRate').a, st.won / st.finished);
 });
 
-test('gapText : décimal, pourcentage (en points), entier, sans gagnant', () => {
+test('gapText : décimal, pourcentage (en %), entier, sans gagnant', () => {
   assert.equal(gapText({ winner: 'a', gap: 6.14, fmt: 'dec1' }, 'Michel', 'Guillaume'), 'M. +6,1');
-  assert.equal(gapText({ winner: 'b', gap: 0.09, fmt: 'pct' }, 'Michel', 'Guillaume'), 'G. +9 pts');
-  assert.equal(gapText({ winner: 'a', gap: 0.01, fmt: 'pct' }, 'Michel', 'Guillaume'), 'M. +1 pt', 'singulier');
+  assert.equal(gapText({ winner: 'b', gap: 0.09, fmt: 'pct' }, 'Michel', 'Guillaume'), 'G. +9 %');
+  assert.equal(gapText({ winner: 'a', gap: 0.01, fmt: 'pct' }, 'Michel', 'Guillaume'), 'M. +1 %', '% invariable');
   assert.equal(gapText({ winner: 'a', gap: 12, fmt: 'int' }, 'Michel', 'Guillaume'), 'M. +12');
   assert.equal(gapText({ winner: null, gap: 3, fmt: 'int' }, 'Michel', 'Guillaume'), '');
   assert.equal(gapText({ winner: 'a', gap: 1.5, fmt: 'dec1' }, 'Marc', 'Michel'), 'Mar +1,5', 'même initiale : trois lettres');
+  // moins = mieux (0.35.1) : l'écart porte le signe moins ; plus = mieux ou sans sens : plus
+  assert.equal(gapText({ winner: 'a', gap: 0.8, fmt: 'dec1', dir: -1 }, 'Guillaume', 'Mathilde'), 'G. −0,8');
+  assert.equal(gapText({ winner: 'a', gap: 0.04, fmt: 'pct', dir: -1 }, 'Guillaume', 'Mathilde'), 'G. −4 %');
+  assert.equal(gapText({ winner: 'b', gap: 6.1, fmt: 'dec1', dir: 1 }, 'Guillaume', 'Mathilde'), 'M. +6,1');
+  assert.equal(makeRow({ key: 'bustsPerGame', label: 'x', dir: -1, fmt: 'dec1' }, 1.2, 2.0).dir, -1, 'la ligne porte son sens');
 });
 
 // ------------------------------------------------------------------ relecture du 09/12

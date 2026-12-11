@@ -23,7 +23,7 @@ import { dartSetRecord } from '../../engine/dartsets.js';
 import { isDark, applyTheme, presetBackup } from './settings.js';
 import { makeBackup, parseBackup } from '../../data/backup.js';
 import { saveSetting } from '../store.js';
-import { seasonMock, rebuildMockSoirees } from '../maquette.js';
+import { seasonMock, rebuildMockSoirees, mockFormDrinks } from '../maquette.js';
 import { presetStats2 } from './statsblocks.js';
 import { presetStatsUi } from '../statsui.js';
 import { presetStatsParties } from './statsparties.js';
@@ -517,6 +517,10 @@ export const SCENES = {
   'killer-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k1'; },
   'cible-nouvelle': () => { store.current = null; store.ck = null; store.pt = null; store.setupDraft = { ...store.lastSetup, players: ['p1', 'p2', 'p3'], shuffle: false, game: 'cible', cibleExercise: 'serpent', confirm: false }; return '#/nouvelle'; },
   'cible-serpent': () => setPt('cible', ['p1', 'p2', 'p3'], SERP),
+  'cible-serpent-4': () => setPt('cible', ['p1', 'p2', 'p3', 'p4'], SERP + ' S3'),
+  'cible-serpent-8': () => setPt('cible', ['p1', 'p2', 'p3', 'p4', 'p5', 'p7', 'p8', 'p10'], SERP + ' S3 S5 S2 S2'),
+  'cible-cent': () => setPt('cible', ['p1', 'p2', 'p3'], 'S20 S20 S20  S19 S19 S19  S18 S18', { exercise: 'cent' }),
+  'cible-shanghai': () => setPt('cible', ['p1', 'p2', 'p3'], 'S1 D1 T1  S2 S2 D2  S3 0 0  S4 S4', { exercise: 'shanghai' }),
   'cible-golf': () => setPt('cible', ['p1', 'p2', 'p3'], GOLF, { exercise: 'golf' }),
   'cible-fin': () => { setPt('cible', ['p1', 'p2'], SERP_FIN); return '#/cible/fin'; },
   'cible-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k2'; },
@@ -544,6 +548,9 @@ export const SCENES = {
   'v78-soiree-dash-ancienne': v78('#/soiree/s6'),
   // 0.35.0 : bilan tous jeux (maquettes A, B, D) et écran Verres (C) ; le bouton verre dans la barre de chaque jeu.
   'bilan-tous-jeux': () => { const r = mockSoireeTous(); presetDashFolds(); return r; },
+  // 0.36.0 : palmarès des loosers et forme selon les verres (verres à plusieurs niveaux, Cricket compris)
+  'loosers-dash': () => { const r = mockSoireeTous(); mockFormDrinks('s1'); presetDashFolds({ open: ['dash-loosers'] }); return r; },
+  'forme-dash': () => { const r = mockSoireeTous(); mockFormDrinks('s1'); presetDashFolds({ open: ['dash-levels'] }); return r; },
   'bilan-tous-jeux-verres': () => { const r = mockSoireeTous(); presetDashFolds({ open: ['dash-drinks'] }); return r; },
   'bilan-tous-jeux-tout': () => { const r = mockSoireeTous(); presetDashFolds({ all: true }); return r; },
   'verres-ecran': () => { store.current = null; store.ck = null; store.pt = null; mockSoiree(); return '#/soiree'; },
@@ -1078,6 +1085,10 @@ export function sommaire() {
       ${L('killer-accueil', '★ Killer : REPRENDRE à l\'accueil')}
       ${L('cible-nouvelle', '★ Exercices : nouvelle partie')}
       ${L('cible-serpent', '★ Exercices : serpent à 3')}
+      ${L('cible-serpent-4', '★ Exercices : serpent à 4')}
+      ${L('cible-serpent-8', '★ Exercices : serpent à 8')}
+      ${L('cible-cent', '★ Exercices : pile 100 à 3')}
+      ${L('cible-shanghai', '★ Exercices : shanghai à 3')}
       ${L('cible-golf', '★ Exercices : golf à 3')}
       ${L('cible-fin', '★ Exercices : fin de partie')}
       ${L('cible-detail', '★ Exercices : détail d\'une partie', 'historique')}
@@ -1101,6 +1112,8 @@ export function sommaire() {
       ${L('v78-soiree-dash-tout', '★ Tableau de bord : tout déplié', '0.11.1 : défis, badges, chiffres')}
       ${L('v78-soiree-dash-tournees', '★ Tableau de bord : tournées notées', '0.11.2 : RETIRER LES TOURNÉES NOTÉES')}
       ${L('v78-soiree-dash-tournees-ok', '★ Tableau de bord : retirer les tournées ?', '0.11.2 : avant → après')}
+      ${L('loosers-dash', '★ Tableau de bord : palmarès des loosers', '0.36.0 : grand looser, visuels')}
+      ${L('forme-dash', '★ Tableau de bord : au fil des verres', '0.36.0 : verre de la forme, barres')}
       ${L('v78-soiree-dash-ancienne', '★ Tableau de bord d\'une soirée plus ancienne')}
       ${L('bilan-tous-jeux', '★ Bilan de soirée tous jeux', '0.35.0 : X01, Cricket, Killer, exercice')}
       ${L('bilan-tous-jeux-verres', '★ Bilan tous jeux : verres déroulés', 'total, par joueur, par heure')}

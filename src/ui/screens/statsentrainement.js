@@ -23,6 +23,7 @@ import {
   EXERCISE_KEYS, trainFilters, exerciseSessions, soloSessions, dayGroups, aimOf, exerciseFigures, dayCurve, lastSessionRows, exerciseTable, exerciseTrends,
   bySetRows, exerciseFlags, soloFigures, sessionCurve, precisionTrends, goalsHeld, dartsOfSet,
 } from '../../engine/statsentrainement.js';
+import { LAST_LABEL, sensHtml, sensKeyHtml, pillHtml, pillText, deltaUnit, PILL_HELP } from '../deltapill.js';
 import { statsFilterBar, filtersSheet, playerPicker, playerSheet, detailFold, pickedTrainPlayer, currentFilters, setPickedPlayer } from '../statsui.js';
 import { dm, hhmm, fullDay, ago, sign, infoToggle } from './statsparties.js';
 import { heatBoard, goalText, levelCard } from './training.js';
@@ -69,6 +70,26 @@ function deltaNum(fmt, d, lab = '') {
 function senseText(f, lab = '') {
   if (f.sense === 'egal') return 'égale à l\'habitude';
   return `${f.delta > 0 ? '▲' : '▼'} ${sign(f.delta, deltaNum(f.fmt, f.delta, lab))} · ${f.sense === 'mieux' ? 'mieux' : 'moins bien'}`;
+}
+
+/** Écart d'une tuile sans unité (cm : delta en mm ; pct : en points ; `dfmt` prime sur `fmt` quand il existe). */
+function tileDeltaNum(f) {
+  const fmt = f.dfmt || f.fmt, a = Math.abs(f.delta);
+  if (fmt === 'cm') return cm(a);
+  if (fmt === 'pct') return num(a * 100);
+  if (fmt === 'mpr') return dec2(a);
+  if (fmt === 'int') return String(Math.round(a));
+  return num(a);
+}
+/** Pastille de la dernière séance : verte (mieux), rouge (moins bien) ou neutre (égale). */
+function tilePill(f) {
+  if (f.sense === 'egal') return LAST_LABEL + pillHtml({ eq: true });
+  return LAST_LABEL + pillHtml({ delta: f.delta, better: f.sense === 'mieux', text: pillText(f.delta, tileDeltaNum(f), deltaUnit(f.term, f.dfmt === 'pts1' || f.dfmt === 'avg' ? '' : (f.dfmt || f.fmt))) });
+}
+/** Ligne « dernière séance » d'une tuile : pastille quand le chiffre a un sens, valeur seule sinon. */
+function lastBlock(f, fmtOf) {
+  if (f.sense === null) return `<span class="ktr">dernière séance ${fmtOf(f.last)}</span>`;
+  return tilePill(f);
 }
 
 // ------------------------------------------------------------------ contexte : joueur, filtres, séances
@@ -188,12 +209,9 @@ function tile(f, pid) {
   const val = f.value === null || f.value === undefined ? '—' : f.fmt === 'cm' ? `${cm(f.value)}<small> cm</small>` : f.fmt === 'pct' ? `${Math.round(f.value * 100)}<small> %</small>` : String(Math.round(f.value));
   let lastLine = '';
   if (f.k === 'sessions') lastLine = f.last ? `<span class="ktr">dernière séance · ${plural(f.last, 'exercice', 'exercices')}</span>` : '';
-  else if (known(f.last)) {
-    if (f.sense === null) lastLine = `<span class="ktr">dernière séance ${FMT[f.fmt](f.last)}</span>`;
-    else lastLine = `<span class="ktr ${f.sense === 'mieux' ? 'up' : f.sense === 'moins' ? 'down' : 'eq'}">dernière séance ${senseText(f)}</span>`;
-  }
+  else if (known(f.last)) lastLine = lastBlock(f, FMT[f.fmt]);
   const hab = f.k === 'sessions' ? '' : `<span class="kd">${f.habit === null ? 'pas encore d\'habitude' : `habitude ${FMT[f.fmt](f.habit)}`}</span>`;
-  const inner = `<small>${esc(lab)}</small><b>${val}</b>${lastLine}${hab}`;
+  const inner = `<small class="kl"><span>${esc(lab)}</span>${sensHtml(f.dir)}</small><b>${val}</b>${lastLine}${hab}`;
   return f.k === 'sessions'
     ? `<div class="ktile" data-k="${f.k}">${inner}</div>`
     : `<a class="ktile" href="${ficheHref(pid, f.k, 'exercices')}" data-k="${f.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`;
@@ -351,14 +369,14 @@ export function statsExercicesScreen() {
   const level = levelOf(c.all, c.pid);
   const groups = dayGroups(c.sessions);
   const figs = exerciseFigures({ sessions: c.sessions, habitSessions: c.habitSessions, setId: c.setId });
-  const keyInfo = infoToggle('se-i-cles', 'La grande valeur porte sur les séances des filtres de l\'écran. Dessous : la dernière séance comparée à ton habitude (▲ ▼ : le sens du chiffre ; « mieux » ou « moins bien » : ce que ça vaut), puis l\'habitude elle-même. Précision et groupement : plus bas = mieux. Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
+  const keyInfo = infoToggle('se-i-cles', 'La grande valeur porte sur les séances des filtres de l\'écran. Dessous : l\'écart de la dernière séance à ton habitude, puis l\'habitude elle-même. ' + PILL_HELP + ' Précision et groupement : plus bas = mieux. Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
   const habInfo = infoToggle('se-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
   const curveInfo = infoToggle('se-i-courbe', 'Chaque point est une séance (les exercices d\'une même journée) : la précision, écart moyen à la cible en cm. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Plus bas = mieux. Un appui ouvre la première séance du jour.', { title: 'Courbe' });
   const details = [trendsBlock(c), bestBlock(c, level), setsBlock(c), levelBlock(c, level), badgesBlock(c), impactsBlock(c), curveBlock(c), allSessionsBlock(c), exportBlock(c, 'exercices')].join('');
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="exercices">${h.top}
     <div class="pad">${sessionBannerHtml(Date.now(), { count: false })}${h.bar}${h.note}
       ${lastCard(groups[0], level)}${previous(groups.slice(1), level)}
-      ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}
+      ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}${sensKeyHtml(figs)}
       <div class="kgrid spx-grid">${figs.map(f => tile(f, c.pid)).join('')}</div>
       ${habInfo.wrap(habInfo.btn)}
       <div class="sec"><span>Courbe</span></div>
@@ -438,12 +456,9 @@ function soloPrevious(groups, c) {
 function soloTile(f, pid) {
   const val = SOLO_FMT[f.fmt](f.value);
   let lastLine = '';
-  if (known(f.last)) {
-    if (f.sense === null) lastLine = `<span class="ktr">dernière séance ${SOLO_FMT[f.fmt](f.last)}</span>`;
-    else lastLine = `<span class="ktr ${f.sense === 'mieux' ? 'up' : f.sense === 'moins' ? 'down' : 'eq'}">dernière séance ${senseText(f)}</span>`;
-  }
+  if (known(f.last)) lastLine = lastBlock(f, SOLO_FMT[f.fmt]);
   const hab = `<span class="kd">${f.habit === null ? 'pas encore d\'habitude' : `habitude ${SOLO_FMT[f.dfmt](f.habit)}`}</span>`;
-  const inner = `<small>${esc(label(f.term))}</small><b>${val}</b>${lastLine}${hab}`;
+  const inner = `<small class="kl"><span>${esc(label(f.term))}</span>${sensHtml(f.dir)}</small><b>${val}</b>${lastLine}${hab}`;
   return f.ind ? `<a class="ktile" href="${ficheHref(pid, f.ind, 'solo')}" data-k="${f.k}">${inner}<span class="ksrc">${ico('chev')}</span></a>`
     : `<div class="ktile" data-k="${f.k}">${inner}</div>`;
 }
@@ -589,7 +604,7 @@ export function statsSoloScreen() {
   const groups = dayGroups(c.sessions);
   const fg = soloKeyFigures({ sessions: c.sessions, habitSessions: c.habitSessions, kind: c.kind, pid: c.pid });
   const cricket = c.kind === 'cricket';
-  const keyInfo = infoToggle('ss-i-cles', 'La grande valeur porte sur les parties des filtres de l\'écran. Dessous : la dernière séance comparée à ton habitude (▲ ▼ : le sens du chiffre ; « mieux » ou « moins bien » : ce que ça vaut), puis l\'habitude elle-même. Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
+  const keyInfo = infoToggle('ss-i-cles', 'La grande valeur porte sur les parties des filtres de l\'écran. Dessous : l\'écart de la dernière séance à ton habitude, puis l\'habitude elle-même. ' + PILL_HELP + ' Un appui ouvre la fiche du chiffre.', { title: 'Chiffres clés' });
   const habInfo = infoToggle('ss-i-habitude', esc(defOf('habit')), { row: true, title: 'Habitude : c\'est quoi ?' });
   const curveInfo = infoToggle('ss-i-courbe', `Chaque point est une séance (les parties d'une même journée) : ${cricket ? 'les marques par volée (MPR)' : 'la moyenne sur 3 fléchettes'}. Les 7 dernières séances des filtres ; le point rouge est la plus récente. Un appui ouvre la première partie du jour.`, { title: 'Courbe' });
   const t = fg.tally;
@@ -598,7 +613,7 @@ export function statsSoloScreen() {
   return `<div class="screen spx sxe" data-player="${esc(c.pid)}" data-space="parties-solo" data-kind="${c.kind}">${h.top}
     <div class="pad">${lead}
       ${soloLastCard(groups[0], c)}${soloPrevious(groups.slice(1), c)}
-      ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}
+      ${keyInfo.wrap(`<div class="sec"><span>Chiffres clés</span>${keyInfo.btn}</div>`)}${sensKeyHtml(fg.figures)}
       <div class="kgrid spx-grid">${fg.figures.map(f => soloTile(f, c.pid)).join('')}</div>${tally}
       ${habInfo.wrap(habInfo.btn)}
       <div class="sec"><span>Courbe</span></div>
