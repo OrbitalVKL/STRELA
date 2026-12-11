@@ -209,7 +209,7 @@ export function killerScreen() {
 }
 
 // ------------------------------------------------------------------ jeu de cible
-const targetText = t => (!t ? '' : t.s === 25 ? 'BULL' : t.s === 0 ? '—' : String(t.s));
+const targetText = t => (!t ? '' : t.s === 25 ? 'BULL' : t.s === 0 ? 'LIBRE' : String(t.s));
 
 /** Avancement d'un joueur dans son jeu : { k (fait), total, cont (barre continue) }. */
 function cibleProgress(ex, f, ps) {
@@ -218,7 +218,8 @@ function cibleProgress(ex, f, ps) {
   if (ex === 'golf') return { k: ps.done ? 9 : x.holes.length, total: 9 };
   if (ex === 'cent') return { k: 100 - x.remaining, total: 100, cont: true };
   const total = f.volleys || 10;
-  return { k: ps.done ? total : Math.min(total, (x.rounds || []).length), total };
+  // Volées complètes seulement (extra.rounds compte aussi la volée entamée).
+  return { k: ps.done ? total : Math.min(total, Math.floor(ps.darts.length / 3)), total };
 }
 
 /** Barre de progression : cases (les faites pleines, la case en cours cernée à la couleur du joueur) ou barre continue. */
@@ -242,35 +243,40 @@ function ciblePlay(g, s) {
   if (f.order && aim) { const i = f.order.indexOf(aim.s); if (i >= 0) next = f.order.slice(i + 1, i + 3); }
   const pc = `--pc:${colorOf(players[cur])}`;
   const aimText = aim ? targetText(aim) : '';
-  // Progression dans l'ordre du tour, en partant du joueur qui lance.
-  const rows = Array.from({ length: n }, (_, k) => (cur + k) % n).map((i, k) => {
+  const free = !!aim && aim.s === 0;
+  // Progression dans l'ordre du tour, en partant du joueur qui lance ; les joueurs finis passent en fin de liste, sans numéro.
+  const order = Array.from({ length: n }, (_, k) => (cur + k) % n);
+  const seq = [...order.filter(i => !s.players[i].done), ...order.filter(i => s.players[i].done)];
+  let rank = 0;
+  const rows = seq.map(i => {
     const pl = players[i];
     const ps = s.players[i];
     const fs = ps.fs;
     const pr = cibleProgress(ex, f, ps);
-    const val = f.order ? `<b>${fs.extra.reached}<small>/${fs.extra.total}</small></b>`
+    const val = f.order ? `<b>${ps.darts.length}</b> <small>FL.</small>`
       : ex === 'cent' ? `<b>${fs.extra.remaining}</b><small>RESTE</small>`
-      : ex === 'golf' ? `<b>${fs.live}</b><small>${esc(f.unit)}</small>`
       : `<b>${fs.live}</b><small>${esc(f.unit)}</small>`;
-    const q = ps.done ? `<span class="pq">${ico('check')}</span>` : `<span class="pq"><small>VISE</small><b>${esc(targetText(fs.cur)) || '—'}</b></span>`;
+    const q = ps.done ? `<span class="pq">${ico('check')}</span>` : `<span class="pq"><small>VISE</small><b${fs.cur && fs.cur.s === 0 ? ' class="fr"' : ''}>${esc(targetText(fs.cur)) || '—'}</b></span>`;
+    const num = ps.done ? '' : ++rank;
+    const mark = i === cur ? '<i class="po" aria-hidden="true">▶</i>' : `<i class="po">${num}</i>`;
     return `<li class="ptrow${i === cur ? ' on' : ''}${ps.done ? ' fin' : ''}" style="--pc:${colorOf(pl)}">
-      <i class="po">${i === cur ? '▶' : k + 1}</i>${avatarHtml(pl, 28)}
+      ${mark}${avatarHtml(pl, 28)}
       <span class="nm ell">${esc(pl.name)}</span>${cibleBar(pr, ps)}${q}<span class="pv">${val}</span></li>`;
   }).join('');
   const m = g.ui.mult;
   const key = t => `<button type="button" class="ptk${aim && aim.s === t ? ' aim' : ''}" data-act="pt-hit" data-arg="${t}">${aim && aim.s === t ? '<small>VISE</small>' : ''}<b>${t}</b></button>`;
   const aside = aim
-    ? `<small class="l">VISE</small><b class="big">${esc(aimText)}</b>${f.order ? (next.length ? `<small class="then">PUIS ${next.join(' · ')}</small>` : '') : `<small class="then" role="status">${esc(curPs.fs.status || '')}</small>`}`
-    : `<small class="then" role="status">${esc(curPs.fs.status || '')}</small>`;
+    ? `<small class="l">VISE</small><b class="big${free ? ' free' : ''}">${esc(aimText)}</b>${f.order ? (next.length ? `<small class="then">PUIS ${next.join(' · ')}</small>` : '') : `<small class="then">${esc(curPs.fs.status || '')}</small>`}`
+    : `<small class="then">${esc(curPs.fs.status || '')}</small>`;
   return `<div class="game ptgame ptcible">
     <header class="cbhead" data-layer style="${pc}">
       ${avatarHtml(players[cur], 42)}
-      <div class="cbwho"><small class="ell">${cibleName(ex)} · TOUR ${s.round} · FLÉCHETTE ${Math.min(3, s.visit.darts.length + 1)}/3</small><b class="nm ell">À ${esc(players[cur].name)}</b></div>
+      <div class="cbwho" role="status" aria-atomic="true" aria-label="${esc(`À ${players[cur].name}${aim ? (free ? ', visée libre' : `, vise ${aim.s === 25 ? 'le bull' : aimText}`) : ''}`)}"><small class="ell">${cibleName(ex)} · TOUR ${s.round} · FLÉCHETTE ${Math.min(3, s.visit.darts.length + 1)}/3</small><b class="nm ell">À ${esc(players[cur].name)}</b></div>
       ${soireeGlass()}
       <button type="button" class="act" data-act="pt-pause" aria-label="Pause">${ico('pause')}</button>
     </header>
     <div class="ptmain" style="--n:${n}">
-      <div class="cbtarget" style="${pc}"><div class="cbboard">${boardSvg({ size: 236, focus: aim ? { s: aim.s, next } : null, label: aim ? `Cible : ${aimText} à viser` : 'Cible' })}</div><div class="cbaim">${aside}</div></div>
+      <div class="cbtarget" style="${pc}"><div class="cbboard">${boardSvg({ size: 236, focus: aim && !free ? { s: aim.s, next } : null, label: aim ? (free ? 'Cible : visée libre' : `Cible : ${aimText} à viser`) : 'Cible' })}</div><div class="cbaim">${aside}</div></div>
       <div class="cbtitle">PROGRESSION · ORDRE DU TOUR</div>
       <ul class="ptrows">${rows}</ul></div>
     <div class="ptside">

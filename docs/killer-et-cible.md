@@ -66,6 +66,7 @@ Vaut pour les 9 jeux de cible à plusieurs (même écran, party.js › ciblePlay
   ou la ligne d'état du joueur (autres jeux) ;
 - « PROGRESSION · ORDRE DU TOUR » : une ligne `.ptrow` par joueur à partir du lanceur (« ▶ », puis 2, 3…), barre
   (20 cases serpent / rebours, 9 trous au golf, volées jouées sur `FUN[ex].volleys`, barre continue pour cent),
-  secteur visé, valeur ; ligne du lanceur teintée ;
+  secteur visé (« LIBRE » à Pile 100), valeur (nombre de fléchettes pour serpent / rebours) ; ligne du lanceur teintée ;
+  joueurs finis en fin de liste, sans numéro ; barre des jeux à volées = volées complètes seulement ;
 - touche visée du pavé à la couleur du joueur avec « VISE ». Plus de ligne `.ptinfo` pour ces jeux (le Killer la garde).
-Scènes du sommaire : `cible-serpent-4`, `cible-serpent-8`. Test : tests/cible-lanceur-parcours.test.js. Aucune migration.
+Scènes du sommaire : `cible-serpent-4`, `cible-serpent-8`, `cible-cent`, `cible-shanghai`. Test : tests/cible-lanceur-parcours.test.js. Aucune migration.

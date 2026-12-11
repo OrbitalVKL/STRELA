@@ -3164,10 +3164,12 @@ ol.rules li { margin: 0 0 4px; }
 .ptcible .cbtrack i.now { box-shadow: inset 0 0 0 2px var(--pc); }
 .ptcible .cbtrack.cont { display: block; height: 8px; box-shadow: inset 0 0 0 1px var(--dim); }
 .ptcible .cbtrack.cont i { display: block; height: 100%; background: var(--fg); box-shadow: none; }
-.ptk.aim { flex-direction: column; gap: 1px; }
-.ptk.aim small { font-size: 7px; font-weight: 700; letter-spacing: 0.12em; line-height: 1; }
-.ptk.aim b { line-height: 1; font-size: 19px; }
-.ptcible .ptk.aim { background: var(--pc); color: var(--av-ink); box-shadow: none; }
+.ptcible .ptk.aim { flex-direction: column; gap: 1px; background: var(--pc); color: var(--av-ink); box-shadow: none; }
+.ptcible .ptk.aim small { font-size: 7px; font-weight: 700; letter-spacing: 0.12em; line-height: 1; }
+.ptcible .ptk.aim b { line-height: 1; font-size: 19px; }
+.ptcible .ptpad.armed.m3 .ptk.aim:not(:disabled) { background: var(--pc); color: var(--av-ink); }
+.cbaim .big.free { font-size: clamp(20px, min(4.5dvh, 7vw), 32px); letter-spacing: 0.02em; }
+.ptcible .ptrow .pq b.fr { font-size: 9px; letter-spacing: 0.04em; }
 
 /* Pavés */
 .ptpad { flex: 0 0 auto; display: grid; gap: 1px; background: var(--faint); border-top: var(--rule); border-bottom: var(--rule); }
@@ -3218,11 +3220,14 @@ ol.rules li { margin: 0 0 4px; }
   .ptinfo { margin-top: 5px; padding: 5px 10px; min-height: 2.2em; }
   .cbhead { min-height: 52px; }
   .cbhead .cbwho small { font-size: 9.5px; letter-spacing: 0.06em; }
-  .cbboard { --cbs: min(calc(236px - max(0px, (var(--n) - 4) * 20px)), 22dvh, 56vw); }
+  .cbboard { --cbs: min(calc(236px - max(0px, (var(--n) - 4) * 20px)), calc(22dvh - max(0dvh, (var(--n) - 4) * 1.2dvh)), 56vw); }
   .cbaim .big { font-size: clamp(40px, 8dvh, 72px); }
   .cbtitle { margin-top: 2px; }
   .cbhead .cbwho .nm { font-size: 19px; }
-  .ptcible .ptrow { min-height: 28px; }
+  .ptcible .ptrow { min-height: 24px; gap: 6px; }
+  .ptcible .ptrow .av { --s: 22px !important; }
+  .ptcible .ptrow .pv b { font-size: 14px; }
+  .ptcible .cbtrack i { height: 6px; }
   .ptpad.nums { grid-auto-rows: minmax(34px, 6dvh); }
   .ptpad.kill { grid-auto-rows: minmax(42px, 7.4dvh); }
   .ptgame .krow.mult .ckk { min-height: 38px; }
