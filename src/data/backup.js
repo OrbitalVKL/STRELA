@@ -25,7 +25,7 @@ import { computeCible } from '../engine/cible.js';
 import { playerRecord, withDrinks, trainingRecord, soireeRecord } from './db.js';
 import { trainingState } from '../engine/training.js';
 import { dartSetRecord, armoryRecord, armoryMerge } from '../engine/dartsets.js';
-import { cleanSoirees, mergeSoirees, countAll } from '../engine/soireedrinks.js';
+import { cleanSoirees, mergeSoirees } from '../engine/soireedrinks.js';
 
 export const BACKUP_FORMAT = 'strela-sauvegarde';
 export const BACKUP_VERSION = 1;
@@ -271,7 +271,7 @@ function gamesPlan(local, backup, mode) {
   let soirees = local.soirees || {};
   if (backup.settings.soirees && Object.keys(backup.settings.soirees).length) {
     soirees = mergeSoirees(soirees, backup.settings.soirees);
-    if (countAll(soirees) !== countAll(local.soirees || {})) ops.push({ store: 'settings', key: 'soirees', put: soirees });
+    if (Object.keys(soirees).length !== Object.keys(local.soirees || {}).length) ops.push({ store: 'settings', key: 'soirees', put: soirees });
   }
   return {
     ops,

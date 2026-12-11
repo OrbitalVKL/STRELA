@@ -3262,11 +3262,13 @@ ol.rules li { margin: 0 0 4px; }
 .vrows li { display: grid; grid-template-columns: auto minmax(0, 1fr) 40px 40px 60px 28px; align-items: center; gap: 6px; min-height: 76px; padding: 8px 0; border-bottom: var(--rule); }
 .vrows .col { min-width: 0; display: grid; gap: 3px; }
 .vrows .nm { font-size: 16px; font-weight: 800; text-transform: uppercase; }
-.vrows .last { font-size: 10.5px; color: var(--dim); letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrows .last { font-size: 10.5px; color: var(--dim); letter-spacing: 0.02em; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
 .vrows .mv { height: 48px; border: var(--rule); display: grid; place-items: center; }
 .vrows .mv:disabled { color: var(--faint); }
 .vrows .mv.add { height: 56px; display: flex; justify-content: center; align-items: center; gap: 2px; border: 0; background: var(--inv-bg); color: var(--inv-fg); font-size: 20px; font-weight: 800; }
 .vrows .mv.add svg { width: 18px; height: 18px; }
+.vrows .mv.add.pint { flex-direction: column; gap: 2px; line-height: 1; }
+.vrows .mv.add small { font-size: 8.5px; font-weight: 700; letter-spacing: 0.1em; }
 .vrows .mv.out { width: 28px; height: 36px; border: 0; color: var(--dim); }
 .vrows .num { display: grid; justify-items: center; line-height: 1; }
 .vrows .num b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }

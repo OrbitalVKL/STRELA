@@ -79,11 +79,11 @@ test('ajout, retrait du dernier verre d\'un joueur, retrait précis', () => {
   assert.deepEqual(SD.tallyOf(SD.entriesOf(reg, 's'), 'B'), { units: 2, glasses: 0, pints: 1, liters: 0.5 });
 });
 
-test('fusion : union par soirée sans doublon (joueur + instant), doublons internes conservés', () => {
+test('fusion : seules les soirées absentes du registre local sont reprises (une soirée présente garde son registre)', () => {
   const a = { s: { drinks: [{ p: 'A', t: 1 }, { p: 'A', t: 2 }] } };
   const b = { s: { drinks: [{ p: 'A', t: 2 }, { p: 'B', t: 3 }] }, z: { drinks: [{ p: 'C', t: 9 }] } };
   const m = SD.mergeSoirees(a, b);
-  assert.deepEqual(m.s.drinks.map(e => `${e.p}${e.t}`), ['A1', 'A2', 'B3']);
+  assert.deepEqual(m.s.drinks.map(e => `${e.p}${e.t}`), ['A1', 'A2']);
   assert.equal(m.z.drinks.length, 1);
   assert.deepEqual(SD.mergeSoirees(m, b), m, 'idempotente');
   assert.equal(SD.mergeSoirees(a, b) !== a, true);
@@ -153,9 +153,13 @@ test('sauvegarde : export, relecture, REMPLACER TOUT et FUSIONNER du registre', 
   assert.deepEqual(repOld.state.soirees, {}, 'sans registre dans la sauvegarde : vidé, la migration le reconstruit');
   assert.ok(repOld.ops.some(o => o.store === 'settings' && o.del === 'soirees'));
   const mer = importPlan(local, parsed, 'merge');
-  assert.deepEqual(mer.state.soirees.s.drinks.map(e => `${e.p}${e.t}`), ['A1', 'A2'], 'FUSIONNER : union sans doublon');
+  assert.deepEqual(mer.state.soirees.s.drinks.map(e => `${e.p}${e.t}`), ['A1'], 'FUSIONNER : une soirée déjà présente garde son registre local');
   assert.equal(mer.state.soirees.k.drinks.length, 1, 'le reste est gardé');
-  assert.ok(mer.ops.some(o => o.key === 'soirees'));
-  const mer2 = importPlan({ ...local, soirees: mer.state.soirees }, parsed, 'merge');
-  assert.ok(!mer2.ops.some(o => o.key === 'soirees'), 'deuxième fusion : rien à écrire');
+  assert.ok(!mer.ops.some(o => o.key === 'soirees'), 'rien à écrire');
+  const local2 = { ...local, soirees: { k: local.soirees.k } };
+  const mer2 = importPlan(local2, parsed, 'merge');
+  assert.deepEqual(mer2.state.soirees.s.drinks.map(e => `${e.p}${e.t}`), ['A1', 'A2'], 'une soirée absente ici est reprise');
+  assert.ok(mer2.ops.some(o => o.key === 'soirees'));
+  const mer3 = importPlan({ ...local2, soirees: mer2.state.soirees }, parsed, 'merge');
+  assert.ok(!mer3.ops.some(o => o.key === 'soirees'), 'deuxième fusion : rien à écrire');
 });

@@ -116,10 +116,11 @@ export function addMissing(reg, sid, entries) {
   return withList(reg, sid, byTime([...entriesOf(reg, sid), ...add]));
 }
 
-/** Fusion de deux registres : union par soirée, sans doublon (clé joueur + instant). */
+/** Fusion de deux registres (FUSIONNER) : seules les soirées absentes du registre local sont reprises ; une soirée déjà
+ *  présente garde son registre local (sinon un verre retiré ici après l'export reviendrait). */
 export function mergeSoirees(a, b) {
-  let out = { ...(a || {}) };
-  for (const [sid, v] of Object.entries(b || {})) out = addMissing(out, sid, v.drinks);
+  const out = { ...(a || {}) };
+  for (const [sid, v] of Object.entries(b || {})) if (!hasSoiree(out, sid)) out[sid] = { drinks: v.drinks.map(cleanEntry).filter(Boolean) };
   return out;
 }
 
@@ -129,6 +130,31 @@ export function rewireDrinks(reg, from, to) {
   const out = {};
   for (const [sid, v] of Object.entries(reg || {})) {
     out[sid] = v.drinks.some(e => e.p === from) ? (any = true, { drinks: v.drinks.map(e => (e.p === from ? { ...e, p: to } : e)) }) : v;
+  }
+  return any ? out : (reg || {});
+}
+
+/** Les verres de `p` : leur place dans le registre ({ sid, t, g? }), pour pouvoir défaire un rattachement. */
+export function drinkKeys(reg, p) {
+  const out = [];
+  for (const [sid, v] of Object.entries(reg || {})) for (const e of v.drinks) if (e.p === p) out.push({ sid, t: e.t, ...(e.g ? { g: e.g } : {}) });
+  return out;
+}
+
+/** Défait `rewireDrinks` : les verres désignés par `keys` (drinkKeys d'avant) et portés par `to` repassent à `from`. */
+export function unrewireDrinks(reg, to, from, keys) {
+  if (!keys || !keys.length) return reg || {};
+  const left = keys.map(k => ({ ...k }));
+  let any = false;
+  const out = {};
+  for (const [sid, v] of Object.entries(reg || {})) {
+    out[sid] = { drinks: v.drinks.map(e => {
+      if (e.p !== to) return e;
+      const i = left.findIndex(k => k.sid === sid && k.t === e.t && (k.g || null) === (e.g || null));
+      if (i < 0) return e;
+      left.splice(i, 1); any = true;
+      return { ...e, p: from };
+    }) };
   }
   return any ? out : (reg || {});
 }
