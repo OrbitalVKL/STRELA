@@ -289,7 +289,7 @@ export function soireeModel(games, name = id => id, ckGames = [], opts = {}) {
   if (top) trophy('best', label('bestVisit'), top.id, String(top.v.scored), `partie ${gameNo(top.g)}`);
   if (low) trophy('worst', label('worstVisit'), low.id, `${low.v.scored} point${low.v.scored > 1 ? 's' : ''}`, `partie ${gameNo(low.g)}`);
   const maxOf = key => rows.reduce((a, x) => (x[key] !== null && (!a || x[key] > a[key]) ? x : a), null);
-  const bu = maxOf('busts'); if (bu && bu.busts) trophy('busts', 'Roi du bust', bu.id, `${bu.busts} bust`);
+  const bu = maxOf('busts'); if (bu && bu.busts) trophy('busts', 'Le plus de busts', bu.id, `${bu.busts} bust`);
   if (thirsty) trophy('drinks', 'Le plus assoiffé', thirsty.id, drinksText(thirsty.tally), litersText(thirsty.tally.liters));
   const df = rows.filter(r => r.defisOk).sort((a, b) => b.defisOk - a.defisOk || a.defisKo - b.defisKo)[0];
   if (df) trophy('defis', 'Roi des défis', df.id, `${df.defisOk} réussi${df.defisOk > 1 ? 's' : ''}`, df.defisKo ? `${df.defisKo} raté${df.defisKo > 1 ? 's' : ''}` : '');

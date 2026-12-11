@@ -6,16 +6,16 @@
 //   il s'ouvre depuis le bloc Classement de Stats › Parties.
 // Tout est recalculé depuis les fléchettes (engine/stats.js).
 import { modeBand } from '../modeband.js';
-import { store, playerById, allGames, allCkGames, profilePlayer } from '../store.js';
+import { store, playerById, allGames, allCkGames, profilePlayer, soireeDrinkEntries } from '../store.js';
 import { esc, ico, topBar, avg, pct, int, plural, when, OUT_SHORT } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
 import { playerStats, inPeriod, gameState } from '../../engine/stats.js';
-import { drinkTally, averageByDrinks } from '../../engine/alcohol.js';
+import { drinkTally, averageByDrinks, formByDrinks } from '../../engine/alcohol.js';
 import { refresh, backFrom } from '../nav.js';
 import { label, shortLabel, defOf } from '../../engine/glossary.js';
 import { board, countOf, currentPeriod, pickedBoard } from './stats.js';
 import { gameDefis } from '../../engine/defis.js';
-import { cricketPlayerStats } from '../../engine/cricket.js';
+import { cricketPlayerStats, computeCricket } from '../../engine/cricket.js';
 import { onesOf } from '../../engine/soiree.js';
 import { summaryLine } from '../../engine/evolution.js';
 import { trend } from '../../engine/trends.js';
@@ -240,10 +240,35 @@ export function drinksLevelsLine(lv) {
   }
   return parts.length ? `<p class="note">${parts.join(' ; ')}.</p>` : '';
 }
+/**
+ * 0.36.0 : la moyenne au fil des verres, avec la même règle de place que le bilan de la soirée : pour une partie rangée dans une soirée qui
+ * a un registre des verres (`settings.soirees`), les verres sont lus dans ce registre (hors partie compris, `drinksAtVisit`) ; une partie
+ * sans soirée ni registre garde l'ancien calcul (`g.drinks`, `drinksBefore`).
+ */
+export function drinksLevels(games, pid) {
+  const legacy = [], groups = new Map();
+  for (const g of games) {
+    if (!g.config.players.includes(pid)) continue;
+    if (g.soiree && store.soirees && store.soirees[g.soiree]) { if (!groups.has(g.soiree)) groups.set(g.soiree, []); groups.get(g.soiree).push(g); } else legacy.push(g);
+  }
+  const lv = averageByDrinks(legacy.map(g => ({ state: gameState(g), game: g })), pid);
+  if (!groups.size) return lv;
+  const ckState = g => { try { return computeCricket(g.config, g.darts); } catch (e) { return null; } };
+  const levels = lv.levels.map(L => ({ ...L }));
+  for (const [sid, mine] of groups) {
+    const all = [...allGames().filter(g => g.soiree === sid).map(g => ({ game: g, state: gameState(g) })), ...allCkGames().filter(g => g.soiree === sid).map(g => ({ game: g, state: ckState(g) }))];
+    const f = formByDrinks(soireeDrinkEntries(sid), all, pid, new Set(mine.map(g => g.id)));
+    f.levels.forEach((L, k) => { levels[k].darts += L.darts; levels[k].points += L.points; levels[k].visits += L.visits; });
+  }
+  for (const L of levels) L.average = L.darts ? (L.points / L.darts) * 3 : null;
+  const ok = levels.filter(L => L.darts >= 9);
+  return { levels, best: ok.length > 1 ? ok.reduce((a, L) => (L.average > a.average ? L : a)).level : null, sober: levels[0].darts >= 9 ? levels[0].average : null };
+}
 export function drinksBlock(games, pid) {
   const mine = games.filter(g => g.config.players.includes(pid));
-  if (!mine.some(g => (g.drinks && g.drinks[pid] && g.drinks[pid].length) || (g.drinksBefore && g.drinksBefore[pid]))) return '';
-  const lv = averageByDrinks(mine.map(g => ({ state: gameState(g), game: g })), pid);
+  const inRegistry = g => !!(g.soiree && store.soirees && store.soirees[g.soiree] && [...soireeDrinkEntries(g.soiree)].some(e => e.p === pid));
+  if (!mine.some(g => (g.drinks && g.drinks[pid] && g.drinks[pid].length) || (g.drinksBefore && g.drinksBefore[pid]) || inRegistry(g))) return '';
+  const lv = drinksLevels(mine, pid);
   return `${sec('Au fil des verres', 'verres')}
     ${infoBox('verres', 'Moyenne sur 3 fléchettes selon le nombre de verres déjà bus au moment de lancer (ceux de la soirée avant la partie compris ; une pinte compte pour 2). À droite : l\'écart avec la moyenne à jeun (ou le nombre de volées s\'il y en a trop peu). En gras : le niveau où il joue le mieux (9 fléchettes au moins).')}
     ${drinksLevelsHtml(lv)}${drinksLevelsLine(lv)}`;

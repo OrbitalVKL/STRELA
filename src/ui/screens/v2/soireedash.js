@@ -14,7 +14,7 @@ import { formOfEvening } from '../../../engine/evolution.js';
 import { store, playerById, soireeDrinkEntries, cumulativeDrinksFix, applyCumulativeFix, undoCumulativeFix, cumulativeFixed, tourneeDrinks, applyTourneeFix, undoTourneeFix, tourneeFixed } from '../../store.js';
 import { detailFold, openFold, closeFolds } from '../../statsui.js';
 import { statsHref } from '../statsblocks.js';
-import { litersText, drinksText, atLevelText, DRINK_LEVELS } from '../../../engine/alcohol.js';
+import { litersText, drinksText, atLevelText, formText, formReadable, DRINK_LEVELS } from '../../../engine/alcohol.js';
 import { loserSvg } from '../../loserart.js';
 import { FUN } from '../../../engine/fun.js';
 import { drinkPair } from '../../drinks.js';
@@ -201,27 +201,19 @@ export function soireeDashScreen(sid) {
   const maxH = Math.max(1, ...m.drinkByHour.map(x => x.units));
   const byHour = m.drinkByHour.length ? `<div class="sec">Au fil de la soirée</div><ol class="hbars" aria-label="Verres par heure">${m.drinkByHour.map(x => `<li><span class="bw"><i style="height:${Math.round(100 * x.units / maxH)}%"></i></span><b>${x.units}</b><small>${x.h} H</small></li>`).join('')}</ol>` : '';
   // 0.36.0 : la forme selon les verres (registre de la soirée) : le verre de la forme, puis par joueur le niveau au top et ses barres.
-  const anyDrinks = m.drinks > 0;
+  const anyDrinks = m.drinks > 0 && m.rows.some(r => formReadable(m.levels[r.id])); // rien de classable (ni X01 ni Cricket) : pas de section
   const bars = f => {
     const vals = f.levels.map(L => (L.darts >= 9 ? L.average : null)), ok = vals.filter(a => a !== null);
     const mx = Math.max(...ok), mn = Math.min(...ok);
     return `<div class="lo-bars" role="img" aria-label="Moyenne selon les verres déjà bus">${vals.map((a, k) => `<div${k === f.best ? ' class="lo-top"' : ''}>${a === null
       ? '<u>—</u><span class="bw"></span>' : `<u>${avg(a)}</u><span class="bw"><i style="height:${mx === mn ? 100 : Math.round(10 + 90 * (a - mn) / (mx - mn))}%"></i></span>`}<em>${k === DRINK_LEVELS - 1 ? `${k}+` : k}</em></div>`).join('')}</div>`;
   };
-  const formLine = f => {
-    let t = `${avg(f.levels[f.best].average)} de moyenne${f.gain !== null && f.best > 0 ? `, +${avg(f.gain)} sur l'à-jeun` : ''}`;
-    if (f.best === 0) {
-      const last = [...f.levels].reverse().find(L => L.level > 0 && L.darts >= 9);
-      if (last) t += ` ; −${avg(f.levels[0].average - last.average)} ${atLevelText(last.level)}`;
-    }
-    const c = f.cricket && f.cricket.best !== null ? f.cricket : null;
-    if (c) t += ` · Cricket : au top ${atLevelText(c.best)} (${avg(c.levels[c.best].mpr)} marque / volée)`;
-    return t;
-  };
+  const dec2 = v => v.toFixed(2).replace('.', ',');
+  const formLine = f => formText(f, avg, dec2);
   const fv = m.formVerdict;
   const lvBody = anyDrinks ? `${fv ? `<div class="lo-verdict">${loserSvg('verre')}<div><small>LE VERRE DE LA FORME</small><b>${esc(atLevelText(fv.level).replace(/^au /, 'LE ').toUpperCase())}</b><span>${esc(fv.text)}</span></div></div>` : ''}
     ${m.rows.map(r => { const f = m.levels[r.id]; return `<div class="lo-fm"><a class="l1" ${statsHref(r.id)}>${avatarHtml(playerById(r.id), 24)}<span class="nm ell">${esc(r.name)}</span>${f.best !== null ? `<span class="tg">AU TOP ${esc(atLevelText(f.best).toUpperCase())}</span>` : ''}</a>
-      ${f.best !== null ? `${bars(f)}<p class="l2">${esc(formLine(f))}</p>` : '<p class="l2">Pas assez de fléchettes pour le dire (9 au moins par niveau).</p>'}</div>`; }).join('')}` : '';
+      ${formReadable(f) ? `${f.best !== null ? bars(f) : ''}<p class="l2">${esc(formLine(f))}</p>` : '<p class="l2">Pas assez de fléchettes pour le dire (9 au moins par niveau).</p>'}</div>`; }).join('')}` : '';
   const lvSum = fv ? `au top : ${atLevelText(fv.level).replace(/^au /, 'le ')}` : 'moyenne selon les verres déjà bus';
   // 0.36.0 : le palmarès des loosers (grand looser, une carte avec visuel par catégorie).
   const lo = soireeMoments([...games, ...ck, ...party], m, { name: id => playerById(id).name, drinks: regDrinks }).loosers;
@@ -283,7 +275,7 @@ export async function reportPages(sid) {
   const { m, moments } = modelWithMoments(sid);
   if (!m.games) return null;
   await sheetFonts();
-  const who = await faces(m.rows.map(r => r.id));
+  const who = await faces([...new Set([...m.rows.map(r => r.id), ...m.drinkRows.map(r => r.id)])]);
   return { m, pages: drawSoireeReport(m, who, undefined, { moments }) };
 }
 
@@ -329,7 +321,7 @@ export async function summaryCanvas(sid) {
   const { m, moments } = modelWithMoments(sid);
   if (!m.games) return null;
   await sheetFonts();
-  const who = await faces(m.rows.map(r => r.id));
+  const who = await faces([...new Set([...m.rows.map(r => r.id), ...m.drinkRows.map(r => r.id)])]);
   return { m, c: drawSoireeSummary(m, who, { moments }) };
 }
 

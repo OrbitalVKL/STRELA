@@ -58,13 +58,19 @@ Fichiers :
 Choix faits (écarts ou précisions) :
 - Verdict : règle de la spécification suivie à la lettre (niveau où le plus de joueurs sont au top, ex æquo : le plus entouré à un verre près, puis le plus haut — réglé par l'intégrateur pour retrouver la maquette). La phrase ajoute la
   plage « entre le 2e et le 3e verre » quand des joueurs sont au top à un niveau d'écart du verre de la forme, et « X joue mieux à jeun » pour
-  ceux qui sont au top à jeun hors de cette plage. Sur l'exemple de la maquette (tous à égalité), la règle donnerait donc l'à-jeun, pas le 2e verre.
+  ceux qui sont au top à jeun hors de cette plage.
 - Place d'un verre : un verre de la partie compte pour les volées dont le nombre de fléchettes déjà jouées est ≥ `at` ; sans `at`, il compte à partir
   de la partie suivante ; un verre sans partie compte pour les parties qui commencent après lui. Sans registre (soirée jamais migrée), l'ancien
   calcul (`g.drinks` + `drinksBefore`) sert, et le Cricket n'a pas de forme.
 - Grand looser : ex æquo = tous les noms dans l'ordre du classement, détail « ex æquo à N moqueries » ; « et pourtant roi de la soirée » seulement
   s'il est seul et premier du classement avec au moins une victoire.
 - Les cartes du palmarès ne sont pas cliquables (la maquette parlait d'ouvrir la partie et la volée : pas dans la spécification).
-- Feuille 2 : au-delà de ce que la page peut porter, la forme passe en lignes compactes (sans barres, 13 px par joueur) ; avec 8 joueurs et toutes les
-  rubriques remplies, la page était déjà à la limite avant ce bloc (vérifié sur une maquette de 8 joueurs : léger dépassement du bas du tableau des défis).
+- Feuille 2 : la hauteur du bloc forme est budgétée exactement (`formHeight`) : barres, sinon lignes compactes (13 px par joueur), sinon le verdict
+  seul (cadre, puis une ligne) ; la hauteur de ligne des tableaux ne passe jamais sous 13 px. Test : 8 joueurs, tous les jeux, rien sous le pied de page.
+- Une soirée sans registre des verres (jamais migrée) n'a pas d'écart à l'à-jeun ni de forme au Cricket : seule la moyenne par niveau (ancien calcul).
+- Forme au Cricket seule : « Cricket : au top … (1,42 marque / volée) » s'affiche même sans « au top » en X01 ; « Pas assez de fléchettes » seulement si les
+  deux sont nuls ; la section est cachée si personne n'est classable. La phrase (écart à l'à-jeun, « −x au ne verre » pour qui est au top à jeun) est la
+  même au tableau de bord et dans le rapport (`formText`, alcohol.js).
+- Stats › « Au fil des verres » (`drinksLevels`, statsblocks.js) lit le registre de la soirée quand la partie en a une : mêmes chiffres que le bilan.
+- Le trophée « Roi du bust » devient « Le plus de busts » (la carte ROI DU BUST du palmarès compte les moments de bust, pas le total).
 - La classe `pk` des barres entrait en collision avec les cases de chiffres existantes : `lo-top`.

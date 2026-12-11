@@ -14,7 +14,7 @@
 // { name, color, initials, img }.
 import { PAGE_W, PAGE_H } from './sheet.js';
 import { mix } from './theme.js';
-import { litersText, drinksText, atLevelText, DRINK_LEVELS } from '../engine/alcohol.js';
+import { litersText, drinksText, atLevelText, formText, formReadable, DRINK_LEVELS } from '../engine/alcohol.js';
 import { drawLoserArt } from './loserart.js';
 import { label } from '../engine/glossary.js';
 import { soireeMoments } from '../engine/moments.js';
@@ -270,7 +270,7 @@ function trophyList(m, who, ex) {
   }
   const bu = T0('busts');
   if (bu) { const bs = ex.games.flatMap(g => g.moments).filter(mo => mo.kind === 'bust' && mo.player === bu.id).sort((a, b) => b.remaining - a.remaining)[0];
-    add('Roi du bust', bu.id, bu.value.replace(' bust', ''), bs ? `dont ${bs.darts.map(oneDart).join(' puis ')} sur ${bs.remaining}` : '', true); }
+    add('Le plus de busts', bu.id, bu.value.replace(' bust', ''), bs ? `dont ${bs.darts.map(oneDart).join(' puis ')} sur ${bs.remaining}` : '', true); }
   return out;
 }
 
@@ -328,15 +328,23 @@ function pageParJeu(x, m, who, ex) {
     cols: [{ t: 'V / P', k: 'won', fmt: v => vw(v.won, v.played), w: 0.9 }, { t: 'EXERCICE · PLACE (SCORE)', k: 'list', left: true, w: 4 }] });
   const drinkRows = m.drinkRows.filter(r => r.units > 0);
   const defis = m.rows.filter(r => r.defisOk + r.defisKo);
-  const lineN = blocks.reduce((n, b) => n + b.rows.length, 0) + drinkRows.length + (m.drinkRows.length > drinkRows.length ? 1 : 0) + defis.length;
-  // 0.36.0 : « la forme selon les verres » sous les verres (seulement si on a bu) : titre + verdict, puis une rangée par joueur.
-  const withForm = m.drinks > 0 && m.rows.length > 0;
-  const formFixed = withForm ? 22 + (m.formVerdict ? 56 : 0) : 0;
-  const fixed = blocks.length * 40 + 40 + 40 + 20 + formFixed;
-  const room = LH - 40 - 112 - fixed;
-  // Beaucoup de joueurs : la forme passe en lignes compactes (sans barres), jamais de débordement.
-  let fh = 40, rh = Math.max(13, Math.min(22, (room - (withForm ? m.rows.length * fh : 0)) / Math.max(1, lineN)));
-  if (withForm && rh <= 13) { fh = 13; rh = Math.max(10, Math.min(22, (room - m.rows.length * fh) / Math.max(1, lineN))); }
+  // 0.36.0 : « la forme selon les verres » sous les verres (seulement si on a bu et si quelqu'un est classable). Hauteurs exactes :
+  // chaque tableau = 49 + lignes, verres = 16 (+ 13 + lignes), défis = 16 (+ 13 + lignes) ; le bas de la feuille est à LH - 40.
+  const withForm = m.drinks > 0 && m.rows.some(r => formReadable(m.levels[r.id]));
+  const zeroLine = m.drinkRows.length > drinkRows.length ? 1 : 0;
+  const lineN = blocks.reduce((n, b) => n + b.rows.length, 0) + drinkRows.length + zeroLine + defis.length;
+  const fixedH = blocks.length * 49 + 16 + (drinkRows.length ? 13 : 0) + 20 + 16 + (defis.length ? 13 : 0);
+  const avail = LH - 40 - 112 - fixedH;
+  const rhOf = formH => (avail - formH) / Math.max(1, lineN);
+  // Le bloc forme, du plus complet au plus court : barres, lignes compactes, verdict seul (cadre), verdict seul (une ligne).
+  const modes = [{ mode: 'full', fh: 40 }, { mode: 'compact', fh: 13 }, { mode: 'verdict', fh: 0 }, { mode: 'line', fh: 0 }];
+  const heightOf = md => formHeight(m, md.mode, md.fh);
+  let form = null, rh = 22;
+  if (withForm) {
+    form = modes.find(md => rhOf(heightOf(md)) >= 13 && (md.mode === 'full' || md.mode === 'compact' || m.formVerdict)) || modes[modes.length - 1];
+    if (!m.formVerdict && form.mode === 'line') form = { mode: 'none', fh: 0 };
+    rh = Math.max(13, Math.min(22, rhOf(form.mode === 'none' ? 0 : heightOf(form))));
+  } else rh = Math.max(13, Math.min(22, rhOf(0)));
   let y = 112;
   for (const b of blocks) {
     h2n(x, b.title, `· ${b.note}`, MX, y + 8);
@@ -353,19 +361,36 @@ function pageParJeu(x, m, who, ex) {
     if (zero.length) { T(x, `${zero.join(', ')} : 0`, MX + 6, y + rh / 2 + 3.5, { px: 8.5, color: MUT, max: LW - 2 * MX - 12 }); y += rh; }
   }
   y += 20;
-  if (withForm) y = formBlock(x, m, who, y, fh);
+  if (withForm && form.mode !== 'none') y = formBlock(x, m, who, y, form);
   // Défis
   h2n(x, 'DÉFIS', m.totals.defis ? `· ${m.totals.defisOk} réussis sur ${m.totals.defis}` : '· aucun défi ce soir', MX, y + 8);
   if (defis.length) table(x, who, y + 16, [{ t: 'RÉUSSIS', k: 'ok', dir: 1, w: 1 }, { t: 'RATÉS', k: 'ko', w: 1 }], defis.map(r => ({ id: r.id, ok: r.defisOk, ko: r.defisKo })).sort((a, b) => b.ok - a.ok || a.ko - b.ko), rh);
   footer(x, m, 2);
 }
 
-/** 0.36.0 : la forme selon les verres (feuille 2) : le verre de la forme, puis par joueur les barres de moyenne X01 par niveau de verres. */
-function formBlock(x, m, who, y0, fh) {
+/** Hauteur d'une rangée de la forme : les barres seulement pour qui a un niveau au top en X01 ; sinon une ligne de texte. */
+const formRowH = (f, mode, fh) => (mode === 'compact' ? fh : (f && f.best !== null ? fh : Math.min(fh, 22)));
+/** Hauteur exacte du bloc forme selon son mode (full, compact, verdict, line). */
+function formHeight(m, mode, fh) {
+  const v = m.formVerdict ? 56 : 0;
+  if (mode === 'verdict') return 18 + 56 + 8;
+  if (mode === 'line') return 18 + 12 + 8;
+  return 18 + v + m.rows.reduce((n, r) => n + formRowH(m.levels[r.id], mode, fh), 0) + 8;
+}
+
+/**
+ * 0.36.0 : la forme selon les verres (feuille 2) : le verre de la forme, puis par joueur les barres de moyenne X01 par niveau de verres.
+ *   form : { mode, fh } choisi par pageParJeu d'après la place (formHeight) : jamais d'avatars minuscules, au pire le verdict seul.
+ */
+function formBlock(x, m, who, y0, { mode, fh }) {
   const W = LW - 2 * MX, nm = DRINK_LEVELS;
   h2n(x, 'LA FORME SELON LES VERRES', '· moyenne X01 selon les verres déjà bus', MX, y0 + 8);
   let y = y0 + 18;
   const v = m.formVerdict;
+  if (mode === 'line') {
+    T(x, `LE VERRE DE LA FORME : ${atLevelText(v.level).replace(/^au /, 'LE ').replace(/^à jeun$/, 'À JEUN').toUpperCase()} · ${v.text}`, MX, y + 8, { px: 7.5, w: 700, max: W });
+    return y + 12 + 8;
+  }
   if (v) {
     frame(x, MX, y, W, 46, INK);
     drawLoserArt(x, 'verre', MX + 12, y + 7, 50, 26, INK, FONT);
@@ -374,17 +399,20 @@ function formBlock(x, m, who, y0, fh) {
     T(x, v.text, MX + 76, y + 40, { px: 7.5, color: MUT, max: W - 90 });
     y += 56;
   }
+  if (mode === 'verdict') return y + 8;
   const NW = 132, BW = 160, TX = MX + NW + BW + 18, TW = LW - MX - TX;
+  const none = 'Pas assez de fléchettes pour le dire (9 au moins par niveau)';
+  const fmt2 = n => dec(n, 2);
   m.rows.forEach(r => {
-    const f = m.levels[r.id], p = who(r.id);
-    if (fh < 30) { // ligne compacte : joueur, niveau au top, phrase
+    const f = m.levels[r.id], p = who(r.id), rowH = formRowH(f, mode, fh), line = f ? formText(f, dec, fmt2) : null;
+    if (mode === 'compact') { // ligne compacte : joueur, niveau au top, phrase
       face(x, p, MX, y + 1, 11);
       T(x, p.name.toUpperCase(), MX + 16, y + 9.5, { px: 8, w: 700, max: NW - 18 });
-      if (f && f.best !== null) {
-        const w1 = T(x, `AU TOP ${atLevelText(f.best).toUpperCase()}`, MX + NW, y + 9.5, { px: 7.5, w: 800, max: 130 });
-        T(x, `${dec(f.levels[f.best].average)} de moyenne${f.gain !== null && f.best > 0 ? `, +${dec(f.gain)} sur l'à-jeun` : ''}`, MX + NW + w1 + 8, y + 9.5, { px: 7, color: MUT, max: W - NW - w1 - 10 });
-      } else T(x, 'Pas assez de fléchettes pour le dire (9 au moins par niveau)', MX + NW, y + 9.5, { px: 7, color: MUT, max: W - NW });
-      y += fh;
+      if (line) {
+        const w1 = f.best !== null ? T(x, `AU TOP ${atLevelText(f.best).toUpperCase()}`, MX + NW, y + 9.5, { px: 7.5, w: 800, max: 130 }) : -8;
+        T(x, line, MX + NW + w1 + 8, y + 9.5, { px: 7, color: MUT, max: W - NW - w1 - 10 });
+      } else T(x, none, MX + NW, y + 9.5, { px: 7, color: MUT, max: W - NW });
+      y += rowH;
       hline(x, MX, LW - MX, y - 2, RULE, 0.4);
       return;
     }
@@ -404,15 +432,11 @@ function formBlock(x, m, who, y0, fh) {
         T(x, k === nm - 1 ? `${k}+` : String(k), X + bw / 2, base + 8, { px: 6.5, w: k === f.best ? 800 : 400, color: k === f.best ? INK : MUT, align: 'center' });
       });
       T(x, `AU TOP ${atLevelText(f.best).toUpperCase()}`, TX, y + 12, { px: 8, w: 800, ls: 0.4, max: TW });
-      const g = f.gain;
-      let line = `${dec(f.levels[f.best].average)} de moyenne${g !== null && f.best > 0 ? `, +${dec(g)} sur l'à-jeun` : ''}`;
-      const c = f.cricket && f.cricket.best !== null ? f.cricket : null;
-      if (c) line += ` · Cricket : au top ${atLevelText(c.best)} (${dec(c.levels[c.best].mpr, 2)} marque / volée)`;
       wrap(x, line, TW, 7, Math.max(1, Math.floor((fh - 16) / 8.5))).forEach((ln, i) => T(x, ln, TX, y + 22 + i * 8.5, { px: 7, color: MUT }));
     } else {
-      T(x, 'Pas assez de fléchettes pour le dire (9 au moins par niveau)', MX + NW, y + Math.min(fh, 22) / 2 + 3, { px: 7.5, color: MUT, max: W - NW });
+      T(x, line || none, MX + NW, y + rowH / 2 + 3, { px: 7.5, color: MUT, max: W - NW });
     }
-    y += f && f.best !== null ? fh : Math.min(fh, 22);
+    y += rowH;
     hline(x, MX, LW - MX, y - 2, RULE, 0.4);
   });
   return y + 8;
@@ -530,7 +554,7 @@ function loosersBlock(x, lo, who, pTop, gh, bh) {
     drawLoserArt(x, 'grand', MX + 12, y + 6, 58, gh - 12, ON_RED, FONT);
     T(x, 'LE GRAND LOOSER DE LA SOIRÉE', MX + 84, y + 13, { px: 7, w: 700, color: ON_RED, ls: 1 });
     T(x, g.names.join(', ').toUpperCase(), MX + 84, y + 28, { px: 14, w: 800, color: ON_RED, ls: 1.2, max: W - 84 - 60 });
-    T(x, `${plural(g.count, 'moquerie', 'moqueries')}${g.detail ? ` : ${g.detail}` : ''}`, MX + 84, y + 39, { px: 7.5, color: ON_RED, max: W - 84 - 60 });
+    T(x, g.ids.length > 1 ? g.detail : `${plural(g.count, 'moquerie', 'moqueries')}${g.detail ? ` : ${g.detail}` : ''}`, MX + 84, y + 39, { px: 7.5, color: ON_RED, max: W - 84 - 60 });
     T(x, g.count, MX + W - 16, y + 31, { px: 26, w: 800, color: ON_RED, align: 'right' });
   } else {
     frame(x, MX, y, W, gh, RULE);

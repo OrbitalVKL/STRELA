@@ -9,7 +9,7 @@ const circle = (cx, cy, r) => `M${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}A
 
 export const LOSER_ART = Object.freeze({
   // la moto renversée dans le fossé
-  moto: { vb: [160, 14, 92, 56], items: [
+  moto: { vb: [142, 20, 128, 56], items: [
     { d: 'M150 40H168L184 66H226L240 40H262' }, { d: 'M176 54L180 50M232 52L236 48M214 66V60M196 66V61' },
     { d: 'M-14 0A7 7 0 1 0 -13.99 0M16 0A7 7 0 1 0 16.01 0', tf: { t: [204, 40], r: 165 } },
     { d: 'M-14 0L-4 -9H10L16 0M-4 -9L2 0H10M10 -9L13 -16H17', tf: { t: [204, 40], r: 165 } },

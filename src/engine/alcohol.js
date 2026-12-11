@@ -224,13 +224,13 @@ const MIN_DARTS = 9;
  *   moins, sinon null), sober (moyenne à jeun si elle compte), gain (meilleure moyenne − à jeun), cricket: { levels (marks, mpr),
  *   best } }.
  */
-export function formByDrinks(entries, games, playerId) {
+export function formByDrinks(entries, games, playerId, only = null) {
   const mine = entries.filter(e => e.p === playerId);
   const starts = new Map(games.map(({ game }) => [game.id, game.startedAt]));
   const x = emptyLevels(), c = emptyLevels();
   for (const { state, game } of games) {
     const p = game.config.players.indexOf(playerId);
-    if (p < 0 || !state) continue;
+    if (p < 0 || !state || (only && !only.has(game.id))) continue; // `only` : les parties à compter (les autres ne servent qu'à dater les verres)
     const cricket = game.config.game === 'cricket';
     let pos = 0;
     for (const v of state.visits) {
@@ -286,4 +286,27 @@ export function formVerdict(forms, ids, names = {}) {
   const apart = level > 0 ? tops.filter(t => t.k === 0 && !near.includes(t)).map(t => t.id) : [];
   if (apart.length) text += ` ; ${apart.map(id => names[id] || id).join(', ')} ${apart.length > 1 ? 'jouent' : 'joue'} mieux à jeun`;
   return { level, count: exact, total, near: near.length, from, to, text, apart };
+}
+
+/** La forme d'un joueur est-elle lisible (X01 ou Cricket au top) ? */
+export const formReadable = f => !!f && (f.best !== null || !!(f.cricket && f.cricket.best !== null));
+
+/**
+ * 0.36.0 : la phrase de la forme d'un joueur, la même au tableau de bord et dans le rapport.
+ *   « 62,4 de moyenne, +8,1 sur l'à-jeun · Cricket : au top au 2e verre (1,42 marque / volée) » ; au top à jeun : « … ; −3,2 au 3e verre ».
+ *   fmt1 : moyenne X01 (1 décimale), fmt2 : marques par volée du Cricket (2 décimales). Renvoie null si rien n'est lisible.
+ */
+export function formText(f, fmt1, fmt2) {
+  const parts = [];
+  if (f.best !== null) {
+    let t = `${fmt1(f.levels[f.best].average)} de moyenne${f.gain !== null && f.best > 0 ? `, +${fmt1(f.gain)} sur l'à-jeun` : ''}`;
+    if (f.best === 0) {
+      const last = [...f.levels].reverse().find(L => L.level > 0 && L.darts >= MIN_DARTS);
+      if (last) t += ` ; −${fmt1(f.levels[0].average - last.average)} ${atLevelText(last.level)}`;
+    }
+    parts.push(t);
+  }
+  const c = f.cricket && f.cricket.best !== null ? f.cricket : null;
+  if (c) parts.push(`Cricket : au top ${atLevelText(c.best)} (${fmt2(c.levels[c.best].mpr)} marque / volée)`);
+  return parts.length ? parts.join(' · ') : null;
 }

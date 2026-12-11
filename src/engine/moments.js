@@ -140,8 +140,8 @@ function loosersOf(games, palmares, mockeries, m, name) {
     const moms = all.filter(mo => mo.kind === kind);
     let fact = '';
     if (kind === 'moto') { const ns = [...new Set(moms.map(mo => mo.n))]; fact = `${ns.length > 1 ? 'parties' : 'partie'} ${ns.join(', ')}`; }
-    else if (kind === 'uns') fact = `${moms[0].name} : ${moms[0].values.join(' · ')} = ${moms[0].total} points`;
-    else if (kind === 'bust') { const b = [...moms].sort((a, c) => c.remaining - a.remaining)[0]; fact = `le plus beau : ${b.darts.join(' puis ')} sur ${b.remaining}`; }
+    else if (kind === 'uns') { const u = moms.filter(mo => ids.includes(mo.player)).sort((a, c) => a.total - c.total)[0]; fact = `${u.name} : ${u.values.join(' · ')} = ${u.total} points`; }
+    else if (kind === 'bust') { const b = [...moms].sort((a, c) => c.remaining - a.remaining)[0]; fact = `le plus beau : ${b.darts.map(d => d.replace(/^S/, '')).join(' puis ')} sur un reste de ${b.remaining}`; }
     else if (kind === 'serie') fact = `${Math.max(...moms.map(mo => mo.value))} volées de suite sous 20`;
     else if (kind === 'low') fact = 'hors fin de manche';
     else if (kind === 'zero') fact = moms.length > 1 ? `${moms.length} fois` : 'une fois';
@@ -157,7 +157,7 @@ function loosersOf(games, palmares, mockeries, m, name) {
       detail = Object.entries(palmares).map(([kind, p]) => [kind, p.byPlayer[ids[0]] || 0]).filter(([kind, n]) => n && KIND_WORDS[kind])
         .sort((a, b) => b[1] - a[1] || LOOSER_KINDS.findIndex(k => k[0] === a[0]) - LOOSER_KINDS.findIndex(k => k[0] === b[0]))
         .map(([kind, n]) => `${n} ${KIND_WORDS[kind][n > 1 ? 1 : 0]}`).join(', ');
-    } else detail = `ex æquo à ${count} moqueries`;
+    } else detail = `ex æquo à ${count} ${count > 1 ? 'moqueries' : 'moquerie'}`;
     const king = ids.length === 1 && rankIds[0] === ids[0] && !!(m.ranking[0] && m.ranking[0].won);
     if (king) detail += ' · et pourtant roi de la soirée';
     grand = { ids, names: ids.map(id => name(id)), count, detail, king };
