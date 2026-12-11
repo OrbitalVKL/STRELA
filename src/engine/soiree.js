@@ -9,7 +9,7 @@ import { isParty } from './party.js';
 import { EXERCISES } from './training.js';
 import { IDLE_MS } from './autoclose.js';
 import { standings, lastPlaces, rankAll, partyOutcome, killerPlayerStats, ciblePlayerStats } from './ranking.js';
-import { drinkTime, isPint, unitsOf, drinkTally, averageByDrinks, drinksText, litersText, addTally } from './alcohol.js';
+import { drinkTime, isPint, unitsOf, drinkTally, averageByDrinks, formByDrinks, formVerdict, drinksText, litersText, addTally } from './alcohol.js';
 import { gameDefis } from './defis.js';
 import { label } from './glossary.js';
 
@@ -282,6 +282,7 @@ export function soireeModel(games, name = id => id, ckGames = [], opts = {}) {
     return [id, Math.sqrt(v.reduce((s, x) => s + (x - mu) ** 2, 0) / v.length)];
   }));
   const gameNo = numOf;
+  const ckState = g => { try { return computeCricket(g.config, g.darts); } catch (e) { return null; } };
   const trophies = [];
   const trophy = (key, label, id, value, detail = '') => { if (id !== undefined && id !== null) trophies.push({ key, label, id, name: name(id), value, detail }); };
   if (rows[0] && rows[0].won) trophy('king', 'Roi de la soirée', rows[0].id, `${rows[0].won} victoire${rows[0].won > 1 ? 's' : ''}`);
@@ -305,6 +306,9 @@ export function soireeModel(games, name = id => id, ckGames = [], opts = {}) {
     const lo = Math.floor(Math.min(...allDrinks.map(d => d.t)) / H), hi = Math.floor(Math.max(...allDrinks.map(d => d.t)) / H);
     for (let b = lo; b <= hi; b++) drinkByHour.push({ at: b * H, h: new Date(b * H).getHours(), units: allDrinks.filter(d => Math.floor(d.t / H) === b).reduce((n, d) => n + d.u, 0) });
   }
+  const levels = Object.fromEntries(ids.map(id => [id, regEntries
+    ? formByDrinks(regEntries, [...gs.map(g => ({ state: gameState(g), game: g })), ...ck.map(g => ({ state: ckState(g), game: g }))], id)
+    : { ...averageByDrinks(gs.map(g => ({ state: gameState(g), game: g })), id), gain: null, cricket: { levels: [], best: null } }]));
   return { start: chrono.length ? chrono[0].startedAt : null, end: chrono.length ? chrono[chrono.length - 1].startedAt : null, games: chrono.length, ckGames: ck.length,
     counts: { x01: gs.length, cricket: ck.length, killer: kl.length, cible: ci.length }, gameList, drinkRows, drinkers: drinkRows.filter(r => r.units > 0).length, drinkByHour,
     drinks: drinkRows.reduce((n, r) => n + r.units, 0), rows, highlights: hl, list, defiList,
@@ -313,7 +317,8 @@ export function soireeModel(games, name = id => id, ckGames = [], opts = {}) {
     totals: { darts: rows.reduce((n, r) => n + r.darts, 0), max: rows.reduce((n, r) => n + r.max, 0), tons: rows.reduce((n, r) => n + r.tons, 0),
       busts: rows.reduce((n, r) => n + r.busts, 0), defisOk: defiList.filter(d => d.ok).length, defis: defiList.length },
     // Lot 9 : la moyenne de chacun au fil des verres de la soirée.
-    levels: Object.fromEntries(ids.map(id => [id, averageByDrinks(gs.map(g => ({ state: gameState(g), game: g })), id)])),
+    // 0.36.0 : avec le registre, la forme compte aussi les verres pris hors partie ; le Cricket est mesuré à part (marques par volée).
+    levels, formVerdict: formVerdict(levels, ids, Object.fromEntries(ids.map(id => [id, name(id)]))),
     liters: drinkRows.reduce((n, r) => n + r.tally.liters, 0), tally: addTally(...drinkRows.map(r => r.tally)), /* 0.11.2 */ timeline, drinkTimes, drinkList, versus, together, sectors, spread, trophies };
 }
 

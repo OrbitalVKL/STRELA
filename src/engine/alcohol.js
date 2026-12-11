@@ -192,3 +192,98 @@ export function averageByDrinks(states, playerId) {
   const sober = levels[0].darts >= 9 ? levels[0].average : null;
   return { levels, best, sober };
 }
+
+// ------------------------------------------------------------------ 0.36.0 : la forme selon les verres (registre de la soirée)
+/** Une pinte compte pour 2 : unités d'une liste d'entrées du registre ({ p, t, v?, g?, at? }). */
+const entryUnits = list => list.reduce((n, e) => n + (e.v === PINT_L ? 2 : 1), 0);
+
+/**
+ * Verres (en verres de 25 cl) d'un joueur au moment d'une volée : ceux pris avant le début de la partie (parties d'avant ou
+ * hors partie datés avant son début), plus ceux de cette partie placés (`at`) avant la volée. Un verre de cette partie sans
+ * place n'est pas compté pendant la partie : il l'est à partir de la suivante.
+ *   entries : verres de ce joueur ; starts : Map(id de partie → début) ; dartsBefore : fléchettes jouées avant la volée.
+ */
+export function drinksAtVisit(entries, game, starts, dartsBefore) {
+  const mine = [];
+  for (const e of entries) {
+    if (e.g === game.id) { if (Number.isInteger(e.at) && e.at <= dartsBefore) mine.push(e); continue; }
+    const before = e.g !== undefined && starts.has(e.g) ? starts.get(e.g) < game.startedAt : e.t <= game.startedAt;
+    if (before) mine.push(e);
+  }
+  return entryUnits(mine);
+}
+
+const emptyLevels = () => Array.from({ length: DRINK_LEVELS }, (_, level) => ({ level, label: levelLabel(level), darts: 0, points: 0, marks: 0, visits: 0, average: null, mpr: null }));
+const MIN_DARTS = 9;
+
+/**
+ * La forme d'un joueur selon les verres, lue dans le registre de la soirée.
+ *   entries : tout le registre ({ p, t, v?, g?, at? }) ; games : [{ game, state }] (X01 : state.visits[].scored ; Cricket :
+ *   state.visits[].marks, `game.config.game === 'cricket'`) ; playerId.
+ * Renvoie { levels (X01 : darts, points, visits, average), best (niveau au top, X01 : au moins 9 fléchettes sur 2 niveaux au
+ *   moins, sinon null), sober (moyenne à jeun si elle compte), gain (meilleure moyenne − à jeun), cricket: { levels (marks, mpr),
+ *   best } }.
+ */
+export function formByDrinks(entries, games, playerId) {
+  const mine = entries.filter(e => e.p === playerId);
+  const starts = new Map(games.map(({ game }) => [game.id, game.startedAt]));
+  const x = emptyLevels(), c = emptyLevels();
+  for (const { state, game } of games) {
+    const p = game.config.players.indexOf(playerId);
+    if (p < 0 || !state) continue;
+    const cricket = game.config.game === 'cricket';
+    let pos = 0;
+    for (const v of state.visits) {
+      const before = pos;
+      pos += v.darts.length;
+      if (v.player !== p) continue;
+      const L = (cricket ? c : x)[levelOf(drinksAtVisit(mine, game, starts, before))];
+      L.darts += v.darts.length; L.visits += 1;
+      if (cricket) L.marks += v.marks || 0; else L.points += v.scored || 0;
+    }
+  }
+  for (const L of x) L.average = L.darts ? (L.points / L.darts) * 3 : null;
+  for (const L of c) L.mpr = L.darts ? (L.marks / L.darts) * 3 : null;
+  const topOf = (levels, key) => {
+    const ok = levels.filter(L => L.darts >= MIN_DARTS);
+    return ok.length > 1 ? ok.reduce((a, L) => (L[key] > a[key] ? L : a)).level : null;
+  };
+  const best = topOf(x, 'average'), cBest = topOf(c, 'mpr');
+  const sober = x[0].darts >= MIN_DARTS ? x[0].average : null;
+  return { levels: x, best, sober, gain: best !== null && sober !== null ? x[best].average - sober : null, cricket: { levels: c, best: cBest } };
+}
+
+/** « à jeun », « au 1er verre », « au 2e verre », « au 5e verre et + ». */
+export const atLevelText = k => (k === 0 ? 'à jeun' : `au ${k === 1 ? '1er' : `${k}e`} verre${k === DRINK_LEVELS - 1 ? ' et +' : ''}`);
+/** « l'à-jeun », « le 1er verre », « le 3e verre ». */
+const theLevel = k => (k === 0 ? 'l\'à-jeun' : `le ${k === 1 ? '1er' : `${k}e`} verre${k === DRINK_LEVELS - 1 ? ' et +' : ''}`);
+
+/**
+ * Le verre de la forme de la soirée : le niveau où le plus de joueurs sont au top (X01) ; ex æquo : le plus entouré (tops à un verre près), puis le plus haut.
+ *   forms : { [joueur]: formByDrinks(…) } ; ids : joueurs, dans l'ordre. Renvoie null si personne n'est classable, sinon
+ *   { level, count, total, near (au top à un niveau près), from, to, text, apart: [joueurs mieux à jeun] }.
+ */
+export function formVerdict(forms, ids, names = {}) {
+  const tops = ids.filter(id => forms[id] && forms[id].best !== null).map(id => ({ id, k: forms[id].best }));
+  if (!tops.length) return null;
+  const count = k => tops.filter(t => t.k === k).length;
+  // Le niveau où le plus de joueurs sont au top ; à égalité, celui qui a le plus de joueurs au top à un verre près ;
+  // encore à égalité, le plus haut (le groupe tient jusque-là). Ex. tops 0, 1, 2, 3 → le 2e verre (1, 2, 3 autour).
+  const around = k => tops.filter(t => Math.abs(t.k - k) <= 1).length;
+  let level = 0;
+  for (let k = 1; k < DRINK_LEVELS; k++) {
+    const c = count(k), b = count(level);
+    if (c > b || (c === b && c > 0 && around(k) >= around(level))) level = k;
+  }
+  const total = tops.length;
+  const near = tops.filter(t => Math.abs(t.k - level) <= 1);
+  const exact = count(level);
+  const from = Math.min(...near.map(t => t.k)), to = Math.max(...near.map(t => t.k));
+  const nj = n => `${n} joueur${n > 1 ? 's' : ''}`;
+  let text = near.length > exact && from !== to
+    ? `${nj(near.length)} sur ${total} au top entre ${from === 0 ? 'l\'à-jeun' : `le ${from === 1 ? '1er' : `${from}e`}`} et ${theLevel(to)}`
+    : `${nj(exact)} sur ${total} au top ${atLevelText(level)}`;
+  const apart = level > 0 ? tops.filter(t => t.k === 0 && !near.includes(t)).map(t => t.id) : [];
+  if (apart.length) text += ` ; ${apart.map(id => names[id] || id).join(', ')} ${apart.length > 1 ? 'jouent' : 'joue'} mieux à jeun`;
+  return { level, count: exact, total, near: near.length, from, to, text, apart };
+}

@@ -103,3 +103,24 @@ export function seasonMock() {
   store.games = mockSeason(store.players.filter(p => !p.archived));
   rebuildMockSoirees();
 }
+
+/**
+ * 0.36.0 (sommaire) : verres à plusieurs niveaux dans le registre de la soirée `sid`, pour voir « Au fil des verres » : chacun a un
+ * rythme à lui (p5 un verre de plus à chaque partie, p4 une pinte, p3 déjà chaud, p2 à jeun puis un seul verre), un verre pris hors
+ * partie entre deux parties, et un verre en pleine partie de Cricket (placé par `at`). Remplace le registre de cette soirée.
+ */
+export function mockFormDrinks(sid) {
+  const gs = [...store.games, ...store.ckGames].filter(g => g.soiree === sid).sort((a, b) => a.startedAt - b.startedAt);
+  const plan = { p5: [0, 1, 1, 1], p4: [0, 0, 2, 0], p3: [1, 1, 1, 0], p2: [0, 0, 1, 0] }; // verres (25 cl ; 2 = une pinte) avant chaque partie
+  const drinks = [];
+  gs.forEach((g, k) => {
+    for (const [p, n] of Object.entries(plan)) {
+      if (!n[k]) continue;
+      if (n[k] === 2) drinks.push({ p, t: g.startedAt - 60e3, v: 0.5 });
+      else drinks.push({ p, t: g.startedAt - 60e3 });
+    }
+  });
+  const ck = gs.find(g => g.config.game === 'cricket');
+  if (ck) drinks.push({ p: ck.config.players[0], t: ck.startedAt + 5 * 60e3, g: ck.id, at: 12 });
+  store.soirees = { ...store.soirees, [sid]: { drinks } };
+}

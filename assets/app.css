@@ -3301,3 +3301,36 @@ ol.rules li { margin: 0 0 4px; }
 .trsheet .trsbody { padding-top: 12px; }
 .trsheet .note.trfirst { margin: 0; }
 .trsheet .confirm .small { margin: 8px 0 12px; line-height: 1.5; }
+
+/* 0.36.0 : palmarès des loosers et forme selon les verres (src/ui/loserart.js, screens/v2/soireedash.js). Jetons seulement. */
+.lo-ico { width: 56px; height: 40px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: butt; stroke-linejoin: miter; overflow: visible; }
+.lo-ico .f { fill: currentColor; }
+.lo-ico text { fill: currentColor; stroke: none; font: 800 13px var(--font); }
+.lo-list { list-style: none; margin: 0; padding: 0; }
+.lo-card { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--red); color: var(--red-text); }
+.lo-card .x { flex: 1 1 auto; min-width: 0; color: var(--fg); }
+.lo-card small { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.1em; color: var(--red-text); overflow-wrap: anywhere; }
+.lo-card span { display: block; margin-top: 3px; font-size: 13px; font-weight: 800; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.lo-card i { display: block; margin-top: 2px; font-size: 10.5px; font-style: normal; color: var(--dim); overflow-wrap: anywhere; }
+.lo-card > b { flex: 0 0 auto; font-size: 24px; font-weight: 800; color: var(--red-text); font-variant-numeric: tabular-nums; }
+.lo-card.off { border-color: var(--faint); color: var(--dim); }
+.lo-card.off > b, .lo-card.off small { color: var(--dim); }
+.lo-card.big { margin-top: 0; background: var(--red); border-color: var(--red); color: var(--red-ink); }
+.lo-card.big .x, .lo-card.big small, .lo-card.big i, .lo-card.big > b { color: var(--red-ink); }
+.lo-verdict { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid var(--fg); }
+.lo-verdict .lo-ico { color: var(--fg); width: 54px; }
+.lo-verdict small { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 0.12em; color: var(--dim); }
+.lo-verdict b { display: block; margin-top: 3px; font-size: 16px; letter-spacing: 0.06em; }
+.lo-verdict span { display: block; margin-top: 2px; font-size: 11px; color: var(--dim); overflow-wrap: anywhere; }
+.lo-fm { padding: 9px 0; border-bottom: 1px dashed var(--faint); }
+.lo-fm .l1 { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg); text-decoration: none; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; }
+.lo-fm .tg { flex: 0 0 auto; margin-left: auto; padding: 3px 6px; background: var(--fg); color: var(--bg); font-size: 9.5px; letter-spacing: 0.08em; }
+.lo-fm .l2 { margin: 5px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--dim); overflow-wrap: anywhere; }
+.lo-bars { display: flex; align-items: flex-end; gap: 4px; margin-top: 6px; }
+.lo-bars > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.lo-bars u { text-decoration: none; font-size: 8.5px; font-weight: 700; color: var(--dim); margin-bottom: 2px; white-space: nowrap; }
+.lo-bars .bw { display: flex; align-items: flex-end; width: 100%; height: 30px; }
+.lo-bars i { display: block; width: 100%; background: var(--faint); }
+.lo-bars em { margin-top: 2px; font-style: normal; font-size: 9px; color: var(--dim); }
+.lo-bars .lo-top i { background: var(--fg); }
+.lo-bars .lo-top em, .lo-bars .lo-top u { color: var(--fg); font-weight: 800; }

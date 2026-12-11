@@ -107,5 +107,60 @@ export function soireeMoments(games, m, { name = id => id, drinks = null, quote 
       if (total) out[k].moments.push({ kind: 'verres', byPlayer, total });
     });
   }
-  return { games: out, palmares, mockeries };
+  return { games: out, palmares, mockeries, loosers: loosersOf(out, palmares, mockeries, m, name) };
+}
+
+// ------------------------------------------------------------------ 0.36.0 : le palmarès des loosers
+/** Les catégories du palmarès des loosers, dans l'ordre, avec leur titre. */
+export const LOOSER_KINDS = Object.freeze([['moto', 'MOTO DANS LE FOSSÉ'], ['uns', 'ROI DES UNS'], ['bust', 'ROI DU BUST'], ['serie', 'SÉRIE NOIRE'], ['low', 'CHAMPION DU SOUS-20'], ['zero', 'VOLÉE À ZÉRO']]);
+const KIND_WORDS = { moto: ['moto', 'motos'], uns: ['roi des uns', 'rois des uns'], serie: ['série', 'séries'], bust: ['bust', 'busts'], zero: ['zéro', 'zéros'], low: ['sous 20', 'sous 20'] };
+
+/**
+ * Le palmarès des loosers : { total, grand, cards }.
+ *  - grand : null (aucune moquerie) ou { ids, names, count, detail, king } : le ou les joueurs qui ont le plus de moqueries (toutes
+ *    sortes), ex æquo dans l'ordre du classement ; detail = leurs moqueries par sorte (un seul joueur), king = il est aussi 1er du
+ *    classement de la soirée ;
+ *  - cards : une par catégorie { kind, title, count, ids (les plus touchés), top (leur nombre), who (« GUILLAUME ×2 »,
+ *    « TSIA, JÉRÉMY », « PERSONNE »), detail (les suivants puis le fait marquant, « bravo à tous » si vide) }.
+ */
+function loosersOf(games, palmares, mockeries, m, name) {
+  const rankIds = m && Array.isArray(m.ranking) ? m.ranking.map(r => r.id) : [];
+  const rk = id => { const i = rankIds.indexOf(id); return i < 0 ? 1e6 : i; };
+  const sorted = byPlayer => Object.entries(byPlayer).sort((a, b) => b[1] - a[1] || rk(a[0]) - rk(b[0]));
+  const all = games.flatMap(g => g.moments.map(mo => ({ ...mo, n: g.n })));
+  const cards = LOOSER_KINDS.map(([kind, title]) => {
+    const p = palmares[kind];
+    if (!p) return { kind, title, count: 0, ids: [], top: 0, who: 'PERSONNE', detail: 'bravo à tous' };
+    const list = sorted(p.byPlayer);
+    const top = list[0][1];
+    const ids = list.filter(([, n]) => n === top).map(([id]) => id);
+    const who = ids.map(id => name(id).toUpperCase()).join(', ') + (ids.length === 1 && top > 1 ? ` ×${top}` : '');
+    const rest = list.filter(([, n]) => n < top);
+    const puis = rest.length ? `puis ${rest.map(([id, n]) => (rest.every(r => r[1] === 1) ? name(id) : `${name(id)} ${n}`)).join(', ')}` : '';
+    const moms = all.filter(mo => mo.kind === kind);
+    let fact = '';
+    if (kind === 'moto') { const ns = [...new Set(moms.map(mo => mo.n))]; fact = `${ns.length > 1 ? 'parties' : 'partie'} ${ns.join(', ')}`; }
+    else if (kind === 'uns') fact = `${moms[0].name} : ${moms[0].values.join(' · ')} = ${moms[0].total} points`;
+    else if (kind === 'bust') { const b = [...moms].sort((a, c) => c.remaining - a.remaining)[0]; fact = `le plus beau : ${b.darts.join(' puis ')} sur ${b.remaining}`; }
+    else if (kind === 'serie') fact = `${Math.max(...moms.map(mo => mo.value))} volées de suite sous 20`;
+    else if (kind === 'low') fact = 'hors fin de manche';
+    else if (kind === 'zero') fact = moms.length > 1 ? `${moms.length} fois` : 'une fois';
+    return { kind, title, count: p.count, ids, top, who, detail: [puis, fact].filter(Boolean).join(' ; ') };
+  });
+  const entries = sorted(mockeries.byPlayer);
+  let grand = null;
+  if (entries.length) {
+    const count = entries[0][1];
+    const ids = entries.filter(([, n]) => n === count).map(([id]) => id);
+    let detail = '';
+    if (ids.length === 1) {
+      detail = Object.entries(palmares).map(([kind, p]) => [kind, p.byPlayer[ids[0]] || 0]).filter(([kind, n]) => n && KIND_WORDS[kind])
+        .sort((a, b) => b[1] - a[1] || LOOSER_KINDS.findIndex(k => k[0] === a[0]) - LOOSER_KINDS.findIndex(k => k[0] === b[0]))
+        .map(([kind, n]) => `${n} ${KIND_WORDS[kind][n > 1 ? 1 : 0]}`).join(', ');
+    } else detail = `ex æquo à ${count} moqueries`;
+    const king = ids.length === 1 && rankIds[0] === ids[0] && !!(m.ranking[0] && m.ranking[0].won);
+    if (king) detail += ' · et pourtant roi de la soirée';
+    grand = { ids, names: ids.map(id => name(id)), count, detail, king };
+  }
+  return { total: mockeries.total, grand, cards };
 }

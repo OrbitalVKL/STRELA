@@ -14,7 +14,8 @@ import { formOfEvening } from '../../../engine/evolution.js';
 import { store, playerById, soireeDrinkEntries, cumulativeDrinksFix, applyCumulativeFix, undoCumulativeFix, cumulativeFixed, tourneeDrinks, applyTourneeFix, undoTourneeFix, tourneeFixed } from '../../store.js';
 import { detailFold, openFold, closeFolds } from '../../statsui.js';
 import { statsHref } from '../statsblocks.js';
-import { litersText, drinksText } from '../../../engine/alcohol.js';
+import { litersText, drinksText, atLevelText, DRINK_LEVELS } from '../../../engine/alcohol.js';
+import { loserSvg } from '../../loserart.js';
 import { FUN } from '../../../engine/fun.js';
 import { drinkPair } from '../../drinks.js';
 import { esc, ico, topBar, avg, pct, plural } from '../../dom.js';
@@ -35,7 +36,7 @@ import { refresh, go, backFrom } from '../../nav.js';
 
 // ------------------------------------------------------------------ blocs repliés (0.28.0)
 // Fermés d'office, sauf « Joueurs ». L'état est celui de statsui.js (clés « dash-… ») : il dure le temps de la session.
-const DASH_KEYS = ['dash-players', 'dash-hl', 'dash-totals', 'dash-defis', 'dash-badges', 'dash-drinks', 'dash-levels', 'dash-games', 'dash-summary', 'dash-report'];
+const DASH_KEYS = ['dash-players', 'dash-hl', 'dash-loosers', 'dash-totals', 'dash-defis', 'dash-badges', 'dash-drinks', 'dash-levels', 'dash-games', 'dash-summary', 'dash-report'];
 let foldsReady = false;
 /** Sommaire de maquette, tests : blocs ouverts d'avance (tous si `all`, sinon « Joueurs » et `open`). */
 export function presetDashFolds({ all = false, open = [] } = {}) {
@@ -85,7 +86,7 @@ const status = new Map(); // id de soirée → { busy, msg }
 export function presetDashTourAsk(sid) { status.set(sid, { tourAsk: true }); }
 
 export function soireeDashScreen(sid) {
-  const { games, ck, party, m } = modelOf(sid);
+  const { games, ck, party, drinks: regDrinks, m } = modelOf(sid);
   if (!m.games) { go('#/historique', { replace: true }); return ''; }
   if (!foldsReady) presetDashFolds();
   // 0.35.0 (maquette A) : jeux de la soirée, puis le classement tous jeux (victoires sur toutes les parties).
@@ -199,12 +200,34 @@ export function soireeDashScreen(sid) {
   const tallyTiles = `<ul class="dtot three"><li><b>${m.drinks}</b><small>verres</small></li><li><b>${esc(litersText(m.liters))}</b><small>en tout</small></li><li><b>${m.drinkers}</b><small>${m.drinkers > 1 ? 'buveurs' : 'buveur'}</small></li></ul>`;
   const maxH = Math.max(1, ...m.drinkByHour.map(x => x.units));
   const byHour = m.drinkByHour.length ? `<div class="sec">Au fil de la soirée</div><ol class="hbars" aria-label="Verres par heure">${m.drinkByHour.map(x => `<li><span class="bw"><i style="height:${Math.round(100 * x.units / maxH)}%"></i></span><b>${x.units}</b><small>${x.h} H</small></li>`).join('')}</ol>` : '';
-  // Lot 9 : la moyenne de chacun au fil des verres (0, 1, 2, 3, 4, 5 et +), en tableau qui tient dans l'écran.
+  // 0.36.0 : la forme selon les verres (registre de la soirée) : le verre de la forme, puis par joueur le niveau au top et ses barres.
   const anyDrinks = m.drinks > 0;
-  const lvTable = anyDrinks ? `<table class="lvt2"><thead><tr><th scope="col" aria-label="Joueur"></th>${['0', '1', '2', '3', '4', '5+'].map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>
-    ${m.rows.map(r => { const lv = m.levels[r.id]; return `<tr><th scope="row"><a ${statsHref(r.id)} aria-label="${esc(r.name)}">${avatarHtml(playerById(r.id), 22)}</a></th>
-      ${lv.levels.map(L => `<td${L.level === lv.best ? ' class="best"' : ''}>${L.darts ? avg(L.average) : '·'}</td>`).join('')}</tr>`; }).join('')}
-    </tbody></table>` : '';
+  const bars = f => {
+    const vals = f.levels.map(L => (L.darts >= 9 ? L.average : null)), ok = vals.filter(a => a !== null);
+    const mx = Math.max(...ok), mn = Math.min(...ok);
+    return `<div class="lo-bars" role="img" aria-label="Moyenne selon les verres déjà bus">${vals.map((a, k) => `<div${k === f.best ? ' class="lo-top"' : ''}>${a === null
+      ? '<u>—</u><span class="bw"></span>' : `<u>${avg(a)}</u><span class="bw"><i style="height:${mx === mn ? 100 : Math.round(10 + 90 * (a - mn) / (mx - mn))}%"></i></span>`}<em>${k === DRINK_LEVELS - 1 ? `${k}+` : k}</em></div>`).join('')}</div>`;
+  };
+  const formLine = f => {
+    let t = `${avg(f.levels[f.best].average)} de moyenne${f.gain !== null && f.best > 0 ? `, +${avg(f.gain)} sur l'à-jeun` : ''}`;
+    if (f.best === 0) {
+      const last = [...f.levels].reverse().find(L => L.level > 0 && L.darts >= 9);
+      if (last) t += ` ; −${avg(f.levels[0].average - last.average)} ${atLevelText(last.level)}`;
+    }
+    const c = f.cricket && f.cricket.best !== null ? f.cricket : null;
+    if (c) t += ` · Cricket : au top ${atLevelText(c.best)} (${avg(c.levels[c.best].mpr)} marque / volée)`;
+    return t;
+  };
+  const fv = m.formVerdict;
+  const lvBody = anyDrinks ? `${fv ? `<div class="lo-verdict">${loserSvg('verre')}<div><small>LE VERRE DE LA FORME</small><b>${esc(atLevelText(fv.level).replace(/^au /, 'LE ').toUpperCase())}</b><span>${esc(fv.text)}</span></div></div>` : ''}
+    ${m.rows.map(r => { const f = m.levels[r.id]; return `<div class="lo-fm"><a class="l1" ${statsHref(r.id)}>${avatarHtml(playerById(r.id), 24)}<span class="nm ell">${esc(r.name)}</span>${f.best !== null ? `<span class="tg">AU TOP ${esc(atLevelText(f.best).toUpperCase())}</span>` : ''}</a>
+      ${f.best !== null ? `${bars(f)}<p class="l2">${esc(formLine(f))}</p>` : '<p class="l2">Pas assez de fléchettes pour le dire (9 au moins par niveau).</p>'}</div>`; }).join('')}` : '';
+  const lvSum = fv ? `au top : ${atLevelText(fv.level).replace(/^au /, 'le ')}` : 'moyenne selon les verres déjà bus';
+  // 0.36.0 : le palmarès des loosers (grand looser, une carte avec visuel par catégorie).
+  const lo = soireeMoments([...games, ...ck, ...party], m, { name: id => playerById(id).name, drinks: regDrinks }).loosers;
+  const loBody = `${lo.grand ? `<div class="lo-card big">${loserSvg('grand')}<div class="x"><small>LE GRAND LOOSER</small><span>${esc(lo.grand.names.join(', ').toUpperCase())}</span><i>${esc(lo.grand.detail)}</i></div><b>${lo.grand.count}</b></div>`
+    : '<p class="note">Aucune moquerie ce soir : pas de grand looser.</p>'}
+    <ul class="lo-list">${lo.cards.map(c => `<li class="lo-card${c.count ? '' : ' off'}">${loserSvg(c.kind)}<div class="x"><small>${esc(c.title)}</small><span>${esc(c.who)}</span><i>${esc(c.detail)}</i></div><b>${c.count}</b></li>`).join('')}</ul>`;
   // Lot 7.8 (retours du 20/11) : badges gagnés pendant la soirée, joueur par joueur ; 0.11.1 : en liste, un bloc par joueur.
   const byWho = new Map();
   for (const x of won) { if (!byWho.has(x.id)) byWho.set(x.id, []); byWho.get(x.id).push(x); }
@@ -223,15 +246,16 @@ export function soireeDashScreen(sid) {
       <div class="sec">Les ${m.games} parties</div><ul class="hrows dlist dgl">${glist}</ul>
       ${block('dash-players', 'Joueurs', `${m.rows.length} · un bloc par jeu joué`, `Une carte par joueur, dans l'ordre du classement, avec un bloc par jeu joué ce soir (rien pour les autres). <b>${esc(label('form'))}</b> : ${esc(defOf('form'))} <b>${esc(label('habit'))}</b> : ${esc(defOf('habit'))} ${esc(label('average'))} : ${esc(defOf('average'))} ${esc(label('tripleRate'))} : ${esc(defOf('tripleRate'))} ${esc(label('checkoutRate'))} : ${esc(defOf('checkoutRate'))} Les autres chiffres sont dans « Tous les chiffres » de chaque carte ; les défis, badges et verres ont leur bloc plus bas.`, pcards)}
       ${block('dash-hl', 'Faits marquants', hlSum, `Le meilleur et le pire de la soirée. ${esc(label('worstVisit'))} : ${esc(defOf('worstVisit'))} ${esc(label('bestAverage'))} : la meilleure moyenne d'une partie terminée de la soirée. ${esc(label('ones'))} : ${esc(defOf('ones'))} ${esc(label('misses'))} : ${esc(defOf('misses'))} Taux de triples : 30 fléchettes au moins. Touchez un joueur pour ouvrir ses stats ; le retour revient ici.`, `<ul class="hls">${cards}</ul>`)}
+      ${block('dash-loosers', 'Palmarès des loosers', `${plural(lo.total, 'moquerie', 'moqueries')}`, 'Le grand looser est le joueur qui a le plus de moqueries, toutes sortes confondues ; en dessous, une carte par catégorie avec le ou les plus touchés. Les moqueries sont celles du jeu : moto dans le fossé (volée sous 20 d\'Angélina), roi des uns, bust, série de volées sous 20, volée à zéro, volée sous 20.', loBody)}
       ${block('dash-totals', 'Chiffres de la soirée', `${m.totals.darts} ${label('darts').toLowerCase()} · ${m.totals.tons} ${label('tons').toLowerCase()}`, 'Les totaux de tous les joueurs sur la soirée.', totals)}
       ${block('dash-defis', 'Défis de la soirée', m.totals.defis ? `${m.totals.defisOk} réussis sur ${m.totals.defis}` : 'aucun défi', 'Les défis tirés au sort pendant les parties de la soirée, dans l\'ordre (P2 : 2e partie de la soirée), avec leur résultat : étoile rouge pleine si réussi, grise et vide si raté. En haut, les réussis et les ratés de chacun. Touchez un défi pour ouvrir sa partie.', defisBody)}
       ${block('dash-badges', 'Badges de la soirée', `${won.length} gagné${won.length > 1 ? 's' : ''}`, 'Les badges gagnés pendant les parties de la soirée, joueur par joueur : un badge n\'est gagné qu\'une fois (le premier 180…), sauf les badges à rangs (bronze, argent, or), cumulés sur toutes les parties. Touchez un badge pour sa signification, et la partie et la volée où il a été gagné.', badgesBody)}
       ${block('dash-drinks', 'Verres', `${drinksText(m.tally)}${m.drinks ? ` · ${litersText(m.liters)}` : ''}`, 'Les verres de chacun sur toute la soirée : verres de 25 cl et pintes de 50 cl comptés à part, et le volume bu ; les verres pris entre deux parties (écran Soirée) comptent aussi. Un oubli ou une erreur dans une partie : ouvrez la partie (bloc Parties), section Verres, et corrigez avec − et +. Si les verres ont été resaisis dans chaque nouvelle partie (avant le mode soirée), le bouton ci-dessous ne garde que les verres nouveaux de chaque partie. Les tournées notées par l\'ancienne version peuvent être retirées d\'un appui, et remises.', `${tallyTiles}<div class="sec">Par joueur</div><ul class="dlist2">${drinkRows}</ul>${byHour}<p class="note"><a href="#/soiree">Ajouter ou retirer un verre : écran Verres</a>.</p>${tfix}${fix}`)}
-      ${anyDrinks ? block('dash-levels', 'Au fil des verres', 'moyenne selon les verres déjà bus', `${esc(label('average'))} de chacun selon le nombre de verres déjà bus quand il lance (0, 1, 2… ; une pinte compte pour 2). Encadré : le niveau où il a le mieux joué ce soir (9 fléchettes au moins). Touchez un avatar pour ses stats.`, lvTable) : ''}
+      ${anyDrinks ? block('dash-levels', 'Au fil des verres', lvSum, `La forme de chacun selon le nombre de verres déjà bus quand il lance (0, 1, 2… ; une pinte compte pour 2 ; les verres pris entre deux parties comptent aussi). Barres : ${esc(label('average'))} par niveau, le niveau où il a le mieux joué en plein (9 fléchettes au moins par niveau, deux niveaux au moins) ; le Cricket est mesuré à part (marques par volée). Le verre de la forme est celui où le plus de joueurs sont au top. Touchez un joueur pour ses stats.`, lvBody) : ''}
       ${block('dash-summary', 'Résumé à partager', 'image pour la conversation des joueurs', 'Une image verticale (format téléphone) à envoyer dans la conversation des joueurs : le roi de la soirée, le classement tous jeux, quatre moments forts (moto dans le fossé, roi des uns, meilleure volée, roi du bust…) et les verres. Elle est enregistrée dans Téléchargements/Strela puis le menu de partage s\'ouvre.', `${st.summary ? `<div class="dsum"><img src="${st.summary}" alt="Résumé de la soirée"></div>` : ''}
       <div class="btns two"><button type="button" class="btn" data-act="dash-summary-see" data-arg="${esc(sid)}"${st.busy ? ' disabled' : ''}>${ico('image')} ${st.summary ? 'MASQUER' : 'APERÇU'}</button>
         <button type="button" class="btn primary" data-act="dash-summary" data-arg="${esc(sid)}"${st.busy ? ' disabled' : ''}>${ico('download')} PARTAGER</button></div>`)}
-      ${block('dash-report', 'Rapport à imprimer', '4 feuilles A4 · image ou PDF', '1 · le bilan : podium, la soirée en chiffres, classement tous jeux, trophées · 2 · par jeu : un tableau par jeu joué (X01, Cricket, Killer, exercices), les verres, les défis · 3 · les moments : la soirée partie par partie (moqueries, 100+, belles volées, défis, verres) et le palmarès des moqueries · 4 · qui bat qui (Cricket compris), chiffres comparés, cibles. IMAGE : les 4 feuilles l\'une sous l\'autre ; PDF : 4 pages A4, enregistrées dans Téléchargements/Strela puis le menu de partage s\'ouvre (Imprimer, Drive, mail…).', `${st.preview ? `<div class="dpages">${st.preview.map((u, k) => `<img src="${u}" alt="Feuille ${k + 1}">`).join('')}</div>`
+      ${block('dash-report', 'Rapport à imprimer', '4 feuilles A4 · image ou PDF', '1 · le bilan : podium, la soirée en chiffres, classement tous jeux, trophées · 2 · par jeu : un tableau par jeu joué (X01, Cricket, Killer, exercices), les verres, les défis · 3 · les moments : la soirée partie par partie (moqueries, 100+, belles volées, défis, verres) et le palmarès des loosers · 4 · qui bat qui (Cricket compris), chiffres comparés, cibles. IMAGE : les 4 feuilles l\'une sous l\'autre ; PDF : 4 pages A4, enregistrées dans Téléchargements/Strela puis le menu de partage s\'ouvre (Imprimer, Drive, mail…).', `${st.preview ? `<div class="dpages">${st.preview.map((u, k) => `<img src="${u}" alt="Feuille ${k + 1}">`).join('')}</div>`
         : `<button type="button" class="btn" data-act="dash-preview" data-arg="${esc(sid)}"${st.busy ? ' disabled' : ''}>${ico('image')} VOIR LES 4 FEUILLES</button>`}
       <div class="btns two">${btn('png', 'IMAGE')}${btn('pdf', 'PDF')}</div>`)}
       ${st.busy || st.msg ? `<p class="note" role="status">${st.busy ? 'Préparation…' : esc(st.msg)}</p>` : ''}

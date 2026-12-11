@@ -102,5 +102,8 @@ test('phrases citées : la première réplique de la liste, seulement pour moto,
 
 test('sans parties : rien (liste vide, palmarès vide)', () => {
   const m = soireeModel([], name, [], {});
-  assert.deepEqual(soireeMoments([], m), { games: [], palmares: {}, mockeries: { total: 0, byPlayer: {} } });
+  const r = soireeMoments([], m);
+  const { loosers, ...rest } = r;
+  assert.deepEqual(rest, { games: [], palmares: {}, mockeries: { total: 0, byPlayer: {} } });
+  assert.equal(loosers.grand, null); // 0.36.0 : pas de moquerie, pas de grand looser
 });
