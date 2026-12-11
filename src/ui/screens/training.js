@@ -19,6 +19,7 @@ import { EXERCISES, analyze, suggestNext, nextFor, levelOf, LEVELS, LEVEL_EXERCI
   rulesOf, volleyInfo, OFF_R, FUN_KEYS, isFunSession, soloDefiNow, countedTrainings } from '../../engine/training.js';
 import { DEFIS } from '../../engine/defis.js';
 import { micButton, registerVoice } from '../voiceinput.js';
+import { autoButton } from '../autoscore.js'; // 0.37.0 : comptage automatique
 import { FUN } from '../../engine/fun.js';
 import { trainIcon } from '../trainicons.js';
 import { START_SCORES } from '../../engine/x01.js';
@@ -640,7 +641,7 @@ function band(r) {
   const g = cleanGame(r.exercise, r.game);
   const what = r.exercise === 'libre' ? 'LIBRE' : r.exercise === 'x01' ? `${g.startScore} · ${g.outMode === 'double' ? 'DOUBLE' : 'SIMPLE'}` : r.exercise === 'cricket' ? 'CRICKET' : EXERCISES[r.exercise].name.toUpperCase();
   return `<header class="tband" data-layer><span class="t ell">ENTRAÎNEMENT · ${esc(what)}</span>
-    ${micButton('pause')}<button type="button" class="pause" data-act="tr-pause" data-press aria-label="Pause">${ico('pause')}</button></header>`;
+    ${micButton('pause')}${autoButton('pause')}<button type="button" class="pause" data-act="tr-pause" data-press aria-label="Pause">${ico('pause')}</button></header>`;
 }
 
 export function trainingScreen() {
@@ -836,7 +837,13 @@ function play(dart) {
 // extérieur annoncé est gardé, comme au pavé avec le réglage ; sans couronne, la fléchette est au centre de sa case.
 registerVoice('#/entrainement/jeu', {
   ready: () => !!tr() && !tr().ui.pause && !tr().ui.rules,
-  play: d => play(d.ring ? { segment: d.segment, multiplier: 1, ring: d.ring } : makeDart(d.segment, d.multiplier)),
+  // pos (facultatif) : point d'impact donné par les caméras, gardé comme sur la cible au doigt (la couronne du simple s'en déduit).
+  play: (d, pos = null) => {
+    if (pos) { const p = pos.map(c => Math.round(c * 1000) / 1000); return play({ ...withRing(makeDart(d.segment, d.multiplier), p), pos: p }); }
+    return play(d.ring ? { segment: d.segment, multiplier: 1, ring: d.ring } : makeDart(d.segment, d.multiplier));
+  },
+  snap: () => { const r = tr(); return r ? { id: r.id, darts: r.darts } : null; },
+  noValidate: true, // pas de VALIDER : le retrait des fléchettes clôt la volée
   undo: () => { const r = tr(); if (!r) return false; r.ui.pick = null; const ok = trUndo(); if (ok) { buzz(BUZZ.undo); sound('undo'); } refresh(); return !!ok; },
   validate: () => false,
 });

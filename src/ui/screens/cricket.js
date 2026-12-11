@@ -16,6 +16,7 @@ import { sound, dartSound, say, verdictSound } from '../feedback.js';
 import { cricketVerdict } from '../../engine/verdict.js';
 import { turnFxKind } from '../turnfx.js';
 import { micButton, registerVoice } from '../voiceinput.js';
+import { autoButton, autoscoreValidated } from '../autoscore.js'; // 0.37.0 : comptage automatique
 import { registerOnlineGame, input as onlineInput, onlineGame, onlineQuit, onlineFinish, on as online } from '../online.js';
 import { onlineCover } from './game.js';
 import { resumeHtml, tilesPlayer } from './resume.js';
@@ -73,7 +74,7 @@ function head(v) {
     <span class="t">CRICKET${legs} · TOUR ${v.turn}</span>
     <span class="who" style="--pc:${colorOf(p)}">${v.n > 1 ? `À <b class="nm">${esc(p.name)}</b>` : CK_MODE_LABEL[v.mode]}</span>
     ${soireeGlass()}
-    ${micButton('act')}<button type="button" class="act" data-act="ck-pause" aria-label="Pause">${ico('pause')}</button>
+    ${micButton('act')}${autoButton('act')}<button type="button" class="act" data-act="ck-pause" aria-label="Pause">${ico('pause')}</button>
   </header>`;
 }
 
@@ -319,7 +320,8 @@ function hit(seg, forced = null, fromHost = false) {
 // Lot 9.3 : saisie à la voix. Une fléchette hors des cibles du Cricket (« triple cinq ») compte comme au pavé : rien.
 registerVoice('#/cricket', {
   ready: () => !!store.ck && !store.ck.ui.pause,
-  play: d => (onlineGame() ? onlineInput('dart', d) : hit(d.segment, makeDart(d.segment, d.multiplier))),
+  play: d => (onlineGame() ? onlineInput('dart', d) : hit(d.segment, makeDart(d.segment, d.multiplier))), // pas de point d'impact au Cricket (la saisie au doigt n'en garde pas)
+  snap: () => { const g = store.ck; return g && !onlineGame() ? { id: g.id, darts: g.darts } : null; },
   undo: () => { if (!store.ck || !store.ck.darts.length) return false; if (onlineGame()) return onlineInput('undo'); undoCk(); refresh(); return true; },
   validate: () => {
     const g = store.ck;
@@ -388,6 +390,7 @@ export const actions = {
     if (!g) return;
     const s = ckState();
     if (pending(s, g) !== 'visit_end') return;
+    autoscoreValidated(); // 0.37.0
     g.validated = s.dartCount;
     saveCk();
     buzz(BUZZ.dart); sound('validate');

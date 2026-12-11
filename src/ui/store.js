@@ -53,7 +53,7 @@ export const store = {
   setupDraft: null,  // écran « Nouvelle partie » en cours
   crop: null,        // photo en cours de recadrage (screens/photo.js)
   // autoUpdate (lot 6) : recherche automatique de mise à jour (APK « github » seulement), OUI par défaut
-  settings: { theme: 'auto', night: false, vibrate: true, anim: true, sound: true, voice: true, autoUpdate: true, autoBackup: true, heatScale: 'clair', padRing: false, zonePad: 'rangees', voiceInput: true, voiceAsked: false, journal: true, journalInBackup: true }, // journal, journalInBackup : lot 9.5 (journal de débogage) ; autoBackup : lot 9 ; heatScale, padRing, zonePad : lot 8 du 23/11 ; voiceInput, voiceAsked : lot 9.3 (saisie à la voix)
+  settings: { theme: 'auto', night: false, vibrate: true, anim: true, sound: true, voice: true, autoUpdate: true, autoBackup: true, heatScale: 'clair', padRing: false, zonePad: 'rangees', voiceInput: true, voiceAsked: false, voiceKey: false, autoscore: { host: '', on: false }, autoscoreLog: [], journal: true, journalInBackup: true }, // journal, journalInBackup : lot 9.5 (journal de débogage) ; autoBackup : lot 9 ; heatScale, padRing, zonePad : lot 8 du 23/11 ; voiceInput, voiceAsked : lot 9.3 (saisie à la voix)
   maquette: false,
   // Lot 10 : compte en ligne. Le compte lui-même (identifiant, secret) est dans settings.cloudAccount (donc dans la
   // sauvegarde) ; la connexion (jetons) et l'état de la synchronisation sont propres au téléphone, jamais exportés.

@@ -6,6 +6,7 @@ import { MOCK_PLAYERS, EXTRA_PLAYERS, mockGames, mockSeason, mockCricket, mockTr
 import { SEED_SETS, armoryRecord } from '../engine/dartsets.js';
 import { migrateSoirees } from '../engine/soireedrinks.js';
 import { presetVoice } from './voiceinput.js';
+import { presetAutoscore } from './autoscore.js';
 import { presetOnline } from './online.js';
 
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -68,6 +69,10 @@ export function resetMock() {
   store.settings.padRing = false;
   store.settings.zonePad = 'rangees';
   store.settings.voiceInput = true; // lot 9.3
+  store.settings.voiceKey = true; // 0.37.0 : la touche VOIX est masquée d'office dans l'appli ; les scènes la gardent
+  store.settings.autoscore = { host: '', on: false }; // 0.37.0 : comptage automatique
+  store.settings.autoscoreLog = [];
+  presetAutoscore();
   store.settings.voiceAsked = false;
   presetVoice();
   presetOnline(); // lot 9.2

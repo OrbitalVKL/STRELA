@@ -42,6 +42,7 @@ import { log as jlog, clearJournal } from '../journal.js';
 import { presetTrainSheet } from '../trainhonours.js';
 import { presetInfo } from '../info.js';
 import { presetVoice } from '../voiceinput.js';
+import { presetAutoscore } from '../autoscore.js';
 import { presetOnline } from '../online.js';
 import { presetAccount } from './account.js';
 import { presetFriends } from './friends.js';
@@ -57,6 +58,15 @@ const PO1 = 'T20 T20 T20  T20 T20 T20  T20 T20 T20  0 0 0  S20 S20 S1  S20 S20 S
 // Verres (lot 7.1 : avec leur place dans la partie, `at` = fléchettes jouées à ce moment)
 const DRINKS = () => { const h = 3600e3, now = Date.now(); return { p1: [{ t: now - 2 * h, at: 0 }], p2: [{ t: now - h, at: 0 }, { t: now - 0.5 * h, at: 2, v: 0.5 }, { t: now - 0.1 * h, at: 3 }] }; }; // p2 : une pinte (0.8.2)
 const ds = text => text.trim().split(/\s+/).filter(Boolean).map(parseDart);
+/** Journal fictif de la caméra (scène « auto-reglage ») : presque tout juste. */
+function demoAutoLog() {
+  const log = [];
+  const D = (segment, multiplier) => ({ segment, multiplier });
+  for (let i = 0; i < 40; i++) log.push({ kind: 'ok', detected: D(20, 3), corrected: D(20, 3), pos: null, at: i });
+  for (let i = 0; i < 3; i++) log.push({ kind: 'fix', detected: D(20, 3), corrected: D(20, 1), pos: null, at: 100 + i });
+  for (let i = 0; i < 12; i++) log.push({ kind: 'ok', detected: D(16, 2), corrected: D(16, 2), pos: null, at: 200 + i });
+  return log;
+}
 const cfg = (players, startScore = 501, outMode = 'double', legsToWin = 1) => ({ players, startScore, outMode, legsToWin });
 
 /** Partie fabriquée ; `pending` : la dernière volée close attend VALIDER (sinon elle est déjà validée). */
@@ -866,6 +876,16 @@ export const SCENES = {
   'l95-stats': () => { store.settings.modes = { train: true, soiree: true }; return '#/stats'; },
   'l95-stats-train': () => { store.settings.modes = { train: true, soiree: true }; return '#/stats/entrainement'; },
   'l95-serpent': () => { setTr('serpent', 45); presetFocus(store.tr.id, 18); presetInfo(); return '#/entrainement/fin'; },
+  // 0.37.0 : comptage automatique (Autodarts) : son réglage, puis la touche AUTO allumée, en attente du retrait, perdue.
+  'auto-reglage': () => {
+    store.settings.autoscore = { host: '192.168.1.42', on: true };
+    store.settings.autoscoreLog = demoAutoLog();
+    presetAutoscore({ link: 'ok', version: '2.1.0', shape: '2.1', last: 'T20' });
+    return '#/reglages/comptage-auto';
+  },
+  'auto-allume': () => { store.settings.autoscore = { host: '192.168.1.42', on: true }; setGame(cfg(['p1', 'p2']), 'T20'); presetAutoscore({ link: 'ok', version: '2.1.0', shape: '2.1' }); return '#/jeu'; },
+  'auto-retrait': () => { store.settings.autoscore = { host: '192.168.1.42', on: true }; setGame(cfg(['p1', 'p2']), 'T20 S5 S1'); presetAutoscore({ link: 'ok', version: '2.1.0', shape: '2.1', hold: true }); return '#/jeu'; },
+  'auto-perdue': () => { store.settings.autoscore = { host: '192.168.1.42', on: true }; setGame(cfg(['p1', 'p2']), 'T20'); presetAutoscore({ link: 'lost', version: '2.1.0', shape: '2.1' }); return '#/jeu'; },
   // Lot 9.3 : saisie à la voix.
   'voix-ecoute': () => { setGame(cfg(['p1', 'p2']), 'T20'); presetVoice({ listening: true, partial: 'triple vingt double' }); return '#/jeu'; },
   'voix-entendu': () => { setGame(cfg(['p1', 'p2']), 'T20 D16'); presetVoice({ heard: 'triple vingt double seize', labels: ['T20', 'D16'] }); return '#/jeu'; },
