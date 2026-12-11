@@ -2467,10 +2467,21 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .ktile.sm > b { font-size: 21px; }
 .ktile .lvw { font-size: 20px; }
 .ktile .ktr { margin-top: 2px; font-size: 10.5px; font-weight: 700; color: var(--dim); }
-.ktr.up { color: var(--good-text); }
-.ktr.down { color: var(--red-text); }
 .ktile .kspark { width: 100%; height: 28px; margin-top: auto; }
 .ktile .kd { font-size: 10.5px; color: var(--dim); }
+.ktile > small.kl { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.ktile > small.kl > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+/* sens : petit carré ↑ / ↓ à droite du libellé (0.35.1) */
+.sens { flex: none; display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid var(--dim); color: var(--fg); font-size: 10px; font-weight: 800; line-height: 1; letter-spacing: 0; }
+/* pastille d'écart : verte = mieux, rouge = moins bien, neutre = égal */
+.ktile .lastlab { margin-top: 5px; font-weight: 400; }
+.ktile .lastlab + .pas { margin-top: 2px; }
+.ktile .pas { align-self: flex-start; max-width: 100%; margin-top: 5px; padding: 3px 7px 3px 6px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--pas-ink); overflow-wrap: anywhere; line-height: 1.25; }
+.pas.g { background: var(--board-green); }
+.pas.r { background: var(--red); }
+.ktile .pas.eq { background: transparent; color: var(--dim); border: var(--rule); font-weight: 700; }
+.sens-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: -2px 0 8px; font-size: 10.5px; color: var(--dim); letter-spacing: 0.02em; }
+.sens-key span { display: inline-flex; align-items: center; gap: 5px; }
 .ktile .ksrc { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 6px; min-width: 0; font-size: 10px; color: var(--dim); letter-spacing: 0.02em; }
 .ktile .ksrc .ico { flex: 0 0 auto; width: 14px; height: 14px; }
 .ktile .ksrc.go { margin-top: auto; padding-top: 6px; border-top: var(--rule); color: var(--fg); font-weight: 700; letter-spacing: 0.06em; }
@@ -2636,11 +2647,10 @@ button.frpick[aria-pressed="true"] { outline: 2px solid var(--fg); outline-offse
 .spx-grid .ktile > b { font-size: 28px; }
 .spx-grid .ktile .ksrc { position: absolute; right: 8px; top: 10px; margin: 0; }
 .spx-grid .ktile .kd { margin-top: auto; padding-top: 6px; }
-.spx-grid .ktile .ktr + .kd, .spx-grid .ktile .kd + .kd { margin-top: 2px; padding-top: 0; }
+.spx-grid .ktile .ktr + .kd, .spx-grid .ktile .pas + .kd, .spx-grid .ktile .kd + .kd { margin-top: 2px; padding-top: 0; }
 .spx-gos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .spx-go { flex: 1 1 140px; min-height: 48px; }
 .spx-go .ico { width: 14px; height: 14px; }
-.ktr.eq { color: var(--dim); }
 .defrow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; padding: 0 4px; border: 0; background: none; color: var(--dim); font-size: 11.5px; text-align: left; }
 .defrow .ico { width: 16px; height: 16px; flex: 0 0 auto; }
 .defrow span { flex: 1; min-width: 0; }

@@ -25,7 +25,7 @@ const putKey = (page, store, key, value) => page.evaluate(([s, k, v]) => new Pro
 const flat = s => s.replace(/\s+/g, ' ').trim();
 const tileText = (page, k) => page.$eval(`.sxe .ktile[data-k="${k}"] > b`, e => e.innerText).then(flat);
 const openAll = page => page.evaluate(() => { for (let i = 0; i < 4; i++) for (const b of document.querySelectorAll('.spx [data-act="sx-fold"]')) if (b.getAttribute('aria-expanded') !== 'true' && b.getAttribute('aria-pressed') !== 'true') b.click(); });
-const labelsOf = page => page.$$eval('.sxe .ktile > small, .sxe .kpi > small, .sxe .evl > li > span:first-child', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim().toLowerCase()));
+const labelsOf = page => page.$$eval('.sxe .ktile > small, .sxe .kpi > small, .sxe .evl > li > span:first-child', els => els.map(e => { const c = e.cloneNode(true); c.querySelectorAll('.sens').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim().toLowerCase(); }));
 const grp = (pid, id, at, n, extra = {}) => ({ id, player: pid, startedAt: at, endedAt: at + 600000, setId: 'ds-torpedo-22', mode: 'coach', exercise: 'groupement',
   darts: Array.from({ length: 9 }, (_, i) => (i < n ? { segment: 20, multiplier: 1 } : i === 8 ? { segment: 0, multiplier: 1 } : { segment: 5, multiplier: 1 })), ...extra });
 const solo = (pid, id, at, exercise, game, darts, extra = {}) => ({ id, player: pid, startedAt: at, endedAt: at + 600000, setId: 'ds-torpedo-22', mode: 'jeu', exercise, game, darts: ds(darts), ...extra });
@@ -275,7 +275,7 @@ test('Exercices : « Séances » une seule fois, pas de double courbe de précis
     await page.evaluate(() => { location.hash = '#/stats/entrainement/exercices'; });
     await page.waitForSelector('.sxe[data-space="exercices"] [data-block="derniere"]');
     await openAll(page);
-    const heads = await page.$$eval('.sxe .ktile > small, .sxe .kpi > small, .sxe th', els => els.map(e => e.innerText.replace(/\s+/g, ' ').trim().toLowerCase()));
+    const heads = await page.$$eval('.sxe .ktile > small, .sxe .kpi > small, .sxe th', els => els.map(e => { const c = e.cloneNode(true); c.querySelectorAll('.sens').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim().toLowerCase(); }));
     assert.equal(heads.filter(h => h === 'séances').length, 1, '« Séances » une seule fois');
     assert.equal(await page.locator('[data-fold="se-sets"]').count(), 0, 'un seul jeu : pas de bloc par jeu');
     const chips = await page.$$eval('[data-fold="se-courbe"] [data-act="se-metric"]', els => els.map(e => e.getAttribute('data-arg')));

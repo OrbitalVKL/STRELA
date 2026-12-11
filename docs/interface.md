@@ -1410,6 +1410,17 @@ Liste complète des routes redirigées, fichiers supprimés et informations dép
 - Tests : `routes-redirections` (table, retour, pas de boucle), `indicateur-unique` (accueil Entraînement, profil, Exercices avec Exporter, Parties solo avec
   Records), `stats-entrainement-parties-parcours` et `stats-entrainement-parcours` (blocs, exports) ; anciens parcours de l'onglet réécrits sur Stats › Entraînement.
 
+## Écarts en pastille (après 0.35.0)
+
+Les tuiles de chiffres clés (Stats › Parties, Stats › Entraînement › Exercices et Parties solo, résumé d'une partie) montrent l'écart à l'habitude
+en pastille ; code commun : `src/ui/deltapill.js`.
+- **Couleur = mieux / moins bien** d'après `dir` du glossaire (pas d'après le signe) : vert (`--board-green`) mieux, rouge (`--red`) moins bien, contour neutre « = égal ».
+- **Triangle et signe = la vraie variation** : ▼ −0,9 bust est vert (moins de busts = mieux). Les mots « mieux » / « moins bien » restent dans `title` et `aria-label`.
+- **Unité écrite et accordée** : pts, busts, volées, marques, bulls ; singulier sous 2 (« +1 bust », « +1,5 pt ») ; `%`, `mpr`, `fl.`, `cm`, `m.` invariables. Un écart de **taux** s'écrit en `%` (« −0,5 % »), jamais en « pts ».
+- **Carré ↑ / ↓** près du libellé (`.sens`, `aria-label`) : ↑ plus haut = mieux, ↓ plus bas = mieux ; légende `sensKeyHtml` au-dessus du bloc, limitée aux sens présents.
+- **Stats Parties / Entraînement** : étiquette « dernière séance » au-dessus de la pastille, puis « habitude … » ; le résumé de partie n'a pas l'étiquette.
+- **Comparer** : l'écart du meilleur prend le signe − quand `dir` < 0 (« G. −0,8 », `gapText`).
+
 ## Version 0.33.0 (09/12 : menu Stats, couleurs, carte de chaleur et armurerie comparées)
 
 Détail : docs/comparer.md « Retours du 09/12 ». La tuile Stats de l'espace Entraînement (home2.js, training.js) ouvre `#/stats` ; `statsBack` ne saute plus le menu.
