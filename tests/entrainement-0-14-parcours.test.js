@@ -46,7 +46,7 @@ test('jeux en solo : X01 et Cricket, stats réservées aux jeux', { skip, timeou
     await page.waitForSelector('.trhub');
 
     // Mode JEUX : X01, 301, sortie simple.
-    await page.click('[data-act="tr-mode"][data-arg="jeu"]');
+    await page.click('[data-act="tr-sheet"][data-arg="x01"]');
     await page.click('[data-act="tr-game"][data-arg="start|301"]');
     await page.click('[data-act="tr-game"][data-arg="out|single"]');
     await page.click('[data-act="tr-start"][data-arg="x01"]');
@@ -77,8 +77,9 @@ test('jeux en solo : X01 et Cricket, stats réservées aux jeux', { skip, timeou
     // Cricket : T20 ferme le 20 ; arrêté en cours.
     await page.evaluate(() => { location.hash = '#/entrainement'; });
     await page.waitForSelector('.trhub');
-    await page.click('[data-act="tr-game"][data-arg="kind|cricket"]');
+    await page.click('[data-act="tr-sheet"][data-arg="cricket"]');
     await page.click('[data-act="tr-start"][data-arg="cricket"]');
+    await page.click('[data-act="tr-start-yes"]'); // le X01 relancé est en cours : confirmation (0.35)
     await page.waitForSelector('.game.trgame .ckline');
     await t20(page);
     assert.equal(await page.locator('.ckline span.shut').count(), 1);

@@ -27,7 +27,7 @@ test('sons : verdict par rapport à la cible visée, familles, volume', { skip, 
     };
     await page.evaluate(() => { location.hash = '#/entrainement'; });
     await page.waitForSelector('.trhub');
-    await page.click('.propose + .btn[data-act="tr-start"]');
+    await page.click('.tr-propose');
     await page.waitForSelector('.game.train');
     // La cible visée de la première série (secteur au bandeau).
     const target = await page.evaluate(() => window.__strelaTrTarget && window.__strelaTrTarget());

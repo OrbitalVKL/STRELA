@@ -261,9 +261,9 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
-## État (bilan de soirée tous jeux et verres de la soirée, branche claude/project-thread-yy4mu8, version donnée à la fusion)
+## État (version 0.35.0 : bilan de soirée tous jeux, verres de la soirée, ordre de passage, menu Entraînement en tuiles)
 
-- **Fait** (11/12) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/kpi-soiree/). Spécification et décisions :
+- **Bilan de soirée** (11/12, PR 73) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/kpi-soiree/). Spécification et décisions :
   docs/kpi-soiree.md. Toute partie lancée en soirée porte `soiree` (X01, Cricket, Killer, cible) ; anciens Cricket rattachés une fois
   (avant `settings.soireeAttachUntil`). Verres : registre unique `settings.soirees` (src/engine/soireedrinks.js), migré au chargement
   depuis `g.drinks`, les verres hors partie et les verres « retrouvés » d'après `drinksBefore` ; les verres pris en X01 sont aussi
@@ -271,15 +271,16 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   tableau de bord tous jeux, rapport en 4 feuilles (bilan, par jeu, moments, duels), résumé ; moments : src/engine/moments.js.
 - Choix faits sans Guillaume (à lui dire) : verres hors partie non envoyés aux amis ; FUSIONNER garde le registre local d'une soirée
   déjà présente ; un verre retrouvé est daté juste avant la partie qui le montre ; Killer : « volées killer » au lieu de « fois killer ».
-- Intégration attendue : PR « ordre de passage » (store.js › soireeRanking) → utiliser ranking.js › rankAll (classement tous jeux).
-
-## État (version 0.34.1 : ordre de passage en soirée)
-
-- **0.34.1** (11/12) : demande de Guillaume. En soirée, « Tiré au sort » suit le classement de la soirée à l'envers (le 1er lance en dernier) :
-  src/engine/order.js › `soireeOrder` (pur, tests/ordre-soiree.test.js), store.js › `orderFor` / `soireeRanking` (X01 de la soirée + Cricket lancé
-  depuis son début, `rankPlayers`), pour X01, Cricket, Killer, cible et REVANCHE. Aucune migration.
+- **Ordre de passage** (11/12, PR 72) : demande de Guillaume. En soirée, « Tiré au sort » suit le classement de la soirée à l'envers (le 1er lance en dernier) :
+  src/engine/order.js › `soireeOrder` (pur, tests/ordre-soiree.test.js), store.js › `orderFor` / `soireeRanking` (classement tous jeux de la
+  soirée : `rankAll` sur les parties `g.soiree`), pour X01, Cricket, Killer, cible et REVANCHE. Aucune migration.
 - Choix faits sans Guillaume (annoncés) : 1re partie = vrai tirage ; non classés en tête (mélangés) ; ex æquo parfaits mélangés ; en ligne = vrai tirage ;
-  Killer / cible ne comptent pas au classement (à revoir quand le bilan de soirée comptera tous les jeux : remplacer `soireeRanking`).
+  Killer et cible comptent au classement depuis la livraison commune.
+- **Menu Entraînement en tuiles** (11/12, PR 74) : demande de Guillaume, choisi sur maquettes (/mnt/project-files/entrainement-menu/maquettes/menu-tuiles-*.png). Plus d'onglets
+  Coaché / Libre / Jeux : `#/entrainement` = exercice proposé (gros bouton `.tr-propose`) puis 25 tuiles (`HUB_KEYS`, icônes src/ui/trainicons.js) ;
+  X01, Cricket, Libre et le jeu de fléchettes se règlent dans une feuille (`tr-sheet`). Spécification et choix : docs/menu-entrainement.md. Aucune migration
+  (`training.mode` n'est plus lu). Tests : entrainement-menu(-parcours).
+
 
 ## État (version 0.34.0 : Killer et jeux de cible à plusieurs)
 

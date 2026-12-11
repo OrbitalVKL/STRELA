@@ -68,7 +68,7 @@ test('deux espaces : accueil, stats en tuiles, fiche, records, séances, déroul
     assert.equal(await page.locator('.tile3[href="#/seances"], .tile3[href="#/records/e"], .tile3[href="#/stats/entrainement"]').count(), 0);
     for (const h of ['#/armurerie', '#/conseils']) assert.equal(await page.locator(`.tile3[href="${h}"]`).count(), 1, h);
     await go(page, '#/entrainement', '.trhub');
-    await page.click('[data-act="tr-mode"][data-arg="jeu"]');
+    await page.click('[data-act="tr-sheet"][data-arg="x01"]');
     await page.click('[data-act="tr-game"][data-arg="start|301"]');
     await page.click('[data-act="tr-game"][data-arg="out|single"]');
     await page.click('[data-act="tr-start"][data-arg="x01"]');

@@ -1,25 +1,26 @@
 // Strela — entraînement solo (lot 8, docs/entrainement.md). Écrans :
-//   #/entrainement            choix : joueur, jeu de fléchettes, COACHÉ (exercice proposé, niveau) ou LIBRE (cible et
-//                             nombre de fléchettes), dernières séances, raccourcis (stats, conseils, armurerie)
+//   #/entrainement            menu en tuiles (0.35) : jeu de fléchettes, exercice proposé par le coach, toutes les tuiles
+//                             (feuille de réglages pour X01, Cricket, Libre), dernières séances, raccourcis (stats, conseils, armurerie)
 //   #/entrainement/jeu        saisie : pavé en portrait — secteur entier (S / D / T puis le nombre, d'un appui) ou
 //                             secteur touché (le nombre, puis sa zone, simple intérieur / extérieur), réglage `padRing`
 //                             changé sur le pavé même ; cible au doigt en paysage (loupe) ; HORS CIBLE saisissable ; ANNULER
 //   #/entrainement/fin        séance finie (pas encore enregistrée) : analyse, TERMINER, ENCORE UNE SÉRIE (libre)
 //   #/entrainement/seance/<id> détail d'une séance close : analyse, et sa gestion (0.13.0) : note, refaire, reprendre
 //                             (arrêtée), joueur, jeu de fléchettes de chaque partie de la séance, mettre de côté, supprimer
-// 0.14.0 : mode JEUX — X01 et Cricket en solo, aux vraies règles (même saisie ; en tête, le reste et la finition
+// 0.14.0 : jeux — X01 et Cricket en solo, aux vraies règles (même saisie ; en tête, le reste et la finition
 // proposée, ou les cibles du Cricket ; analyse du jeu et carte de chaleur à la fin).
 // Moteur : engine/training.js (exercices, analyse, coach) ; données : store.js (section « entraînement solo »).
 import { store, allTrainings, receivedNote, activePlayers, playerById, trState, startTraining, trThrow, trUndo, trAddBlock, closeTraining, deleteTrainings, trainingById, dartSetById, anySetById, saveTrSetup,
   trChangeSet, updateTraining, resumeTraining, saveTr, profilePlayer, saveSetting } from '../store.js';
 import { esc, ico, topBar, plural, when } from '../dom.js';
 import { avatarHtml } from '../avatars.js';
-import { EXERCISES, analyze, suggestNext, nextFor, levelOf, LEVELS, LEVEL_EXERCISES, ALL_EXERCISES, exerciseLevel, goalOf, goalMet, setRuns, setAt, setsUsed, trainingDartLabel, targetLabel, sessionVolleysSafe, zoneLabelOf, ZONES_FOR, ZONE_LABEL, BULL_ZONE_LABEL,
+import { EXERCISES, analyze, suggestNext, nextFor, levelOf, LEVELS, LEVEL_EXERCISES, exerciseLevel, goalOf, goalMet, setRuns, setAt, setsUsed, trainingDartLabel, targetLabel, sessionVolleysSafe, zoneLabelOf, ZONES_FOR, ZONE_LABEL, BULL_ZONE_LABEL,
   isHit, sessionValue, cleanTarget, aimPoint, appPoint, pointsOf, trainingState, GAME_EXERCISES, GAME_LEGS, isGameSession, cleanGame, gameLabel, heatCounts,
   rulesOf, volleyInfo, OFF_R, FUN_KEYS, isFunSession, soloDefiNow, countedTrainings } from '../../engine/training.js';
 import { DEFIS } from '../../engine/defis.js';
 import { micButton, registerVoice } from '../voiceinput.js';
 import { FUN } from '../../engine/fun.js';
+import { trainIcon } from '../trainicons.js';
 import { START_SCORES } from '../../engine/x01.js';
 import { CRICKET_TARGETS } from '../../engine/cricket.js';
 import { suggestCheckout, checkoutPrefs } from '../../engine/checkout.js';
@@ -78,7 +79,7 @@ export const volleyCount = v => Math.max(3, Math.min(99, Math.round((Number(v) |
 let detSeen = null;     // séance dont le détail est ouvert (« Autres actions » se replie en changeant de séance)
 let othersActOpen = false; // détail d'une séance : bloc « Autres actions » déplié
 let addDraft = null; // libre : série ajoutée en fin de séance { s, z, n }
-export function presetTraining({ add = null, others = false, fun = false, actions = false } = {}) { addDraft = add; othersOpen = others; funOpen = fun; othersActOpen = actions; }
+export function presetTraining({ add = null, actions = false, sheet = null } = {}) { addDraft = add; othersActOpen = actions; presetTrSheet(sheet); }
 
 /** Choix d'un jeu de fléchettes (avec son dessin) : `act` = commande, `cur` = jeu choisi ('' : sans jeu). */
 export function setCards(act, cur, { withNone = true } = {}) {
@@ -149,27 +150,6 @@ const allSessions = () => [...allTrainings().filter(r => !store.tr || r.id !== s
 /** Lot 9.6 B : séances closes du même joueur et du même exercice, avant celle-ci (plus anciennes d'abord) ; mises de côté
  *  exclues. Lot B : c'est l'habitude de engine/habit.js, sans filtre de période. */
 const previousSame = r => previousSessions(allTrainings(), r);
-/** Dernière séance complète d'un exercice (la plus récente, toutes séances confondues). */
-const lastOf = (pid, key) => countedTrainings(allTrainings()).filter(r => r.player === pid && r.exercise === key && !r.stopped).reduce((m, r) => (!m || r.startedAt > m.startedAt ? r : m), null);
-
-function exerciseRows(pid, proposed, keys, level) {
-  return `<ul class="exl">${keys.map(k => {
-    const ex = EXERCISES[k];
-    const last = lastOf(pid, k);
-    const sv = last ? sessionValue(last) : null;
-    const ok = last ? goalMet(last, analyze(last), level) : null;
-    const goal = goalText(k, level);
-    // Lot 8 du 23/11 (2.1) : l'encart « Règles » : objectif, déroulé, réussi, moment de la saisie, et l'objectif chiffré.
-    const info = infoBox(`tr-ex-${k}`, `<b>Règles</b>${rulesHtml(k)}${goal ? `<b>Objectif chiffré</b> (niveau ${esc(LEVELS[level].toLowerCase())}) : ${esc(goal)}.` : ''}`);
-    return `<li class="${k === proposed ? 'on' : ''}"><button type="button" class="exr" data-act="tr-start" data-arg="${k}">
-      <span class="t"><b>${esc(ex.name)}</b><small>${esc(ex.short)}${goal ? ` · obj. ${esc(goal)}` : ''}</small></span>
-      <span class="v">${sv ? `<small>DERNIÈRE</small><b>${fmtValue(sv)}${ok ? ' ✓' : ''}</b>` : '<small>JAMAIS</small>'}</span>${ico('play')}</button>
-      ${infoBtn(`tr-ex-${k}`)}</li>${info ? `<li class="exi">${info}</li>` : ''}`;
-  }).join('')}</ul>`;
-}
-
-let othersOpen = false; // exercices des autres niveaux, repliés
-let funOpen = false;    // jeux de cible (lot 8 du 23/11), repliés
 
 // Lot 8 du 23/11 (4.3) : chaque séance est une carte — en-tête : date, exercice, jeu de fléchettes, résultat clé ; le
 // détail fléchette par fléchette (volée par volée, avec la cible visée) se déplie au toucher ; VOIR LA SÉANCE ouvre
@@ -238,6 +218,51 @@ export const sessionFlags = r => [setsText(r), r.stopped ? 'arrêtée' : '', r.e
 /** Libre : « T20 ×9 · 19 ×9 ». */
 export const libreLabel = r => (r.blocks || []).map(b => `${targetLabel(b)} ×${b.n}`).join(' · ') || 'Libre';
 
+// Menu Entraînement en tuiles (docs/menu-entrainement.md, 11/12/2026) : tout ce qu'on peut jouer dans une seule liste.
+/** Clés des tuiles, dans l'ordre : X01, Cricket, Libre, exercices du niveau débutant, puis de l'intermédiaire, puis jeux de cible. */
+export const HUB_KEYS = Object.freeze([...new Set(['x01', 'cricket', 'libre', ...LEVEL_EXERCISES.debutant, ...LEVEL_EXERCISES.intermediaire, ...FUN_KEYS])]);
+/** Tuiles qui ouvrent une feuille de réglages au lieu de lancer la séance. */
+const SHEET_KEYS = ['x01', 'cricket', 'libre'];
+let sheetOpen = null; // feuille ouverte sur l'accueil : 'x01' | 'cricket' | 'libre' | 'set' (jamais gardée d'un écran à l'autre)
+let startAsk = null; // exercice à lancer une fois confirmé l'arrêt de la séance en cours (confirmation de l'accueil)
+export function presetTrSheet(k = null) { sheetOpen = ['x01', 'cricket', 'libre', 'set'].includes(k) ? k : null; startAsk = null; }
+// Quitter l'accueil (lien ARMURERIE de la feuille, retour…) referme feuille et confirmation : au retour, rien d'ouvert.
+// Écouteur posé avant celui de l'appli (modules chargés dans l'ordre) : remis à zéro avant le dessin du nouvel écran.
+if (typeof window !== 'undefined') window.addEventListener('hashchange', () => { if (location.hash !== '#/entrainement') { sheetOpen = null; startAsk = null; } });
+
+/** Unité affichée après la dernière valeur d'une tuile (« MOY. », « FL. », « MPR »). */
+function unitOf(key, sv) {
+  if (!sv || sv.fmt === 'pct') return '';
+  if (sv.fmt === 'avg') return 'MOY.';
+  if (sv.fmt === 'mpr') return 'MPR';
+  const ex = EXERCISES[key];
+  if (ex.fun) return String(FUN[key].unit || '').toUpperCase();
+  if (ex.clock && ex.clock.max) return 'DOUBLES';
+  if (ex.clock) return 'FL.';
+  return '';
+}
+
+/** Dernière séance finie de chaque exercice, parmi les séances comptées du joueur (calculée une fois par rendu). */
+function lastByExercise(mine) {
+  const m = new Map();
+  for (const r of mine) if (!r.stopped && (!m.has(r.exercise) || r.startedAt > m.get(r.exercise).startedAt)) m.set(r.exercise, r);
+  return m;
+}
+
+function hubTile(key, level, lasts) {
+  const ex = EXERCISES[key];
+  const sheet = SHEET_KEYS.includes(key);
+  const last = key === 'libre' ? null : lasts.get(key) || null;
+  const sv = last ? sessionValue(last) : null;
+  const ok = last && sv ? goalMet(last, analyze(last), level) : false;
+  const val = sv ? `<span class="trv">${fmtValue(sv)}${unitOf(key, sv) ? ` <small>${esc(unitOf(key, sv))}</small>` : ''}${ok ? ' <i class="ok">✓</i>' : ''}</span>`
+    : key === 'libre' ? '<span class="trv"></span>' : '<span class="trv"><small>JAMAIS</small></span>';
+  return `<button type="button" class="tile3 trtile" data-key="${key}" data-act="${sheet ? 'tr-sheet' : 'tr-start'}" data-arg="${key}">
+    <span class="trt">${trainIcon(key)}<b>${esc(ex.name)}</b></span>
+    <span class="trx">${esc(ex.short)}</span>
+    <span class="trf">${val}${sheet ? '<span class="trg">RÉGLER ›</span>' : ''}</span></button>`;
+}
+
 export function trainingHub() {
   const su = trSetup();
   if (!su.player) {
@@ -249,34 +274,15 @@ export function trainingHub() {
   const resume = store.tr
     ? `<a class="btn accent big resume tr-resume" href="${st.done ? '#/entrainement/fin' : '#/entrainement/jeu'}">${ico('play')} ${st.done ? 'SÉANCE FINIE : VOIR' : 'REPRENDRE LA SÉANCE'}<small>${esc(sessionTitle(store.tr))} · ${plural(store.tr.darts.length, 'fléchette', 'fléchettes')}</small></a>`
     : '';
-  const mode = `<div class="seg trmode">${[['coach', 'Coaché'], ['libre', 'Libre'], ['jeu', 'Jeux']].map(([k, l]) => `<button type="button" data-act="tr-mode" data-arg="${k}" aria-pressed="${su.mode === k}">${l}</button>`).join('')}</div>`;
-  let body;
-  if (su.mode === 'coach') {
-    const level = levelOf(allSessions(), su.player).level;
-    const next = suggestNext(allSessions(), su.player, level);
-    const ex = EXERCISES[next.key];
-    const mineKeys = LEVEL_EXERCISES[level];
-    const others = ALL_EXERCISES.filter(k => k !== 'libre' && !GAME_EXERCISES.includes(k) && !FUN_KEYS.includes(k) && !mineKeys.includes(k));
-    body = `${levelCard(su.player)}
-      <div class="propose"><small>EXERCICE PROPOSÉ</small><b>${esc(ex.name)}</b><span>${esc(ex.short)} · ${esc(next.why)}</span></div>
-      <button type="button" class="btn ${resume ? 'accent-line' : 'accent'} big" data-act="tr-start" data-arg="${next.key}">${ico('target')} COMMENCER</button>
-      <div class="sec">Exercices · niveau ${esc(LEVELS[level].toLowerCase())}${infoBtn('tr-exs')}</div>
-      ${infoBox('tr-exs', 'Le coach propose un exercice d\'après la dernière séance (un écart à corriger, un objectif tenu), sinon un exercice de ton niveau pas encore fait, ou le moins récent. Touchez un autre exercice pour le lancer ; (i) donne son but et son objectif ; ✓ : la dernière séance tient l\'objectif.')}
-      ${exerciseRows(su.player, next.key, mineKeys, level)}
-      <button type="button" class="fold" data-act="tr-fold" aria-expanded="${othersOpen}"><span>${level === 'debutant' ? 'Exercices du niveau intermédiaire' : 'Exercices du niveau débutant'}</span><span class="n">${others.length}</span>${ico(othersOpen ? 'up' : 'down')}</button>
-      ${othersOpen ? exerciseRows(su.player, next.key, others, level) : ''}
-      <button type="button" class="fold" data-act="tr-fold-fun" aria-expanded="${funOpen}"><span>Jeux de cible</span><span class="n">${FUN_KEYS.length}</span>${ico(funOpen ? 'up' : 'down')}</button>
-      ${funOpen ? `<p class="note">Plus ludiques : parcours, golf, Shanghai, Killer… Ils comptent dans les stats (précision, écarts), pas pour le niveau.</p>${exerciseRows(su.player, next.key, FUN_KEYS, level)}` : ''}`;
-  } else if (su.mode === 'jeu') {
-    body = gamePicker(su, resume);
-  } else {
-    const t = su.free;
-    body = `<div class="sec">Cible${infoBtn('tr-free')}</div>
-      ${infoBox('tr-free', `Choisis le secteur, la zone et le nombre de fléchettes (par volées de 3). Pendant la séance, l'appli compare la cible visée et les impacts : précision, et vers où partent les fléchettes. À la fin, ENCORE UNE SÉRIE ajoute une autre cible à la même séance. <b>Règles</b>${rulesHtml('libre')}`)}
-      ${targetPicker(t, 'setup')}
-      <button type="button" class="btn ${resume ? 'accent-line' : 'accent'} big" data-act="tr-start" data-arg="libre">${ico('target')} VISER ${esc(targetLabel(t))} · ${t.n} FL.</button>`;
-  }
   const mine = countedTrainings(allTrainings()).filter(r => r.player === su.player); // lot B : mises de côté non comptées
+  const lv = levelOf(allSessions(), su.player);
+  const level = lv.level;
+  const lasts = lastByExercise(mine);
+  const next = suggestNext(allSessions(), su.player, level);
+  const nx = EXERCISES[next.key];
+  const curSet = su.setId ? store.dartSets.find(x => x.id === su.setId) : null;
+  const setLine = `<button type="button" class="trsetl" data-act="tr-sheet" data-arg="set"><span class="setd" aria-hidden="true">${curSet ? dartDiagram({ set: curSet, shape: curSet.shape, flight: curSet.flight, colors: curSet.colors, mini: true }) : ''}</span>
+    <span class="t"><small>JEU DE FLÉCHETTES</small><b class="ell">${esc(curSet ? curSet.name : 'Sans jeu noté')}</b></span><span class="g">CHANGER ›</span></button>`;
   const tiles = [
     ['#/stats', 'stats', 'Stats', mine.length ? plural(mine.length, 'séance', 'séances') : 'aucune séance'],
     ['#/conseils', 'info', 'Conseils', '4 fiches'],
@@ -284,43 +290,68 @@ export function trainingHub() {
   ];
   return `<div class="screen trhub">${topBar('Entraînement', backFrom('#/'))}
     <div class="pad">${resume}
-      <div class="who2" style="margin-top:14px">${avatarHtml(p, 44)}<div><b class="nm">${esc(p.name)}</b><span>${plural(mine.length, 'séance', 'séances')}</span></div></div>
-      ${setChips(su)}
-      <div class="sec">Mode${infoBtn('tr-mode')}</div>
-      ${infoBox('tr-mode', '<b>Coaché</b> : l\'appli propose un exercice, analyse tes fléchettes et propose corrections, conseils et exercice suivant. <b>Libre</b> : tu fixes tes cibles (secteur, zone, nombre de fléchettes) ; l\'appli montre les écarts. <b>Jeux</b> : une vraie partie de X01 ou de Cricket, seul, aux règles du jeu, pour essayer un jeu de fléchettes en conditions réelles.')}
-      ${mode}${body}
+      <div class="who2 trwho">${avatarHtml(p, 44)}<div><b class="nm">${esc(p.name)}</b><span>Niveau ${esc(LEVELS[level].toLowerCase())} · ${plural(mine.length, 'séance', 'séances')}</span></div></div>
+      ${setLine}
+      <button type="button" class="btn ${resume ? 'accent-line' : 'accent'} big tr-propose" data-act="tr-start" data-arg="${next.key}"><b>${esc(nx.name)}</b><small>Proposé par le coach · ${esc(nx.short)}</small></button>
+      <div class="sec">Tout ce qu'on peut jouer <span class="n">${HUB_KEYS.length}</span></div>
+      <div class="tiles3 trtiles3">${HUB_KEYS.map(k => hubTile(k, level, lasts)).join('')}</div>
       <nav class="tiles2 trtiles" aria-label="Entraînement">${tiles.map(([h, i, l, s]) => `<a class="tile2" href="${h}">${ico(i)}<b data-shrink>${l}</b><span data-shrink>${s}</span></a>`).join('')}</nav>
       ${mine.length ? `<div class="sec">Dernières séances <span class="n">${mine.length}</span></div><ul class="trl">${mine.slice(0, 8).map(sessionRow).join('')}</ul>
         ${mine.length > 8 ? '<a class="btn ghost" href="#/stats/entrainement">TOUTES LES SÉANCES DANS LES STATS</a>' : ''}` : ''}
-    </div></div>`;
+    </div>${sheetOpen ? hubSheet(su, resume, lasts) : ''}${startAsk ? startConfirm() : ''}</div>`;
 }
 
 export const sessionTitle = r => (r.exercise === 'libre' ? `Libre · ${libreLabel(r)}` : isGameSession(r) ? [EXERCISES[r.exercise].name, gameLabel(r)].filter(Boolean).join(' · ') : (EXERCISES[r.exercise] || EXERCISES.libre).name);
 
-/** Choix d'un jeu en solo (0.14.0) : X01 (départ, sortie, manches) ou Cricket (manches). */
-function gamePicker(su, resume) {
-  const g = su.game;
-  const chip = (field, v, label, cur) => `<button type="button" class="chip2" data-act="tr-game" data-arg="${field}|${v}" aria-pressed="${cur === v}">${label}</button>`;
+/** Feuille de réglages de l'accueil : X01, Cricket, Libre (avec JOUER / VISER) ou choix du jeu de fléchettes. */
+function hubSheet(su, resume, lasts) {
+  const key = sheetOpen;
+  const title = key === 'set' ? 'Jeu de fléchettes' : EXERCISES[key].name;
+  const shell = body => `<div class="sheet-bg trsheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-layer><div class="sheet">
+    <header class="top" data-layer><h1><span>${esc(title)}</span></h1><button type="button" class="act" data-act="tr-sheet-close" aria-label="Fermer">${ico('close')}</button></header>
+    <div class="body trsbody">${body}</div></div></div>`;
+  if (key === 'set') return shell(setChips(su));
   const level = levelOf(allSessions(), su.player).level;
-  const last = lastOf(su.player, g.kind);
+  const goal = goalText(key, level);
+  const last = key === 'libre' ? null : lasts.get(key) || null;
   const sv = last ? sessionValue(last) : null;
-  const goal = goalText(g.kind, level);
-  const rec = { exercise: g.kind, game: g };
-  return `<div class="sec">Jeu${infoBtn('tr-game')}</div>
-    ${infoBox('tr-game', `Seul, on vise comme en partie : c'est là que comptent, dans les stats, la part de triples et de doubles et la carte de chaleur (sur un exercice, la cible est imposée). La finition proposée en X01 suit ta fiche joueur. <b>Règles · ${g.kind === 'x01' ? 'X01' : 'Cricket'}</b>${rulesHtml(g.kind)}`)}
-    <div class="seg trgame">${[['x01', 'X01'], ['cricket', 'Cricket']].map(([k, l]) => `<button type="button" data-act="tr-game" data-arg="kind|${k}" aria-pressed="${g.kind === k}">${l}</button>`).join('')}</div>
+  const lastLine = key === 'libre' ? '' : `<p class="note">${sv ? `Dernière : <b>${fmtValue(sv)}</b> ${esc(sv.label.toLowerCase())}` : 'Jamais joué'}${goal ? ` · objectif (niveau ${esc(LEVELS[level].toLowerCase())}) : ${esc(goal)}` : ''}</p>`;
+  const cta = `${resume ? 'accent-line' : 'accent'}`;
+  if (key === 'libre') {
+    const t = su.free;
+    return shell(`<p class="note trfirst">Choisis le secteur, la zone et le nombre de fléchettes (par volées de 3) : l'appli compare la cible visée et les impacts. ${infoBtn('tr-free')}</p>
+      ${infoBox('tr-free', `ENCORE UNE SÉRIE, à la fin, ajoute une autre cible à la même séance. <b>Règles</b>${rulesHtml('libre')}`)}
+      ${targetPicker(t, 'setup')}
+      <button type="button" class="btn ${cta} big" data-act="tr-start" data-arg="libre">${ico('target')} VISER ${esc(targetLabel(t))} · ${t.n} FL.</button>`);
+  }
+  const g = { ...su.game, kind: key };
+  const chip = (field, v, label, cur) => `<button type="button" class="chip2" data-act="tr-game" data-arg="${field}|${v}" aria-pressed="${cur === v}">${label}</button>`;
+  const rec = { exercise: key, game: g };
+  return shell(`<p class="note trfirst">${key === 'x01' ? 'Seul, aux vraies règles. La finition proposée suit ta fiche joueur.' : 'Seul, aux vraies règles : fermer du 20 au 15 et le bull.'} ${infoBtn('tr-game')}</p>
+    ${infoBox('tr-game', `Seul, on vise comme en partie : c'est là que comptent, dans les stats, la part de triples et de doubles et la carte de chaleur (sur un exercice, la cible est imposée). <b>Règles · ${key === 'x01' ? 'X01' : 'Cricket'}</b>${rulesHtml(key)}`)}
     <div class="tpick">
-      ${g.kind === 'x01' ? `<span class="small dim caps">Départ</span><div class="chips2">${START_SCORES.map(v => chip('start', v, v, g.startScore)).join('')}</div>
+      ${key === 'x01' ? `<span class="small dim caps">Départ</span><div class="chips2">${START_SCORES.map(v => chip('start', v, v, g.startScore)).join('')}</div>
       <span class="small dim caps">Sortie</span><div class="chips2">${chip('out', 'single', 'SIMPLE', g.outMode)}${chip('out', 'double', 'DOUBLE', g.outMode)}</div>
       <span class="small dim caps">Défis${infoBtn('tr-defis')}</span>${infoBox('tr-defis', 'Les défis des soirées, tirés de la même façon et vérifiés de la même façon : un défi tombe sur une volée de temps en temps (parfois : une sur 8 environ ; souvent : une sur 4), annoncé en haut de l\'écran avant la volée, puis réussi ou raté. Seul, pas de gage : le compte des défis réussis est dans l\'analyse.')}
       <div class="chips2">${chip('defis', 'aucun', 'AUCUN', g.defis || 'aucun')}${chip('defis', 'parfois', 'PARFOIS', g.defis || 'aucun')}${chip('defis', 'souvent', 'SOUVENT', g.defis || 'aucun')}</div>` : ''}
       <span class="small dim caps">Manches</span><div class="chips2">${GAME_LEGS.map(v => chip('legs', v, v, g.legs)).join('')}</div>
     </div>
-    <p class="note">${sv ? `Dernière : <b>${fmtValue(sv)}</b> ${esc(sv.label.toLowerCase())}` : 'Jamais joué'}${goal ? ` · objectif (niveau ${esc(LEVELS[level].toLowerCase())}) : ${esc(goal)}` : ''}</p>
-    <button type="button" class="btn ${resume ? 'accent-line' : 'accent'} big" data-act="tr-start" data-arg="${g.kind}">${ico('play')} JOUER · ${esc((g.kind === 'x01' ? gameLabel(rec) : ['CRICKET', gameLabel(rec)].filter(Boolean).join(' · ')).toUpperCase())}</button>`;
+    ${lastLine}
+    <button type="button" class="btn ${cta} big" data-act="tr-start" data-arg="${key}">${ico('play')} JOUER · ${esc((key === 'x01' ? gameLabel(rec) : ['CRICKET', gameLabel(rec)].filter(Boolean).join(' · ')).toUpperCase())}</button>`);
+}
+
+/** Confirmation affichée quand une séance est en cours et qu'on en lance une autre depuis l'accueil. */
+function startConfirm() {
+  const t = '<br>';
+  return `<div class="sheet-bg trsheet" role="alertdialog" aria-modal="true" aria-label="Séance en cours" data-layer><div class="sheet">
+    <header class="top" data-layer><h1><span>Séance en cours</span></h1></header>
+    <div class="body trsbody"><div class="confirm" role="alert"><p class="alert-h">ARRÊTER LA SÉANCE EN COURS ?</p>
+      <p class="small">Une séance est en cours (${esc(sessionTitle(store.tr))}). L'arrêter et commencer ${esc(EXERCISES[startAsk].name)} ?${t}Elle est enregistrée telle quelle (« arrêtée »).</p>
+      <div class="btns two"><button type="button" class="btn" data-act="tr-start-no">ANNULER</button><button type="button" class="btn alert" data-act="tr-start-yes">ARRÊTER ET COMMENCER</button></div></div></div></div></div>`;
 }
 
 function startFrom(key, game = null) {
+  sheetOpen = null; startAsk = null;
   const su = trSetup();
   if (!su.player) return;
   const isGame = GAME_EXERCISES.includes(key);
@@ -1217,17 +1248,21 @@ export const actions = {
     refresh();
   },
   'tr-card'(id) { if (openCards.has(id)) openCards.delete(id); else openCards.add(id); refresh(); },
-  'tr-set'(id) { saveTrSetup({ setId: id || null }); refresh(); },
-  'tr-fold'() { othersOpen = !othersOpen; refresh(); },
-  'tr-fold-fun'() { funOpen = !funOpen; refresh(); },
+  'tr-set'(id) { saveTrSetup({ setId: id || null }); sheetOpen = null; refresh(); },
+  // 0.35.0 : feuille de réglages de l'accueil (X01, Cricket, Libre, jeu de fléchettes) ; le jeu est celui de la tuile touchée.
+  'tr-sheet'(k) {
+    if (!['x01', 'cricket', 'libre', 'set'].includes(k)) return;
+    const g = trSetup().game;
+    if ((k === 'x01' || k === 'cricket') && g.kind !== k) saveTrSetup({ game: { ...g, kind: k } }); // pas d'écriture à la seule ouverture
+    sheetOpen = k; refresh();
+  },
+  'tr-sheet-close'() { sheetOpen = null; refresh(); },
   'tr-change-set'() { const r = tr(); if (r) { r.ui.confirm = 'set'; refresh(); } },
   'tr-set-now'(id) { const r = tr(); if (!r) return; if (trChangeSet(id || null)) { buzz(BUZZ.dart); sound('validate'); } r.ui.confirm = false; r.ui.pause = false; refresh(); },
-  'tr-mode'(m) { saveTrSetup({ mode: ['libre', 'jeu'].includes(m) ? m : 'coach' }); refresh(); },
   'tr-game'(arg) {
     const [field, val] = String(arg).split('|');
     const g = { ...trSetup().game };
-    if (field === 'kind') g.kind = val === 'cricket' ? 'cricket' : 'x01';
-    else if (field === 'start') g.startScore = Number(val);
+    if (field === 'start') g.startScore = Number(val);
     else if (field === 'out') g.outMode = val === 'single' ? 'single' : 'double';
     else if (field === 'legs') g.legs = Number(val);
     else if (field === 'defis') { if (val === 'aucun') delete g.defis; else g.defis = val; }
@@ -1244,7 +1279,14 @@ export const actions = {
     if (who === 'setup') saveTrSetup({ free: t });
     refresh();
   },
-  'tr-start'(key) { if (EXERCISES[key]) startFrom(key); },
+  'tr-start'(key) {
+    if (!EXERCISES[key]) return;
+    // Depuis l'accueil, une séance en cours ne s'arrête pas sans prévenir.
+    if (store.tr && location.hash === '#/entrainement') { startAsk = key; refresh(); return; }
+    startFrom(key);
+  },
+  'tr-start-no'() { startAsk = null; refresh(); },
+  'tr-start-yes'() { if (startAsk && EXERCISES[startAsk]) startFrom(startAsk); else { startAsk = null; refresh(); } },
   'tr-key'(k) {
     const r = tr();
     if (!r || r.ui.pause) return;

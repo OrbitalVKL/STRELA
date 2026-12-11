@@ -334,9 +334,8 @@ function mockFriends() {
 
 export const SCENES = {
   // 0.14.0 : jeux en solo.
-  'tr-hub-jeux': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'jeu', game: { kind: 'x01', ...X501 } }; presetInfo(); return '#/entrainement'; },
-  'tr-hub-jeux-info': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'jeu', game: { kind: 'x01', ...X501 } }; presetInfo(['tr-game', 'tr-mode']); return '#/entrainement'; },
-  'tr-hub-cricket': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-droit-22', mode: 'jeu', game: { kind: 'cricket', legs: 3 } }; presetInfo(); return '#/entrainement'; },
+  'tr-hub-jeux': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', game: { kind: 'x01', ...X501 } }; presetTraining({ sheet: 'x01' }); presetInfo(); return '#/entrainement'; },
+  'tr-hub-cricket': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-droit-22', game: { kind: 'cricket', legs: 3 } }; presetTraining({ sheet: 'cricket' }); presetInfo(); return '#/entrainement'; },
   'tr-x01-debut': () => setSolo('x01', X501, { n: 0 }),
   'tr-x01': () => setSolo('x01', X501, { n: 11 }),
   'tr-x01-finition': () => setSolo('x01', X501, { until: st => st.gs.remaining[0] <= 100 && st.visitDarts === 0 }),
@@ -354,14 +353,13 @@ export const SCENES = {
   'tr-seance-x01': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'x01').id}`; },
   'tr-seance-cricket': () => { store.tr = null; presetInfo(); presetDetail(); return `#/entrainement/seance/${store.trainings.find(x => x.exercise === 'cricket').id}`; },
   // Lot 8 : entraînement solo
-  'tr-hub': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' }; presetInfo(); return '#/entrainement'; },
-  'tr-hub-info': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' }; presetInfo(['tr-level', 'tr-exs', 'tr-ex-groupement', 'tr-set', 'tr-mode']); return '#/entrainement'; },
-  'tr-hub-libre': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-droit-22', mode: 'libre', free: { s: 19, z: 't', n: 15 } }; presetInfo(); return '#/entrainement'; },
-  'tr-hub-vide': () => { store.tr = null; store.trainings = []; store.trSetup = null; presetInfo(); return '#/entrainement'; },
-  'tr-hub-reprendre': () => { setTr('groupement', 4); return '#/entrainement'; },
+  'tr-hub': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22' }; presetTraining(); presetInfo(); return '#/entrainement'; },
+  'tr-hub-x01': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', game: { kind: 'x01', ...X501 } }; presetInfo(); presetTraining({ sheet: 'x01' }); return '#/entrainement'; },
+  'tr-hub-set': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22' }; presetInfo(); presetTraining({ sheet: 'set' }); return '#/entrainement'; },
+  'tr-hub-libre': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-droit-22', free: { s: 19, z: 't', n: 15 } }; presetInfo(); presetTraining({ sheet: 'libre' }); return '#/entrainement'; },
+  'tr-hub-vide': () => { store.tr = null; store.trainings = []; store.trSetup = null; presetTraining(); presetInfo(); return '#/entrainement'; },
+  'tr-hub-reprendre': () => { presetTraining(); setTr('groupement', 4); return '#/entrainement'; },
   // 0.13.0
-  'tr-hub-autres': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' }; presetTraining({ others: true }); presetInfo(); return '#/entrainement'; },
-  'tr-hub-inter': () => { store.tr = null; interMock(); store.trSetup = { player: 'p1', setId: 'ds-droit-22', mode: 'coach' }; presetInfo(['tr-level']); return '#/entrainement'; },
   'tr-jeu-pause-jeu': () => setTr('groupement', 4, { ui: { pause: true, confirm: 'set' } }),
   'tr-jeu-t20': () => { interMock(); return setTr('triple20', 7); },
   'tr-jeu-tourdoubles': () => { interMock(); return setTr('horlogedoubles', 8); },
@@ -395,7 +393,6 @@ export const SCENES = {
   'tr-jeu-horshors': () => setTr('groupement', 2, { darts: [{ segment: 0, multiplier: 1, pos: [0.2, -1.27] }, { segment: 20, multiplier: 1, ring: 'out', pos: [0.02, -0.75] }] }),
   'tr-jeu-horloge': () => setTr('horloge', 23),
   // Lot 8 du 23/11 (5.1) : jeux de cible.
-  'tr-hub-cible': () => { store.tr = null; store.trSetup = { player: 'p1', setId: 'ds-torpedo-22', mode: 'coach' }; presetTraining({ fun: true }); presetInfo(['tr-ex-killer']); return '#/entrainement'; },
   'tr-jeu-golf': () => setTr('golf', 7),
   'tr-fin-golf': () => { setTr('golf', 40); return '#/entrainement/fin'; },
   'tr-fin-defi': () => { setTr('groupement', 9, { darts: [{ segment: 20, multiplier: 1, ring: 'in' }, { segment: 20, multiplier: 3 }, { segment: 20, multiplier: 1, ring: 'out' }, ...Array.from({ length: 6 }, (_, i) => ({ segment: i % 2 ? 5 : 20, multiplier: 1, ring: 'in' }))] }); presetTrainSheet({ kind: 'feat', key: 'parfaite', sessionId: store.tr.id, start: 0 }); return '#/entrainement/fin'; },
@@ -936,9 +933,10 @@ export function sommaire() {
       <button type="button" class="btn primary" data-act="scene" data-arg="v78-accueil" style="margin-bottom:12px">ACCUEIL, SAISON FICTIVE</button></div>
     <div class="pad"><div class="sec">Lot 8 · entraînement solo</div></div>
     <nav class="toc">
-      ${L('tr-hub', '◆ Entraînement : coaché', 'exercice proposé, niveau')}
-      ${L('tr-hub-info', '◆ Entraînement : explications (i)')}
-      ${L('tr-hub-libre', '◆ Entraînement : libre', 'T19 · 15 fléchettes')}
+      ${L('tr-hub', '◆ Entraînement : menu en tuiles', 'exercice proposé, 25 tuiles')}
+      ${L('tr-hub-x01', '◆ Entraînement : feuille X01', '501, sortie double')}
+      ${L('tr-hub-libre', '◆ Entraînement : feuille Libre', 'T19 · 15 fléchettes')}
+      ${L('tr-hub-set', '◆ Entraînement : feuille du jeu de fléchettes')}
       ${L('tr-hub-vide', '◆ Entraînement : première fois')}
       ${L('tr-hub-reprendre', '◆ Entraînement : séance en cours')}
       ${L('tr-accueil', '◆ Accueil : entraînement en cours')}
@@ -953,7 +951,6 @@ export function sommaire() {
       ${L('tr-jeu-regles', '◆ Saisie : règles de l\'exercice', 'horloge')}
       ${L('tr-jeu-horshors', '◆ Saisie : hors cible posé', 'à côté de la cible, en paysage')}
       ${L('tr-jeu-horloge', '◆ Saisie : tour de l\'horloge')}
-      ${L('tr-hub-cible', '◆ Entraînement : jeux de cible', 'les 10, règles du Killer')}
       ${L('tr-jeu-golf', '◆ Saisie : golf')}
       ${L('tr-fin-golf', '◆ Fin : golf')}
       ${L('tr-fin-defi', '◆ Fin : petit défi (fenêtre)', 'volée parfaite')}
@@ -1004,7 +1001,6 @@ export function sommaire() {
     <div class="pad"><div class="sec">Version 0.14.0 · jeux en solo</div></div>
     <nav class="toc">
       ${L('tr-hub-jeux', '◆ Entraînement : jeux', 'X01 501, sortie double')}
-      ${L('tr-hub-jeux-info', '◆ Jeux : explications (i)')}
       ${L('tr-hub-cricket', '◆ Jeux : Cricket, 3 manches')}
       ${L('tr-x01-debut', '◆ X01 solo : début')}
       ${L('tr-x01', '◆ X01 solo : en cours', 'pavé en portrait, cible en paysage')}
@@ -1025,9 +1021,7 @@ export function sommaire() {
     </nav>
     <div class="pad"><div class="sec">Version 0.13.0 · entraînement</div></div>
     <nav class="toc">
-      ${L('tr-hub', '◆ Choix du jeu', 'dessin de chaque jeu, en couleurs')}
-      ${L('tr-hub-autres', '◆ Exercices des autres niveaux', 'dépliés')}
-      ${L('tr-hub-inter', '◆ Niveau intermédiaire', 'critères vers confirmé')}
+      ${L('tr-hub-set', '◆ Choix du jeu', 'dessin de chaque jeu, en couleurs')}
       ${L('tr-jeu-pause', '◆ Pause : changer de jeu')}
       ${L('tr-jeu-pause-jeu', '◆ Pause : choix du nouveau jeu')}
       ${L('tr-jeu-t20', '◆ Saisie : triple 20', 'T armé d\'office')}

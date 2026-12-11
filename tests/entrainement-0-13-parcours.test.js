@@ -56,10 +56,11 @@ test('couleurs, jeu changé en pleine séance, note, mise de côté, reprise', {
     // Choix du jeu avant l'entraînement : chaque jeu avec son dessin, en couleurs.
     await page.evaluate(() => { location.hash = '#/entrainement'; });
     await page.waitForSelector('.trhub');
+    await page.click('[data-act="tr-sheet"][data-arg="set"]');
     assert.equal(await page.locator('.setcards .setc svg.dartv').count(), 2); // dessin à l'échelle (armurerie v2)
     assert.ok(await page.locator('[data-act="tr-set"][data-arg="ds-torpedo-22"] .dartv [fill="var(--dart-or)"]').count() > 0, 'pièce dorée dessinée');
     await page.click('[data-act="tr-set"][data-arg="ds-torpedo-22"]');
-    await page.click('.propose + .btn[data-act="tr-start"]'); // groupement
+    await page.click('.tr-propose'); // groupement
     await page.waitForSelector('.game.train');
     for (const k of ['20', '20', '1']) await key(page, k);
 
@@ -112,7 +113,6 @@ test('couleurs, jeu changé en pleine séance, note, mise de côté, reprise', {
 
     // Triple 20 : le T de la cible visée souligné au choix de la zone ; ARRÊTER puis REPRENDRE la séance arrêtée.
     await page.evaluate(() => { location.hash = '#/entrainement'; });
-    await page.click('[data-act="tr-fold"]');
     await page.click('[data-act="tr-start"][data-arg="triple20"]');
     await page.waitForSelector('.game.train');
     await page.click('[data-act="tr-key"][data-arg="20"]');

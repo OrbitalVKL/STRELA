@@ -28,8 +28,10 @@ const friendTrs = async page => (await page.evaluate(() => window.__strelaGames(
 async function session(page, { set = 'ds-torpedo-22', finish = true } = {}) {
   await page.evaluate(() => { location.hash = '#/entrainement'; });
   await page.waitForSelector('.trhub');
+  await page.click('[data-act="tr-sheet"][data-arg="set"]');
   await page.click(`[data-act="tr-set"][data-arg="${set}"]`);
-  await page.click('.propose + .btn[data-act="tr-start"]');
+  await page.click('.tr-propose');
+  if (await page.locator('[data-act="tr-start-yes"]').count()) await page.click('[data-act="tr-start-yes"]'); // séance laissée ouverte avant : confirmation (0.35)
   await page.waitForSelector('.game.train');
   // L'exercice proposé change d'une séance à l'autre : des 20 jusqu'à l'écran de fin.
   for (let i = 0; i < 120; i++) {
