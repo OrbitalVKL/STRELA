@@ -3284,3 +3284,8 @@ ol.rules li { margin: 0 0 4px; }
 .gband a.pause.sv { flex-basis: 52px; display: flex; flex-direction: column; gap: 1px; text-decoration: none; }
 .gband a.pause.sv svg { width: 22px; height: 22px; }
 .gband a.pause.sv:active { background: var(--av-ink); color: var(--pc); }
+/* 0.35.0 : écran bas en paysage, le bouton verre de la bande se resserre (les manches gardent leur place) */
+@media (orientation: landscape) and (max-height: 400px) {
+  .gband a.pause.sv { flex-basis: 40px; }
+  .gband a.pause.sv svg { width: 18px; height: 18px; }
+}
