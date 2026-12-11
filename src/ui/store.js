@@ -9,6 +9,8 @@
 
 import { log, journalText } from './journal.js';
 import { shuffled } from '../engine/shuffle.js';
+import { soireeOrder } from '../engine/order.js';
+import { rankPlayers } from '../engine/ranking.js';
 import { DEFI_SET } from '../engine/defis.js';
 import { computeState, STATUS, EVENTS } from '../engine/x01.js';
 import { deletePlayer as removePlayer, deletionImpact, isDeletedId } from '../engine/players.js';
@@ -1081,6 +1083,15 @@ export function playerBac(id, now = Date.now()) {
   return bac(drinkTimes([...(store.current ? [store.current] : []), ...store.games], id, now), now);
 }
 
+/** Ordre « tiré au sort » : en soirée il suit le classement de la soirée (engine/order.js), sinon vrai tirage. */
+function orderFor(players) {
+  if (!store.soiree) return shuffled(players);
+  const sid = store.soiree.id;
+  const x01 = store.games.filter(g => g.soiree === sid);
+  const ck = cricketBySoiree(store.games, store.ckGames).get(sid) || [];
+  return soireeOrder(players, rankPlayers(x01, ck));
+}
+
 /** Démarre une partie (la précédente, s'il y en a une, est d'abord rangée : abandonnée si elle n'était pas finie). */
 export function startGame(setup) {
   if (store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
@@ -1089,7 +1100,7 @@ export function startGame(setup) {
   // Lot 7 : ordre tiré au sort au lancement (`shuffle`) et jouer jusqu'au bout (`playOn`, 3 joueurs ou plus). Les derniers
   // réglages gardent l'ordre choisi ; seule la partie prend l'ordre tiré. Rien à migrer : réglages absents = valeurs par
   // défaut (tirage OUI, jusqu'au bout NON).
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   const config = { startScore: setup.startScore, outMode: setup.outMode, legsToWin: setup.legsToWin, players };
   if (setup.playOn && players.length > 2) config.playOn = true;
   // Lot 9 : handicap (un score de départ par joueur, dans l'ordre de la partie).
@@ -1372,7 +1383,7 @@ export function startCricket(setup) {
   if (store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
   if (store.ck) archiveCk(ckState().status !== 'finished');
   if (store.pt) archivePt(ptState().status !== 'finished');
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   const mode = ['points', 'sans', 'cutthroat'].includes(setup.ckMode) ? setup.ckMode : 'points';
   const config = { game: 'cricket', players, mode, legsToWin: setup.legsToWin || 1 };
   store.lastSetup = { ...(store.lastSetup || { startScore: 501, outMode: 'double' }), players: [...setup.players], legsToWin: setup.legsToWin || 1,
@@ -1446,13 +1457,15 @@ function startParty(config, setup, extra) {
 
 /** Démarre un Killer ({ players, shuffle }) ; la partie en cours (quel que soit le jeu) est d'abord rangée. */
 export function startKiller(setup) {
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  archiveOthers('pt'); // le classement de la soirée doit compter la partie qu'on vient de ranger
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   return startParty({ game: 'killer', players }, setup, { game: 'killer' });
 }
 
 /** Démarre un jeu de cible ({ players, exercise, shuffle }) ; la graine du jeu (roulette) est l'identifiant de la partie. */
 export function startCible(setup) {
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  archiveOthers('pt');
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   return startParty(id => ({ game: 'cible', exercise: setup.exercise, players, seed: id }), setup, { game: 'cible', cibleExercise: setup.exercise });
 }
 

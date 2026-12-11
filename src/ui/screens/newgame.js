@@ -95,6 +95,7 @@ export function newGame() {
       <div class="sec">${d.shuffle ? 'Joueurs' : 'Ordre de passage'} <span class="n">${d.players.length}/${MAX_PLAYERS}</span></div>
       ${order}
       <div class="seg" style="margin-top:12px">${seg('shuffle', 'oui', 'Tiré au sort', d.shuffle ? 'oui' : 'non')}${seg('shuffle', 'non', 'Dans cet ordre', d.shuffle ? 'oui' : 'non')}</div>
+      ${d.shuffle && store.soiree ? '<p class="note">En soirée : le premier du classement lance en dernier.</p>' : ''}
       ${pool.length || !activePlayers().length ? `<div class="sec">${chosen.length ? 'Ajouter' : 'Joueurs'}</div>${poolHtml}` : ''}
       ${full ? '<p class="note">8 joueurs au plus.</p>' : ''}
       ${gameSeg}
