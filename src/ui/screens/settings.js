@@ -11,7 +11,8 @@ import { lastAutoBackup } from '../autobackup.js';
 import { BUILD } from '../build.js';
 import { refresh, buzz, BUZZ, go } from '../nav.js';
 import { say, sound, voiceInfo, SOUND_FAMILIES, familyOn } from '../feedback.js';
-import { isApk, call, callJson, onNative, nativeTheme, hasUpdater, nativeInfo } from '../native.js';
+import { isApk, call, callJson, onNative, nativeTheme, hasUpdater, nativeInfo, variant } from '../native.js';
+import { autoscoreConfigured, autoscoreSetting } from '../autoscore.js'; // 0.37.0
 import { voiceEngine } from '../voiceinput.js';
 import { onlineSupport } from '../online.js';
 import { padModeOf } from '../../engine/padinput.js';
@@ -404,7 +405,8 @@ export function settings2Screen() {
         ${s2box('saisie', 'Pavé de l\'entraînement (téléphone debout). <b>Secteur entier</b> (rapide) : S, D ou T dans la barre du haut (1, 2 ou 3 traits ; la zone visée est armée d\'office), puis le nombre : la fléchette est notée d\'un appui. Le simple n\'a pas de couronne : il est placé au milieu de sa case, précision et groupement sont alors approchés (mention ≈ dans les stats). <b>Secteur touché</b> (précis) : le nombre, puis sa zone — simple intérieur (entre le centre et le triple) ou extérieur (entre le triple et le double), double, triple. Le mode se change aussi sur le pavé même (SECTEUR ENTIER / TOUCHÉ, en haut). Couché, sur la cible au doigt, la zone exacte est toujours gardée. En partie, le pavé reste S / D / T puis le nombre. Choix de la zone (secteur touché) : <b>Rangées</b>, une touche par zone, du bord (double) vers le bull, la tranche du secteur à gauche ; <b>Secteur</b>, la part de cible dessinée en grand, on touche la bande. Double : 2 barres ; triple : 3 barres. <b>Saisie à la voix</b> : un appui sur le micro (en haut, à côté de la pause), puis on annonce ses fléchettes, « triple vingt, double seize, vingt-cinq » ; « vingt intérieur » ou « extérieur » pour la couronne du simple ; bull, centre ou cinquante (50) ; demi-bull (25) ; dehors, raté, à côté ; « annuler », « valider ». Les fléchettes reconnues s\'affichent comme au pavé et se corrigent au doigt ; rien n\'est validé sans « valider » ou un appui. Strela n\'écoute que le temps d\'une phrase et n\'enregistre rien.')}
         ${padModeSetting()}
         ${zonePadSetting()}
-        <div class="rows">${srow('voice-input', 'Saisie à la voix', voiceEngine() ? 'Bouton micro en jeu et à l\'entraînement' : 'Pas de reconnaissance vocale sur cet appareil', store.settings.voiceInput !== false && !!voiceEngine(), !voiceEngine())}</div>`)}
+        ${variant() === 'play' ? '' : `<a class="lrow" href="#/reglages/comptage-auto">${ico('camera')}<span><b>Comptage auto</b><small>${autoscoreConfigured() ? (autoscoreSetting().on ? 'Caméras Autodarts · allumé' : 'Caméras Autodarts · éteint') : 'Caméras Autodarts : adresse du boîtier'}</small></span>${ico('chev')}</a>`}
+        <div class="rows">${srow('voice-input', 'Touche VOIX en jeu', voiceEngine() ? 'Micro dans la saisie, masqué par défaut' : 'Pas de reconnaissance vocale sur cet appareil', store.settings.voiceKey === true && !!voiceEngine(), !voiceEngine())}</div>`)}
       ${card('theme', 'Affichage', 'aff', `
         ${s2box('aff', 'Auto suit le réglage du téléphone (sombre ou clair). Le mode nuit passe la console en rouge atténué, pour la pénombre ; il ne s\'applique qu\'en sombre.')}
         <div class="seg" role="group" aria-label="Thème">${b('auto', 'Auto')}${b('dark', 'Sombre')}${b('light', 'Clair')}</div>
@@ -511,7 +513,7 @@ export const actions = {
   'auto-update'(v) { saveSetting('autoUpdate', v === '1'); refresh(); },
   'update-snooze'() { const u = updateInfo(); saveSetting('updSnooze', { v: u.latest || '', until: Date.now() + SNOOZE_DAYS * 86400000 }); refresh(); },
   'pad-ring'(v) { saveSetting('padRing', v === '1'); refresh(); },
-  'voice-input'(v) { saveSetting('voiceInput', v === '1'); refresh(); }, // lot 9.3
+  'voice-input'(v) { saveSetting('voiceKey', v === '1'); if (v === '1') saveSetting('voiceInput', true); refresh(); }, // lot 9.3 ; 0.37.0 : pilote la touche VOIX (masquée par défaut)
   'zone-pad'(v) { if (v === 'rangees' || v === 'secteur') saveSetting('zonePad', v); refresh(); },
   'mode-train'(v) { setMode('train', v === '1'); refresh(); },
   'mode-soiree'(v) { setMode('soiree', v === '1'); refresh(); },

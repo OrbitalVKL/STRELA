@@ -9,7 +9,20 @@ import android.webkit.JavascriptInterface;
 public class UpdateBridge extends Bridge {
     final Updater updater;
 
-    UpdateBridge(MainActivity a, Updater u) { super(a); updater = u; }
+    final Autoscore autoscore;
+
+    UpdateBridge(MainActivity a, Updater u, Autoscore s) { super(a); updater = u; autoscore = s; }
+
+    /** Comptage automatique (0.37.0) : interroge le boîtier Autodarts (url = http://hôte:3180), résultats par strela-native { autoscore }. */
+    @JavascriptInterface
+    public String autoscoreStart(String url) { return autoscore.start(url); }
+
+    @JavascriptInterface
+    public void autoscoreStop() { autoscore.stop(); }
+
+    /** Un seul essai (version + état) : événement { autoscore: { type: 'probe', ok, version, body, error } }. */
+    @JavascriptInterface
+    public String autoscoreProbe(String url) { return autoscore.probe(url); }
 
     /** RECHERCHER UNE MISE À JOUR (Réglages) : interroge GitHub. */
     @JavascriptInterface

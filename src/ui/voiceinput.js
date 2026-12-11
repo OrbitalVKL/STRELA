@@ -22,6 +22,12 @@ const LINE_MS = 7000;
 const adapters = new Map();
 /** Un écran de saisie s'inscrit : play(dart) → vrai si la fléchette est prise ; undo() ; validate() → vrai si validé ; ready() → saisie possible. */
 export const registerVoice = (route, adapter) => adapters.set(route, adapter);
+/**
+ * L'adaptateur de l'écran de saisie `route`, ou undefined. 0.37.0 : le comptage automatique (autoscore.js) passe par la même porte :
+ * play(dart, pos) (pos facultatif : point d'impact, repère de la cible), undo(), validate(), ready(),
+ * snap() → { id, darts } (la partie en cours, null si elle ne se joue pas ici : en ligne).
+ */
+export const adapterFor = route => adapters.get(route);
 
 // Lot 9.4 : raisons de couper la saisie vocale (appel audio en ligne…).
 const blocks = new Set();
@@ -49,8 +55,11 @@ export function voiceEngine() {
   return WebRec() ? 'web' : null;
 }
 
-/** Le bouton micro doit-il apparaître ? Réglage OUI (par défaut), un moteur, rien qui la coupe. */
-export const voiceOn = () => store.settings.voiceInput !== false && !blocks.size && !!voiceEngine();
+/**
+ * La touche micro doit-elle apparaître ? 0.37.0 : masquée d'office, elle revient avec le réglage `voiceKey` (Réglages › Saisie) ;
+ * il faut aussi un moteur et rien qui la coupe. Le code de la voix reste entier (adaptateurs, analyse, écoute).
+ */
+export const voiceOn = () => store.settings.voiceKey === true && store.settings.voiceInput !== false && !blocks.size && !!voiceEngine();
 
 /** Bouton micro du bandeau de l'écran de saisie ; `cls` : classe du bandeau (pause, act). */
 export function micButton(cls = 'pause') {

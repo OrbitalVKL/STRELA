@@ -2223,6 +2223,23 @@ dl.rules dd { margin: 0; }
 .key.mic small { font-size: 9px; letter-spacing: 0.08em; }
 .key.mic.on { background: var(--inv-bg); color: var(--inv-fg); }
 .land .lbtns.with-mic { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 1.6fr); }
+/* 0.37.0 — comptage automatique : touche AUTO (appareil photo) à côté de VOIX. Deux touches en plus : les mots SIMPLE / DOUBLE /
+   TRIPLE s'effacent, les traits restent. États : éteinte, allumée (vidéo inverse), RETRAIT (hachures), PERDUE (trait en travers). */
+.krow.mult.with-2 { grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, 0.8fr)); }
+.krow.mult.with-2 .key.m small { display: none; }
+.land .lbtns.with-2 { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.45fr); }
+.land .lbtns.with-2 .key.cam small { letter-spacing: 0; font-size: 8.5px; }
+.key.cam .kl { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.key.cam svg { width: 22px; height: 22px; }
+.key.cam small { font-size: 9px; letter-spacing: 0.08em; }
+.key.cam.on { background: var(--inv-bg); color: var(--inv-fg); }
+.cam.hold { background: repeating-linear-gradient(135deg, var(--faint) 0 2px, transparent 2px 7px); }
+.key.cam.hold { background: repeating-linear-gradient(135deg, var(--faint) 0 2px, var(--inv-bg) 2px 7px); color: var(--inv-fg); }
+.cam.lost { position: relative; }
+.cam.lost::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top right, transparent calc(50% - 1px), currentColor calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)); }
+.gband .pause.cam.on, .tband .pause.cam.on { background: var(--inv-fg); color: var(--inv-bg); }
+.ckhead .act.cam.on { background: var(--inv-fg); color: var(--inv-bg); }
+.cam-screen .kv b { white-space: normal; text-align: right; }
 
 /* ------------------------------------------------------------------ lot 9.2 : partie en ligne */
 .online-btn { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; text-align: left; justify-content: stretch; min-height: 52px; }

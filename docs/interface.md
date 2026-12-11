@@ -1447,3 +1447,9 @@ Carte COMPARER sur `#/stats`. Spécification, critères et choix : docs/comparer
   sinon on remonte d'un cran. Un seul mode allumé : l'entrée des Stats (une seule carte) est sautée.
 - app.js : chaque page des Stats compte comme un écran pour le défilement (avancer repart du haut, remonter reprend la position).
 - Test : tests/retour-stats-parcours.test.js. Aucune migration.
+
+## Version 0.37.0 (comptage automatique)
+
+Touche AUTO (appareil photo) dans la saisie, à la place de la touche VOIX, et écran Réglages › Comptage auto (`#/reglages/comptage-auto`).
+Aucun écran de jeu ne change. La touche VOIX est masquée par défaut (réglage `voiceKey`). Détail, réseau et limites : docs/comptage-auto.md.
+Aucune migration (réglages `autoscore`, `autoscoreLog`, `voiceKey`). Tests : autoscore, autoscore-parcours, passerelle, android.

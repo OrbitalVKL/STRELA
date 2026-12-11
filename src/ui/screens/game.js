@@ -34,6 +34,7 @@ import { defiOf, defiResult, DEFIS } from '../../engine/defis.js';
 import { gameBadgesSay, gameBadgesSound } from '../honours.js';
 import { bindBoardInput, boardHint, frozenLoupe } from '../boardinput.js';
 import { micKey, registerVoice } from '../voiceinput.js';
+import { autoKey, autoscoreValidated } from '../autoscore.js'; // 0.37.0 : comptage automatique (touche AUTO)
 import { log } from '../journal.js';
 import { registerOnlineGame, input as onlineInput, onlineGame, turnInfo, hostPass, onlineQuit, on as online } from '../online.js';
 
@@ -445,8 +446,10 @@ export function game() {
   }
   const mk = (k, label, word) => `<button type="button" class="key m tb${{ S: 1, D: 2, T: 3 }[k]}" data-key="${k}" aria-pressed="${!wait && m === { S: 1, D: 2, T: 3 }[k]}" ${dis}><span class="kl" data-shrink>${label}<small>${word}</small></span></button>`;
   const mic = micKey(); // lot 9.3 : saisie à la voix
+  const cam = autoKey(); // 0.37.0 : comptage automatique
+  const extra = (mic ? 1 : 0) + (cam ? 1 : 0); // deux touches : les mots SIMPLE / DOUBLE / TRIPLE s'effacent (les traits restent)
   const pad = `<section class="pad-k${m > 1 && !wait ? ` armed m${m}` : ''}${wait ? ' wait' : ''}" aria-label="Saisie">
-      <div class="krow mult${mic ? ' with-mic' : ''}">${mk('S', 'S', 'SIMPLE')}${mk('D', 'D', 'DOUBLE')}${mk('T', 'T', 'TRIPLE')}${mic}</div>
+      <div class="krow mult${extra ? ' with-mic' : ''}${extra > 1 ? ' with-2' : ''}">${mk('S', 'S', 'SIMPLE')}${mk('D', 'D', 'DOUBLE')}${mk('T', 'T', 'TRIPLE')}${mic}${cam}</div>
       ${nums.join('')}
       <div class="krow last">
         <button type="button" class="key bull" data-key="25" ${m === 3 || wait ? 'disabled' : ''}><span class="kl" data-shrink>${m === 2 && !wait ? '<sup>D</sup>' : ''}25</span></button>
@@ -471,16 +474,18 @@ function landscape(v, slide, overlays) {
   const wait = !!v.pend;
   const impacts = impactsFor(g, v.s, v.visitIdx, { previous: false }); // comme la petite cible : la volée seule
   const mic = micKey(); // lot 9.3
+  const cam = autoKey(); // 0.37.0
+  const extra = (mic ? 1 : 0) + (cam ? 1 : 0);
   return `<div class="game land">
     <div class="lcol">
       <div class="toparea">${band(v, slide)}${defiBand(v)}
         <div class="mid">${rest(v)}<div class="side">${visitBoxes(v)}${checkoutLine(v)}</div></div>
         ${announce(v)}</div>
       ${roundStrip(v)}${others(v)}
-      <div class="lbtns${mic ? ' with-mic' : ''}">
+      <div class="lbtns${extra ? ' with-mic' : ''}${extra > 1 ? ' with-2' : ''}">
         <button type="button" class="key zero" data-key="0" ${wait ? 'disabled' : ''}>0<small>RATÉ</small></button>
         <button type="button" class="key undo" data-key="undo" ${g.darts.length ? '' : 'disabled'}>${ico('undo')}<span class="kl" data-shrink>ANNULER</span></button>
-        ${mic}${validateButton(v)}
+        ${mic}${cam}${validateButton(v)}
       </div>
     </div>
     <div class="rcol">
@@ -817,12 +822,15 @@ function play(dart, key, pos = null) {
 // Lot 9.3 : saisie à la voix (voiceinput.js) — comme le pavé : rien pendant une volée en attente de VALIDER.
 registerVoice('#/jeu', {
   ready: () => { const g = store.current; return !!g && !g.ui.pause && !g.ui.panel && !g.ui.drinks; },
-  play: d => {
+  // pos (facultatif) : point d'impact donné par les caméras, enregistré comme un doigt posé sur la cible.
+  play: (d, pos = null) => {
     const g = store.current;
     if (!g || pendingVisit(currentState(), g.validated)) return false;
     if (onlineGame()) return onlineInput('dart', d);
-    return play(makeDart(d.segment, d.multiplier), null);
+    return play(makeDart(d.segment, d.multiplier), null, pos);
   },
+  // visit : fléchettes de la volée en cours ; end : la dernière fléchette a fini la manche ou la partie (comptage auto).
+  snap: () => { const g = store.current; if (!g || onlineGame()) return null; const s = currentState(); return { id: g.id, darts: g.darts, visit: s.visit ? s.visit.darts.length : 0, end: s.lastEvent === 'leg_won' || s.lastEvent === 'match_won' || s.status === 'finished' }; },
   undo: () => { const g = store.current; if (!g || !g.darts.length) return false; if (onlineGame()) return onlineInput('undo'); undo(); refresh(); return true; },
   validate: () => { const g = store.current; if (!g || !pendingVisit(currentState(), g.validated)) return false; if (onlineGame()) return onlineInput('validate'); validate(); return true; },
 });
@@ -957,6 +965,7 @@ export function validate() {
   const s = currentState();
   if (!pendingVisit(s, g.validated)) return;
   log('saisie', `X01 : VALIDER (${s.dartCount} fléchettes)`);
+  autoscoreValidated(); // 0.37.0 : fléchettes des caméras gardées au journal, attente du retrait
   g.validated = s.dartCount;
   g.ui.mult = 1;
   saveCurrent();

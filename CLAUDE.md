@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0, palmarès des loosers et forme selon les verres depuis la 0.36.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0, palmarès des loosers et forme selon les verres depuis la 0.36.0, comptage automatique Autodarts depuis la 0.37.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -159,6 +159,10 @@ src/engine/killer.js      Killer à plusieurs (0.34.0, docs/killer-et-cible.md) 
                           src/engine/cible.js : jeux de cible de l'entraînement à plusieurs (funState par joueur) ; src/engine/party.js : isParty ;
                           src/ui/screens/party.js : écrans (#/killer, #/cible, …/fin, #/partie-jeu/<id>), actions `pt-` / `ptd-` ;
                           store.js : `store.ptGames` / `store.pt`, jamais dans games / ckGames (ni stats, ni amis)
+src/engine/autoscore.js   comptage automatique (0.37.0, docs/comptage-auto.md) : lecture de l'instantané Autodarts 2.0 / 2.1, suivi de la volée, journal et
+                          fiabilité (pur, tests/autoscore.test.js) ; src/ui/autoscore.js : transport, touche AUTO, branchement sur la porte de la voix ;
+                          screens/comptageauto.js : Réglages › Comptage auto ; tools/lib/autodarts-sim.mjs : faux boîtier ;
+                          android/…/src/github/…/Autoscore.java : lecture native (variante github seulement, adresses privées)
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -261,6 +265,19 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.37.0 : comptage automatique Autodarts)
+
+- **0.37.0** (11/12) : demande de Guillaume, approche validée : aucun écran de jeu ne change, touche AUTO, VALIDER / ANNULER comme en manuel,
+  point d'impact = saisie au doigt, un seul écran nouveau (Réglages › Comptage auto). Spécification et limites : docs/comptage-auto.md.
+  VOIX retirée de l'affichage (réglage `voiceKey`, code intact). Coquille : Autoscore.java (github seulement), network_security_config.
+  Aucune migration. Tests : autoscore, autoscore-parcours, passerelle, android.
+- Choix faits sans Guillaume (à lui dire) : les corrections servent à mesurer la fiabilité et à alerter (recalibrer), elles n'entraînent pas Autodarts (logiciel fermé) ;
+  révision d'Autodarts appliquée seulement sur la dernière fléchette caméra non touchée à la main ; une fléchette vue pendant une pause de l'écran est rejouée ensuite ; une fléchette tapée au pavé n'est jamais doublée par les caméras ;
+  Cricket sans position (pas de `pos` là où la saisie au doigt n'en garde pas) ; pas en ligne ; journal et hôte dans la sauvegarde (tous
+  les réglages y vont) ; QR du boîtier non proposé (pas de lecteur de QR) ; « Vérifier la précision » pas fait ; trafic en clair autorisé
+  dans la variante github seulement, protégé par la garde d'adresse privée.
+- À vérifier sur le vrai matériel : `AD_RADIUS`, sens de y, forme réelle de l'instantané, cadence sur le Pi (liste dans docs/comptage-auto.md).
 
 ## État (version 0.36.0 : palmarès des loosers, forme selon les verres, écarts lisibles, jeux de cible à plusieurs)
 

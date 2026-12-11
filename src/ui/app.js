@@ -50,6 +50,8 @@ import { trainSheetHtml, closeTrainSheet, actions as trainHonourActions } from '
 import { arsenalList, arsenalNew, arsenalPiece, arsenalSheet, arsenalPieces, arsenalSpareKinds, arsenalSpareNew, arsenalSpareEdit, arsenalSpare, arsenalCompare, inputs as arsenalInputs, actions as arsenalActions } from './screens/arsenal.js';
 import { adviceList, adviceSheet } from './screens/advice.js';
 import { voiceOverlayHtml, voiceRoute, actions as voiceActions } from './voiceinput.js';
+import { autoscoreRoute } from './autoscore.js'; // 0.37.0 : comptage automatique
+import { autoscoreScreen, autoscoreActions, autoscoreInputs } from './screens/comptageauto.js';
 import { onlineScreen, actions as onlineActions, inputs as onlineInputs } from './screens/online.js';
 import { onlineToastHtml, resumeOnline, onlineGame } from './online.js';
 import { watchErrors, setJournal, log } from './journal.js';
@@ -93,6 +95,7 @@ const ROUTES = [
   [/^\/partie-jeu\/(.+)$/, partyDetail],
   [/^\/nouveautes$/, changelogScreen],
   [/^\/reglages$/, settings2Screen],
+  [/^\/reglages\/comptage-auto$/, autoscoreScreen], // 0.37.0
   [/^\/recadrage$/, cropScreen],
   [/^\/apropos$/, aboutScreen],
   [/^\/soiree$/, soireeScreen],
@@ -130,10 +133,10 @@ const ACTIONS = {
   ...playerActions, ...newGameActions, ...gameActions, ...resultActions,
   ...statsActions, ...settingsActions, ...historyActions, ...photoActions, ...aboutActions, ...sheetActions, ...soireeActions,
   ...stats2Actions, ...history2Actions, ...dashActions, ...infoActions, ...drinkActions, ...honourActions, ...cricketActions, ...partyActions,
-  ...trainingActions, ...trainSortActions, ...trainExportActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...onlineActions,
+  ...trainingActions, ...trainSortActions, ...trainExportActions, ...arsenalActions, ...trainHonourActions, ...welcomeActions, ...voiceActions, ...autoscoreActions, ...onlineActions,
   ...accountActions, ...friendsActions, ...infosActions, ...statsUiActions, ...statsPartiesActions, ...compareActions, ...statsEntrainementActions, ...sessionActions,
 };
-const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...welcomeInputs, ...onlineInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
+const INPUTS = { ...playerInputs, ...arsenalInputs, ...trainingInputs, ...welcomeInputs, ...onlineInputs, ...autoscoreInputs, ...accountInputs, ...friendsInputs, ...statsUiInputs };
 
 const app = document.getElementById('app');
 let lastPath = null;
@@ -189,6 +192,7 @@ function draw() {
   if (legacy) { if (legacy.player) setPickedPlayer(legacy.player); go(legacy.hash, { replace: true }); return; }
   const returning = noteRoute(location.hash || '#/');
   voiceRoute(location.hash || '#/'); // lot 9.3 : l'écoute s'arrête en quittant l'écran de saisie
+  autoscoreRoute(location.hash || '#/'); // 0.37.0 : interroger le boîtier seulement en jeu (touche AUTO allumée) ou dans son réglage
   if (path !== lastPath) { closeStatsSheets(path); closeCompare(path); leaveHistory(path); leaveHistory2(path); } closeBadgeSheet(path); closeTrainSheet(path); // sélection et confirmations de l'historique oubliées en changeant d'écran ; fenêtre d'un badge fermée (lot 7.8)
   let html = null;
   let screenIdx = -1;
