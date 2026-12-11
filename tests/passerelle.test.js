@@ -53,6 +53,10 @@ function fakeBridge() {
       autoCheckUpdate: rec('autoCheckUpdate'),
       installUpdate: rec('installUpdate'),
       updateState: rec('updateState', JSON.stringify({ current: '0.5.0', available: false, state: 'idle', progress: 0 })),
+      // 0.37.0 : comptage automatique (Autoscore.java, UpdateBridge.java)
+      autoscoreStart: rec('autoscoreStart', 'started'),
+      autoscoreStop: rec('autoscoreStop'),
+      autoscoreProbe: rec('autoscoreProbe', 'started'),
     });
   }
 }
@@ -333,6 +337,42 @@ test('APK github : recherche automatique au lancement, repère, réglage ; retou
   }
 });
 
+test('APK github : le comptage auto passe par la passerelle (url, événements, arrêt)', { skip, timeout: 90e3 }, async () => {
+  const srv = await serve();
+  const browser = await pw.chromium.launch();
+  try {
+    const ctx = await browser.newContext(VIEW);
+    await ctx.addInitScript(fakeBridge);
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await openApp(page, srv.url);
+    const emit = a => page.evaluate(x => window.dispatchEvent(new CustomEvent('strela-native', { detail: { autoscore: x } })), a);
+    await page.evaluate(() => { location.hash = '#/reglages/comptage-auto'; });
+    await page.waitForSelector('#camhost');
+    await page.fill('#camhost', '192.168.1.50');
+    // L'adresse reçoit le port 3180 ; la page passe par la passerelle, jamais par fetch.
+    await page.waitForFunction(() => window.__calls.some(c => c[0] === 'autoscoreStart'));
+    assert.deepEqual((await calls(page, 'autoscoreStart')).at(-1), ['http://192.168.1.50:3180']);
+    // Événements de la coquille : une lecture réussie puis une erreur (le champ perd le focus : l'écran se redessine).
+    await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await emit({ type: 'state', body: '{"connected":true,"running":true,"status":"Throw","throws":[]}', version: '2.0.2' });
+    await page.waitForFunction(() => /2\.0\.2/.test(document.querySelector('.cam-screen')?.textContent || ''));
+    await emit({ type: 'error', error: 'injoignable' });
+    // TESTER : une seule sonde par la passerelle, résultat par l'événement.
+    await page.click('[data-act="cam-test"]');
+    await page.waitForFunction(() => window.__calls.some(c => c[0] === 'autoscoreProbe'));
+    assert.deepEqual((await calls(page, 'autoscoreProbe')).at(-1), ['http://192.168.1.50:3180']);
+    await emit({ type: 'probe', ok: true, version: '2.0.2', body: '{"connected":true,"throws":[{"segment":{"name":"T20","number":20,"bed":"Triple","multiplier":3},"coords":{"x":0,"y":0.6}}]}' });
+    await page.waitForFunction(() => /forme 2\.0 reconnue/.test(document.querySelector('.vibe')?.textContent || ''));
+    // Quitter l'écran : l'interrogation s'arrête (touche éteinte).
+    await clear(page);
+    await page.evaluate(() => { location.hash = '#/'; });
+    await page.waitForFunction(() => window.__calls.some(c => c[0] === 'autoscoreStop'));
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await srv.close(); }
+});
+
 test('APK play : ni recherche, ni bouton, ni repère de mise à jour', { skip, timeout: 90e3 }, async () => {
   const srv = await serve();
   const browser = await pw.chromium.launch();
@@ -345,6 +385,7 @@ test('APK play : ni recherche, ni bouton, ni repère de mise à jour', { skip, t
     page.on('pageerror', e => errors.push(e.message));
     await openApp(page, srv.url);
     assert.equal(await page.evaluate(() => typeof window.strelaNative.checkUpdate), 'undefined');
+    assert.equal(await page.evaluate(() => typeof window.strelaNative.autoscoreStart), 'undefined', 'play : pas de comptage auto');
     await page.evaluate(() => { location.hash = '#/reglages'; });
     await page.waitForSelector('.settings2');
     if (!await page.$('#diag')) await page.click('[data-act="s2-diag"]');

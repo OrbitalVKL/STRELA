@@ -65,6 +65,26 @@ test('mise à jour : API de GitHub limitée (403) → page web de la dernière r
   assert.match(u, /réessaie dans une heure, ou en Wi-Fi/);
 });
 
+test('comptage auto (0.37.0) : réseau en clair et code dans la variante github seulement, adresses privées seulement', () => {
+  // Manifeste commun : clair refusé ; config de sécurité réseau dans la variante github seulement.
+  assert.match(read(`${APP}/src/main/AndroidManifest.xml`), /android:usesCleartextTraffic="false"/);
+  assert.doesNotMatch(read(`${APP}/src/main/AndroidManifest.xml`), /networkSecurityConfig/);
+  assert.match(read(`${APP}/src/github/AndroidManifest.xml`), /android:networkSecurityConfig="@xml\/network_security_config"/);
+  assert.match(read(`${APP}/src/github/res/xml/network_security_config.xml`), /base-config cleartextTrafficPermitted="true"/);
+  assert.ok(!existsSync(join(ROOT, `${APP}/src/play/res/xml/network_security_config.xml`)), 'play : pas de config réseau');
+  assert.ok(!existsSync(join(ROOT, `${APP}/src/play/AndroidManifest.xml`)) || !/networkSecurityConfig|cleartext/i.test(read(`${APP}/src/play/AndroidManifest.xml`)));
+  // Code : Autoscore et ses méthodes de passerelle n'existent que côté github.
+  for (const f of [...javaIn(`${APP}/src/main/java`), ...javaIn(`${APP}/src/play/java`)]) assert.doesNotMatch(read(f), /autoscore/i, `${f} sans comptage auto`);
+  const a = read(`${APP}/src/github/java/fr/orbitalvkl/strela/Autoscore.java`);
+  assert.match(a, /adresse hors du réseau local/);
+  assert.match(a, /setInstanceFollowRedirects\(false\)/);
+  assert.match(a, /MAX_BODY = 256 \* 1024/);
+  assert.match(a, /TIMEOUT_MS = 1500/);
+  const b = read(`${APP}/src/github/java/fr/orbitalvkl/strela/UpdateBridge.java`);
+  for (const m of ['autoscoreStart', 'autoscoreStop', 'autoscoreProbe']) assert.match(b, new RegExp(`public \\w+ ${m}\\(`), m);
+  assert.match(read(`${APP}/src/main/java/fr/orbitalvkl/strela/MainActivity.java`), /flavor\.pause\(\)/, 'arrêt en arrière-plan');
+});
+
 /** Manifestes fusionnés de la variante play (debug, release), s'ils ont été produits par une compilation. */
 function mergedPlay() {
   const base = join(ROOT, `${APP}/build/intermediates/merged_manifests`);
@@ -82,6 +102,7 @@ test('manifeste fusionné de la variante play : ni INTERNET ni REQUEST_INSTALL_P
     const xml = readFileSync(f, 'utf8');
     const p = perms(xml);
     for (const n of NET) assert.ok(!p.includes(n), `${n} absente (${f.slice(ROOT.length)})`);
+    assert.doesNotMatch(xml, /networkSecurityConfig/, 'play : pas de trafic en clair');
     assert.match(xml, /package="fr\.orbitalvkl\.strela\.play"/);
     assert.match(xml, /android:targetSdkVersion="36"/);
     assert.match(xml, /android:authorities="fr\.orbitalvkl\.strela\.play\.files"/);

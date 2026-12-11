@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Variante « github » seulement (0.37.0, comptage automatique) : le boîtier Autodarts répond en http sur le réseau
+     local. Android ne sait pas limiter le trafic en clair à une plage d'adresses IP : il est donc autorisé ici, et la
+     vraie protection est dans Autoscore.java (adresse privée ou locale exigée, sinon refus ; aucune redirection).
+     Le reste de l'appli n'utilise que https (API GitHub, Supabase) : rien d'autre n'est lu en clair.
+     La variante play n'a pas ce fichier ni la permission INTERNET : le manifeste commun garde usesCleartextTraffic="false". -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

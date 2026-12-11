@@ -11,10 +11,14 @@ import androidx.core.content.ContextCompat;
 class Flavor {
     final MainActivity act;
     final Updater updater;
+    final Autoscore autoscore;
 
-    Flavor(MainActivity a) { act = a; updater = new Updater(a); }
+    Flavor(MainActivity a) { act = a; updater = new Updater(a); autoscore = new Autoscore(a); }
 
-    Bridge bridge() { return new UpdateBridge(act, updater); }
+    Bridge bridge() { return new UpdateBridge(act, updater, autoscore); }
+
+    /** Appli en arrière-plan ou page rechargée : le comptage automatique s'arrête (la page le relance si besoin). */
+    void pause() { autoscore.stop(); }
 
     /** Retour de l'installateur d'Android (PackageInstaller). */
     void start() {
@@ -22,6 +26,7 @@ class Flavor {
     }
 
     void stop() {
+        autoscore.shutdown();
         try { act.unregisterReceiver(updater.receiver); } catch (Exception e) { /* */ }
     }
 }

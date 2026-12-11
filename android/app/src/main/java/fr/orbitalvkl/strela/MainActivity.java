@@ -179,10 +179,15 @@ public class MainActivity extends Activity {
                 root.removeView(v);
                 v.destroy();
                 pageReady = false;
+                flavor.pause();
                 setBackHandled(true);
                 createWeb();
                 web.loadUrl(START);
                 return true;
+            }
+            @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+                flavor.pause(); // page qui s'en va : le comptage automatique s'arrête
             }
             @Override
             public void onPageFinished(WebView v, String url) {
@@ -434,6 +439,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         listen.cancel();
+        flavor.pause();
         speech.stop();
         web.onPause();
         super.onPause();

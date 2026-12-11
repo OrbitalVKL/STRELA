@@ -2,6 +2,12 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.37.0', date: '2026-12-11', title: 'Comptage automatique avec les caméras Autodarts', items: [
+    'Nouvelle touche AUTO (appareil photo) dans la saisie : les fléchettes vues par les caméras Autodarts se remplissent toutes seules. Tu valides avec VALIDER, tu corriges avec ANNULER, comme à la main.',
+    'Le point où la fléchette est plantée est gardé comme si tu l\'avais touché sur la cible. Ce que tu corriges sert à voir si les caméras sont justes.',
+    'Réglages › Comptage auto : l\'adresse du boîtier, un bouton TESTER, l\'état de la liaison et la fiabilité des caméras. Dans l\'appli Android seulement (pas dans la version Google Play).',
+    'La touche VOIX n\'est plus affichée en jeu. Tu peux la remettre dans Réglages (« Touche VOIX en jeu »).',
+  ] },
   { v: '0.36.0', date: '2026-12-11', title: 'Palmarès des loosers, forme selon les verres, écarts lisibles, jeux de cible à plusieurs', items: [
     'Le palmarès des moqueries devient le PALMARÈS DES LOOSERS, avec un dessin pour chaque catégorie (moto dans le fossé, roi des uns, roi du bust, série noire, champion du sous-20, volée à zéro). En tête, le grand looser de la soirée : celui qui a le plus de moqueries. Dans le rapport et dans une nouvelle section du tableau de bord.',
     'La forme selon les verres : pour chaque joueur, le verre où il joue le mieux (« au top au 2e verre »), avec ses barres de moyenne selon les verres déjà bus, et le verre de la forme de toute la soirée. Les verres notés hors partie comptent maintenant aussi.',
