@@ -7,6 +7,7 @@
 import { ico } from './dom.js';
 import { refresh } from './nav.js';
 import { drinksText } from '../engine/alcohol.js';
+import { store, soireeTotal } from './store.js';
 
 let pint = false;
 /** Les boutons + ajoutent une pinte (vrai) ou un verre de 25 cl. */
@@ -33,6 +34,16 @@ export function drinkPair(tally, cls = 'dpair') {
 /** Le compte d'une liste de verres : la paire verres / pintes (0.11.2 ; avant : « x5 » en verres de 25 cl). */
 export function drinkCount(tally, cls = 'cnt') {
   return drinkPair(tally, `${cls} dpair`);
+}
+
+/**
+ * 0.35.0 (maquette D) : bouton verre de la barre d'un jeu (X01, Cricket, Killer, jeux de cible) : le verre et le total de la
+ * soirée (verres de 25 cl, une pinte = 2). Ouvre l'écran Verres (#/soiree), dont le Retour ramène à la partie. Vide hors soirée.
+ */
+export function soireeGlass(cls = 'act sv') {
+  if (!store.soiree) return '';
+  const n = soireeTotal().units;
+  return `<a class="${cls}" href="#/soiree" aria-label="Verres de la soirée : ${n}">${ico('glass')}<b>${n}</b></a>`;
 }
 
 export const actions = {

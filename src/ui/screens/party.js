@@ -6,6 +6,7 @@
 // dernière fléchette, même d'une volée précédente. SIMPLE / DOUBLE / TRIPLE armé, retombe sur SIMPLE après chaque fléchette.
 import { store, playerById, ptState, savePt, archivePt, deletePt, startKiller, startCible, deleteGames } from '../store.js';
 import { esc, ico, topBar, plural, maquetteButtons } from '../dom.js';
+import { soireeGlass } from '../drinks.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
 import { computeKiller, killerRanking } from '../../engine/killer.js';
 import { computeCible, CIBLE_RACE } from '../../engine/cible.js';
@@ -48,6 +49,7 @@ function head(title, who, g) {
   return `<header class="ckhead inv" data-layer>
     <span class="t">${title}</span>
     <span class="who">${who}</span>
+    ${soireeGlass()}
     <button type="button" class="act" data-act="pt-pause" aria-label="Pause">${ico('pause')}</button>
   </header>`;
 }

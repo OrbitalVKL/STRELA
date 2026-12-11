@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -85,11 +85,14 @@ src/ui/theme.js           palette (source de vérité des couleurs), contraste
 src/ui/vowels.js          voyelles qui tombent quand Tsia lance (lot 7)
 src/ui/turnfx.js          animations de tour par joueur (lot 7.4) : ours, cravate, carabine, planète, étoile rouge ; sons et voix (lot 7.5)
 src/ui/pictofx.js         une animation par pictogramme d'avatar (lot 7.9) : 37 saynètes ; tools/pictos.mjs : leurs captures
-src/ui/screens/soiree.js  soirée (lot 7.6) : joueurs de la soirée, verres cumulés d'une partie à l'autre
+src/ui/screens/soiree.js  soirée (lot 7.6) ; 0.35.0 : écran Verres (+1 / − par joueur, registre unique de la soirée) ;
+                          src/engine/soireedrinks.js : registre des verres (`settings.soirees`, migration, fusion ; pur)
 src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la 0.8.0) : home2.js, history2.js (historique complet, via Stats ›
                           Parties › Toutes les parties), soireedash.js (tableau de bord d'une soirée) ; engine/soiree.js : son modèle (pur, testé) ;
-                          src/ui/soireereport.js : rapport de soirée en 4 feuilles A4 (A podium, B chronologie, C duels,
-                          D chiffres, défis et badges — 0.11.1)
+                          src/ui/soireereport.js : rapport de soirée en 4 feuilles A4 (0.35.0 : 1 bilan, 2 par jeu, 3 les moments,
+                          4 duels et cibles) ; src/engine/moments.js : moments de la soirée recalculés depuis les fléchettes
+                          (moto, roi des uns, série, bust, 100+, volée de Cricket, défis, verres ; tests/moments.test.js) ;
+                          src/ui/soireesummary.js : résumé à partager (1080 × 1920, 4 moments forts)
 src/ui/changelog.js       nouveautés de chaque version (écran #/nouveautes) ; src/ui/info.js : explications derrière (i) (0.8.1)
 tools/animations.mjs      captures des animations de tour figées à plusieurs instants (lot 7.4)
 src/ui/sheet.js           fiche de score : modèle, dessin sur canvas (demi-page A5 paysage ou A4, lot 7.3), PDF (lot 7.1) ; screens/printsheet.js : boutons et envoi
@@ -257,6 +260,27 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.35.0 : bilan de soirée tous jeux, verres de la soirée, ordre de passage, menu Entraînement en tuiles)
+
+- **Bilan de soirée** (11/12, PR 73) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/kpi-soiree/). Spécification et décisions :
+  docs/kpi-soiree.md. Toute partie lancée en soirée porte `soiree` (X01, Cricket, Killer, cible) ; anciens Cricket rattachés une fois
+  (avant `settings.soireeAttachUntil`). Verres : registre unique `settings.soirees` (src/engine/soireedrinks.js), migré au chargement
+  depuis `g.drinks`, les verres hors partie et les verres « retrouvés » d'après `drinksBefore` ; les verres pris en X01 sont aussi
+  écrits dans `g.drinks` (vieux téléphones, amis). Aucune migration de base. Écran Verres (#/soiree), bouton verre dans chaque jeu,
+  tableau de bord tous jeux, rapport en 4 feuilles (bilan, par jeu, moments, duels), résumé ; moments : src/engine/moments.js.
+- Choix faits sans Guillaume (à lui dire) : verres hors partie non envoyés aux amis ; FUSIONNER garde le registre local d'une soirée
+  déjà présente ; un verre retrouvé est daté juste avant la partie qui le montre ; Killer : « volées killer » au lieu de « fois killer ».
+- **Ordre de passage** (11/12, PR 72) : demande de Guillaume. En soirée, « Tiré au sort » suit le classement de la soirée à l'envers (le 1er lance en dernier) :
+  src/engine/order.js › `soireeOrder` (pur, tests/ordre-soiree.test.js), store.js › `orderFor` / `soireeRanking` (classement tous jeux de la
+  soirée : `rankAll` sur les parties `g.soiree`), pour X01, Cricket, Killer, cible et REVANCHE. Aucune migration.
+- Choix faits sans Guillaume (annoncés) : 1re partie = vrai tirage ; non classés en tête (mélangés) ; ex æquo parfaits mélangés ; en ligne = vrai tirage ;
+  Killer et cible comptent au classement depuis la livraison commune.
+- **Menu Entraînement en tuiles** (11/12, PR 74) : demande de Guillaume, choisi sur maquettes (/mnt/project-files/entrainement-menu/maquettes/menu-tuiles-*.png). Plus d'onglets
+  Coaché / Libre / Jeux : `#/entrainement` = exercice proposé (gros bouton `.tr-propose`) puis 25 tuiles (`HUB_KEYS`, icônes src/ui/trainicons.js) ;
+  X01, Cricket, Libre et le jeu de fléchettes se règlent dans une feuille (`tr-sheet`). Spécification et choix : docs/menu-entrainement.md. Aucune migration
+  (`training.mode` n'est plus lu). Tests : entrainement-menu(-parcours).
+
 
 ## État (version 0.34.0 : Killer et jeux de cible à plusieurs)
 

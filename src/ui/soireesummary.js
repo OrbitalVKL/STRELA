@@ -1,18 +1,21 @@
-// Strela — résumé de soirée à partager (lot 9, choix de Guillaume : variante A « affiche sombre »).
-// Une image verticale 1080 × 1920 à envoyer dans la conversation des joueurs : bande rouge (date, parties, joueurs,
-// verres), podium, six faits marquants. Couleurs du thème sombre de la DA (fond #0A0C0E, texte #CFD2D4, rouge #9E4A4A).
+// Strela — résumé de soirée à partager (lot 9, choix de Guillaume : variante A « affiche sombre » ; 0.35.0 : maquette export-2).
+// Une image verticale 1080 × 1920 à envoyer dans la conversation des joueurs : bande rouge (date, parties, verres), le roi de la
+// soirée, le classement tous jeux, quatre moments forts (engine/moments.js) et les verres. Couleurs du thème sombre de la DA
+// (fond #0A0C0E, texte #CFD2D4, rouge #9E4A4A, texte rouge #C26A6A).
 // On dessine dans une page logique de 540 × 960 agrandie deux fois. Données : soireeModel() (engine/soiree.js) ;
 // `who(id)` → { name, color, initials, img?, photo? } comme pour le rapport (soireereport.js).
 import { mix } from './theme.js';
-import { drinksText } from '../engine/alcohol.js';
-import { label } from '../engine/glossary.js';
+import { litersText } from '../engine/alcohol.js';
+import { soireeMoments } from '../engine/moments.js';
 
 export const SUM_W = 1080, SUM_H = 1920;
 const LW = 540, LH = 960, K = SUM_W / LW, MX = 24;
 const BG = '#0A0C0E', FG = '#CFD2D4', RED = '#9E4A4A', ON_RED = '#F2F0EA', AV_INK = '#ECEDEE';
 const DIM = mix(FG, 0.62, BG), RULE = mix(FG, 0.3, BG), STEP = mix(FG, 0.16, BG);
 const FONT = '"Martian Mono", ui-monospace, monospace';
-const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
+const DAYS = ['DIMANCHE', 'LUNDI', 'MARDI', 'MERCREDI', 'JEUDI', 'VENDREDI', 'SAMEDI'];
+const MONTHS = ['JANV.', 'FÉVR.', 'MARS', 'AVR.', 'MAI', 'JUIN', 'JUIL.', 'AOÛT', 'SEPT.', 'OCT.', 'NOV.', 'DÉC.'];
+const RED_TEXT = '#C26A6A';
 const pad2 = n => String(n).padStart(2, '0');
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
@@ -25,7 +28,9 @@ function T(x, s, X, Y, { px = 11, w = 400, color = FG, align = 'left', ls = 0, m
     str += '…';
   }
   x.fillText(str, X, Y);
+  const wd = x.measureText(str).width;
   if ('letterSpacing' in x) x.letterSpacing = '0px';
+  return wd;
 }
 const rect = (x, X, Y, w, h, fill) => { x.fillStyle = fill; x.fillRect(X, Y, w, h); };
 const frame = (x, X, Y, w, h, color = RULE) => { x.strokeStyle = color; x.lineWidth = 1; x.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1); };
@@ -37,84 +42,128 @@ function face(x, p, X, Y, s) {
 }
 
 /**
- * Les six cases du résumé, dans l'ordre : [{ label, id, value }]. Meilleure et pire volée, roi du bust, le plus assoiffé,
- * record battu pendant la soirée (0.11.2 : plus de case « Tournées ») (`record` : { id, label, value } ou null) ; il
- * en manque : roi des défis, le plus régulier, roi de la soirée.
+ * Les quatre moments forts du résumé : [{ label, id, value, detail, red }]. Dans l'ordre : la plus grosse catégorie de moqueries
+ * (moto, série, zéro ; sinon les volées sous 20), le roi des uns s'il y en a un, la meilleure volée, le roi du bust ; s'il en
+ * manque, on complète (volées sous 20, roi des défis, le plus régulier, roi du Cricket). `ex` = soireeMoments(…).
  */
-/** « x3 » (verres seuls), « x2 + 1 PINTE » (2 verres et une pinte), « 2 PINTES » (pintes seules) : tient dans une case. */
-export function shortDrinks(t) {
-  const g = t.glasses ? `x${t.glasses}` : '', p = t.pints ? `${t.pints} PINTE${t.pints > 1 ? 'S' : ''}` : '';
-  return g && p ? `${g} + ${p}` : g || p || 'x0';
-}
-
-export function summaryTiles(m, record = null) {
-  const tr = Object.fromEntries(m.trophies.map(t => [t.key, t]));
+export function summaryMoments(m, ex) {
   const out = [];
-  const add = (label, id, value) => { if (id !== undefined && id !== null && out.length < 6) out.push({ label, id, value }); };
-  if (tr.best) add(label('bestVisit'), tr.best.id, tr.best.value);
-  if (tr.worst) add(label('worstVisit'), tr.worst.id, String(parseInt(tr.worst.value, 10)));
-  if (tr.busts) add('Roi du bust', tr.busts.id, String(parseInt(tr.busts.value, 10)));
-  // Le plus assoiffé : au volume bu (une pinte = deux verres de 25 cl), affiché en verres et pintes à part (0.11.2).
-  const dr = m.rows.filter(r => r.tally.liters).sort((a, b) => b.tally.liters - a.tally.liters)[0];
-  if (dr) add('Le plus assoiffé', dr.id, shortDrinks(dr.tally));
-  if (record) add(`Record · ${record.label}`, record.id, record.value);
-  // Valeurs courtes : « x2 » (défis réussis, victoires), « ±3,2 » (écart des moyennes).
-  const n = v => `x${parseInt(v, 10)}`;
-  if (tr.defis) add('Roi des défis', tr.defis.id, n(tr.defis.value));
-  if (tr.regular) add('Le plus régulier', tr.regular.id, `±${tr.regular.value.replace(/^écart /, '').replace(/ pts$/, '')}`);
-  if (tr.king) add('Roi de la soirée', tr.king.id, n(tr.king.value));
+  const add = t => { if (t && t.id !== undefined && t.id !== null && out.length < 4 && !out.some(o => o.label === t.label)) out.push(t); };
+  const moments = (ex.games || []).flatMap(g => g.moments.map(mo => ({ ...mo, n: g.n })));
+  const top = kind => {
+    const p = ex.palmares[kind];
+    if (!p) return null;
+    const [id, n] = Object.entries(p.byPlayer).sort((a, b) => b[1] - a[1])[0];
+    return { id, n, count: p.count };
+  };
+  const parts = kind => [...new Set(moments.filter(mo => mo.kind === kind).map(mo => mo.n))];
+  const partText = kind => { const p = parts(kind); return `${p.length > 1 ? 'parties' : 'partie'} ${p.join(', ')}`; };
+  // 1. La plus grosse catégorie (à égalité : moto, série, zéro).
+  const pick = ['moto', 'serie', 'zero'].map(k => [k, ex.palmares[k] ? ex.palmares[k].count : 0]).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1])[0];
+  const NAMES = { moto: 'MOTO DANS LE FOSSÉ', serie: 'SÉRIE NOIRE', zero: 'VOLÉE À ZÉRO', low: 'VOLÉES SOUS 20' };
+  const big = kind => { const t = top(kind); if (!t) return null; return { label: `${NAMES[kind]}${ex.palmares[kind].count > 1 ? ` ×${ex.palmares[kind].count}` : ''}`, id: t.id, value: '', detail: partText(kind), red: true }; };
+  if (pick) add(big(pick[0]));
+  // 2. Le roi des uns
+  const uns = top('uns');
+  if (uns) {
+    const f = moments.find(mo => mo.kind === 'uns' && mo.player === uns.id);
+    add({ label: 'ROI DES UNS', id: uns.id, value: '', detail: f ? f.darts.map(d => d.replace(/^S/, '')).join(' · ') : '', red: true });
+  }
+  // 3. La meilleure volée (X01), sinon la meilleure volée de Cricket
+  const best = m.trophies.find(t => t.key === 'best');
+  if (best) add({ label: 'MEILLEURE VOLÉE', id: best.id, value: '', detail: best.value, red: false });
+  else {
+    const v = moments.filter(mo => mo.kind === 'volee').sort((a, b) => b.value - a.value)[0];
+    if (v) add({ label: 'MEILLEURE VOLÉE', id: v.player, value: '', detail: `${v.value} marques`, red: false });
+  }
+  // 4. Le roi du bust
+  const bu = m.trophies.find(t => t.key === 'busts');
+  if (bu) add({ label: 'ROI DU BUST', id: bu.id, value: '', detail: `×${parseInt(bu.value, 10)}`, red: true });
+  // Compléments
+  add(big('low'));
+  const df = m.trophies.find(t => t.key === 'defis');
+  if (df) add({ label: 'ROI DES DÉFIS', id: df.id, value: '', detail: `×${parseInt(df.value, 10)}`, red: false });
+  const rg = m.trophies.find(t => t.key === 'regular');
+  if (rg) add({ label: 'LE PLUS RÉGULIER', id: rg.id, value: '', detail: rg.value, red: false });
+  const ck = m.rows.filter(r => r.by.cricket && r.by.cricket.mpr).sort((a, b) => b.by.cricket.mpr - a.by.cricket.mpr)[0];
+  if (ck) add({ label: 'ROI DU CRICKET', id: ck.id, value: '', detail: `${ck.by.cricket.mpr.toFixed(2).replace('.', ',')} marques / volée`, red: false });
   return out;
 }
 
-/** L'affiche (canvas SUM_W × SUM_H). extra = { record, badges (nombre, 0.11.1) } ; mk(w, h) → canvas. */
+/** L'affiche (canvas SUM_W × SUM_H). extra = { moments: soireeMoments(…) } ; mk(w, h) → canvas. */
 export function drawSoireeSummary(m, who, extra = {}, mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }) {
+  const ex = extra.moments || soireeMoments([], m);
   const c = mk(SUM_W, SUM_H);
   const x = c.getContext('2d');
   rect(x, 0, 0, SUM_W, SUM_H, BG);
   x.scale(K, K);
-  // Bande rouge : date, puis parties, joueurs, verres.
-  rect(x, 0, 0, LW, 168, RED);
+  // Bande rouge : STRELA, la date, parties et verres.
+  rect(x, 0, 0, LW, 100, RED);
   const d = new Date(m.start);
-  T(x, 'STRELA · SOIRÉE', LW / 2, 46, { px: 13, color: ON_RED, ls: 4, align: 'center' });
-  T(x, `${DAYS[d.getDay()]} ${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`, LW / 2, 104, { px: 44, w: 800, color: ON_RED, ls: 3, align: 'center' });
-  T(x, `${plural(m.games, 'PARTIE', 'PARTIES')} · ${plural(m.rows.length, 'JOUEUR', 'JOUEURS')}${m.drinks ? ` · ${drinksText(m.tally).toUpperCase()}` : ''}`,
-    LW / 2, 142, { px: 13, color: ON_RED, ls: 2, align: 'center', max: LW - 2 * MX });
-  // Podium : 2e, 1er, 3e (ceux qui ont joué) ; marches en gris, la première en vidéo inverse.
-  const pod = [[m.rows[1], 2, 118], [m.rows[0], 1, 168], [m.rows[2], 3, 88]];
-  const bw = 150, gap = 8, x0 = (LW - 3 * bw - 2 * gap) / 2, base = 470;
-  pod.forEach(([r, place, h], k) => {
-    if (!r) return;
-    const X = x0 + k * (bw + gap), p = who(r.id);
-    rect(x, X, base - h, bw, h, place === 1 ? FG : STEP);
-    T(x, place, X + bw / 2, base - h / 2 + 18, { px: 48, w: 800, color: place === 1 ? BG : FG, align: 'center' });
-    const s = place === 1 ? 64 : 52;
-    face(x, p, X + (bw - s) / 2, base - h - s - 38, s);
-    T(x, p.name.toUpperCase(), X + bw / 2, base - h - 14, { px: 14, w: 700, align: 'center', max: bw - 6 });
-  });
-  // Six faits marquants, deux colonnes.
-  const tiles = summaryTiles(m, extra.record || null);
-  const tw = (LW - 2 * MX - 12) / 2, th = 116, ty = 500;
-  tiles.forEach((t, i) => {
-    const X = MX + (i % 2) * (tw + 12), Y = ty + Math.floor(i / 2) * (th + 12);
-    frame(x, X, Y, tw, th);
-    T(x, t.label.toUpperCase(), X + 14, Y + 26, { px: 10.5, color: DIM, ls: 1.5, max: tw - 28 });
-    const p = who(t.id);
-    face(x, p, X + 14, Y + 40, 26);
-    T(x, p.name.toUpperCase(), X + 48, Y + 59, { px: 13, w: 700, max: tw - 62 });
-    T(x, t.value, X + 14, Y + 100, { px: 30, w: 800, max: tw - 28 });
-  });
-  // 0.11.1 : défis réussis et badges gagnés pendant la soirée, sous les cases.
-  const t = m.totals || {};
-  const bits = [];
-  if (t.defis) bits.push(`${t.defisOk} / ${t.defis} DÉFIS RÉUSSIS`);
-  if (extra.badges) bits.push(plural(extra.badges, 'BADGE GAGNÉ', 'BADGES GAGNÉS'));
-  if (t.max) bits.push(plural(t.max, 'CENT QUATRE-VINGTS', 'CENT QUATRE-VINGTS'));
-  if (bits.length) {
-    const yb = ty + Math.ceil(tiles.length / 2) * (th + 12) - 2;
-    rect(x, MX, yb, LW - 2 * MX, 30, STEP);
-    T(x, bits.join(' · '), LW / 2, yb + 20, { px: 11.5, w: 700, ls: 1, align: 'center', max: LW - 2 * MX - 20 });
+  T(x, 'STRELA', MX, 50, { px: 28, w: 800, color: ON_RED, ls: 6 });
+  T(x, `SOIRÉE DU ${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]} · ${plural(m.games, 'PARTIE', 'PARTIES')}${m.drinks ? ` · ${plural(m.drinks, 'VERRE', 'VERRES')}` : ''}`,
+    MX, 78, { px: 10, color: ON_RED, ls: 1, max: LW - 2 * MX });
+  // Le roi de la soirée
+  const king = m.rows[0];
+  let y = 100;
+  rect(x, 0, y, LW, 118, mix(FG, 0.05, BG));
+  if (king) {
+    const p = who(king.id);
+    face(x, p, MX, y + 22, 74);
+    T(x, 'ROI DE LA SOIRÉE', MX + 94, y + 40, { px: 10, color: DIM, ls: 2 });
+    T(x, p.name.toUpperCase(), MX + 94, y + 78, { px: 30, w: 800, ls: 2, max: LW - MX - 94 - MX });
+    T(x, `${plural(king.won, 'VICTOIRE', 'VICTOIRES')} SUR ${king.played}`, MX + 94, y + 100, { px: 10.5, color: DIM, ls: 1.5 });
   }
-  T(x, 'STRELA · COMPTEUR DE FLÉCHETTES', LW / 2, LH - (bits.length ? 16 : 30), { px: 10.5, color: DIM, ls: 2, align: 'center' });
+  y += 118;
+  // Moments (en bas) : on réserve leur place, le classement prend le reste.
+  const moments = summaryMoments(m, ex);
+  const mrows = Math.ceil(moments.length / 2), mh = 74, momentsH = moments.length ? 26 + mrows * (mh + 8) : 0;
+  const drinkers = m.drinkRows.filter(r => r.units > 0);
+  const drinksH = 66;
+  const rankTop = y + 26, rankBottom = LH - 40 - drinksH - momentsH - 18;
+  T(x, 'CLASSEMENT · TOUS LES JEUX', MX, y + 26, { px: 10, color: DIM, ls: 2 });
+  rect(x, MX + 250, y + 22, LW - 2 * MX - 250, 1, RULE);
+  const rh = Math.max(22, Math.min(40, (rankBottom - rankTop - 6) / Math.max(1, m.rows.length)));
+  const nShow = Math.max(1, Math.floor((rankBottom - rankTop - 6) / rh));
+  m.rows.slice(0, nShow).forEach((r, i) => {
+    const Y = rankTop + 8 + i * rh, p = who(r.id), s = Math.min(24, rh - 8);
+    T(x, i + 1, MX + 2, Y + rh / 2 + 4, { px: 12, w: 700, color: i ? DIM : FG });
+    face(x, p, MX + 28, Y + (rh - s) / 2, s);
+    T(x, p.name.toUpperCase(), MX + 28 + s + 10, Y + rh / 2 + 5, { px: 13, w: 700, ls: 1, max: 250 });
+    const R = LW - MX;
+    const w1 = T(x, ` / ${r.played}`, R, Y + rh / 2 + 4, { px: 10.5, color: DIM, align: 'right' });
+    T(x, r.won, R - w1 - 2, Y + rh / 2 + 5, { px: 15, w: 800, align: 'right' });
+    rect(x, MX, Y + rh - 1, LW - 2 * MX, 1, STEP);
+  });
+  if (nShow < m.rows.length) T(x, `+ ${m.rows.length - nShow} autres joueurs`, MX + 28, rankBottom + 8, { px: 9.5, color: DIM });
+  // Moments de la soirée
+  y = LH - 40 - drinksH - momentsH;
+  if (moments.length) {
+    T(x, 'MOMENTS DE LA SOIRÉE', MX, y + 14, { px: 10, color: DIM, ls: 2 });
+    rect(x, MX + 210, y + 10, LW - 2 * MX - 210, 1, RULE);
+    const tw = (LW - 2 * MX - 10) / 2;
+    moments.forEach((t, i) => {
+      const X = MX + (i % 2) * (tw + 10), Y = y + 26 + Math.floor(i / 2) * (mh + 8), p = who(t.id), col = t.red ? RED_TEXT : FG;
+      frame(x, X, Y, tw, mh, t.red ? RED : RULE);
+      T(x, t.label, X + 12, Y + 19, { px: 8.5, w: 700, color: col, ls: 1, max: tw - 20 });
+      T(x, p.name, X + 12, Y + 42, { px: 14, w: 800, max: tw - 22 });
+      if (t.detail) T(x, t.detail, X + 12, Y + 62, { px: 11, color: t.red ? FG : DIM, max: tw - 22 });
+    });
+  }
+  // Verres
+  y = LH - 40 - drinksH;
+  T(x, 'VERRES', MX, y + 14, { px: 10, color: DIM, ls: 2 });
+  rect(x, MX + 70, y + 10, LW - 2 * MX - 70, 1, RULE);
+  if (drinkers.length) {
+    T(x, drinkers.map(r => `${who(r.id).name} ${r.units}`).join(' · '), MX, y + 42, { px: 11.5, w: 700, max: LW - 2 * MX - 80 });
+    T(x, litersText(m.liters).toUpperCase(), LW - MX, y + 42, { px: 15, w: 800, align: 'right' });
+  } else T(x, 'RIEN BU CE SOIR', MX, y + 42, { px: 12, color: DIM, ls: 1 });
+  const kinds = [['x01', 'X01'], ['cricket', 'CRICKET'], ['killer', 'KILLER'], ['cible', 'EXERCICES']].filter(([k]) => m.counts[k]).map(([k, n]) => `${n} ×${m.counts[k]}`).join(' · ');
+  const hm = ms => `${pad2(new Date(ms).getHours())}:${pad2(new Date(ms).getMinutes())}`;
+  const endAt = Math.max(m.end || m.start, ...(m.gameList || []).map(g => g.end));
+  rect(x, MX, LH - 34, LW - 2 * MX, 1, STEP);
+  T(x, kinds, MX, LH - 16, { px: 9, color: DIM, ls: 1, max: LW - 2 * MX - 110 });
+  T(x, `${hm(m.start)} – ${hm(endAt)}`, LW - MX, LH - 16, { px: 9, color: DIM, ls: 1, align: 'right' });
   return c;
 }
 

@@ -2,6 +2,13 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.35.0', date: '2026-12-11', title: 'Bilan de soirée tous jeux, verres de la soirée, ordre de passage, menu Entraînement', items: [
+    'Le bilan de soirée compte tous les jeux joués pendant la soirée : X01, Cricket, Killer et exercices à plusieurs. Classement, cartes des joueurs, chiffres et moments forts les prennent tous.',
+    'Les verres sont comptés pour toute la soirée, plus pour une partie : écran Verres (depuis la soirée ou le bouton verre de chaque jeu), +1 dès qu\'un verre est servi, − pour corriger. Les verres déjà notés sont gardés, et ceux du 10/12 qui ne se voyaient plus sont retrouvés.',
+    'Le rapport à partager passe à 4 feuilles : le bilan, chaque jeu, les moments (moto dans le fossé, roi des uns, séries, bust, volées de plus de 100…) et les duels. Le résumé en image montre 4 moments forts.',
+    'En soirée, avec « Tiré au sort », la première partie est un vrai tirage ; ensuite l\'ordre suit le classement de la soirée à l\'envers : le premier lance en dernier. Un joueur pas encore classé lance en premier, des ex æquo sont tirés au sort. Hors soirée et en ligne : vrai tirage.',
+    'Menu Entraînement : plus d\'onglets Coaché / Libre / Jeux. En haut, l\'exercice proposé par le coach ; en dessous, une tuile par exercice ou jeu. X01, Cricket et Libre se règlent dans une feuille qui s\'ouvre en bas.',
+  ] },
   { v: '0.34.0', date: '2026-12-10', title: 'Le Killer, et les jeux de cible à plusieurs', items: [
     'Nouveau jeu KILLER dans Nouvelle partie, avec tes règles : chacun tire son numéro de la main gauche (numéro déjà pris, bull ou hors cible : on relance), puis on vise son numéro pour gagner des vies (simple 1, double 2, triple 3, sans plafond).',
     'À 3 vies ou plus, on est KILLER : on retire des vies aux autres en touchant leur numéro, mais on en perd sur le sien. Sous 3 vies, on redevient joueur normal. Sans être killer, toucher le numéro d\'un autre te coûte ces vies et les lui donne. Sous 0 : éliminé, le dernier en vie gagne.',

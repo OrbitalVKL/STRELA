@@ -82,11 +82,13 @@ test('séance coachée au pavé : intérieur / extérieur, hors cible, ANNULER, 
     if (await page.locator('.space [data-act="space"][data-arg="e"]').count()) await page.click('.space [data-act="space"][data-arg="e"]');
     await page.click('a.tr-btn');
     await page.waitForSelector('.trhub');
-    assert.equal(await page.locator('[data-act="tr-set"][data-arg="ds-torpedo-22"]').count(), 1, 'jeux de Guillaume proposés');
+    await page.click('[data-act="tr-sheet"][data-arg="set"]');
+    assert.equal(await page.locator('.trsheet [data-act="tr-set"][data-arg="ds-torpedo-22"]').count(), 1, 'jeux de Guillaume proposés');
     await page.click('[data-act="tr-set"][data-arg="ds-droit-22"]');
+    assert.equal(await page.locator('.trsheet').count(), 0, 'choisir un jeu ferme la feuille');
     // Coach : on commence par le groupement.
-    assert.match(await page.innerText('.propose b'), /Groupement/);
-    await page.click('.propose + .btn[data-act="tr-start"]');
+    assert.match(await page.innerText('.tr-propose b'), /groupement/i);
+    await page.click('.tr-propose');
     await page.waitForSelector('.game.train');
     assert.match(await page.innerText('.taim .tg'), /^20$/);
     await key(page, '20');           // simple intérieur (par défaut)
@@ -176,8 +178,9 @@ test('séance libre à la cible (paysage) : position gardée, anneau déduit, ho
     assert.equal(set.shape, 'fusele');
     // Libre : T20, 3 fléchettes.
     await page.evaluate(() => { location.hash = '#/entrainement'; });
+    await page.click('[data-act="tr-sheet"][data-arg="set"]');
     await page.click(`[data-act="tr-set"][data-arg="${set.id}"]`);
-    await page.click('[data-act="tr-mode"][data-arg="libre"]');
+    await page.click('[data-act="tr-sheet"][data-arg="libre"]');
     await page.click('[data-act="tr-pick"][data-arg="setup|z|t"]');
     await page.click('.chips2 [data-act="tr-pick"][data-arg="setup|n|3"]');
     await page.click('[data-act="tr-start"][data-arg="libre"]');

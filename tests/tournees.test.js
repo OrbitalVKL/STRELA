@@ -57,30 +57,32 @@ test('UN VERRE POUR TOUS : un instant par joueur (pas pris pour une tournée) ; 
   assert.equal(DEFIS.tournee.text, 'MOINS DE 20, SINON UN VERRE');
 });
 
-test('verres pris entre deux parties : versés dans la partie suivante, ou dans la dernière à la fin de la soirée', () => {
-  store.games = []; store.current = null; store.ck = null; store.soiree = null;
-  startSoiree(['A', 'B', 'C'], 1);
+test('verres pris entre deux parties : gardés au registre de la soirée, cumul dans drinksBefore (0.35.0)', () => {
+  store.games = []; store.current = null; store.ck = null; store.soiree = null; store.soirees = {};
+  const sid = startSoiree(['A', 'B', 'C'], 1).id;
   soireeAddDrink('A', 5); soireeAddDrink('A', 6, true); soireeAddDrink('C', 7);
   const g = startGame({ players: ['A', 'B'], startScore: 301, outMode: 'double', legsToWin: 1, shuffle: false });
-  assert.deepEqual(g.drinks.A, [{ t: 5, at: 0 }, { t: 6, at: 0, v: 0.5 }], 'A : ses verres hors partie entrent dans la partie');
-  assert.ok(!g.drinksBefore || !g.drinksBefore.A, 'pas comptés deux fois');
-  assert.deepEqual(store.soiree.drinks.C.length, 1, 'C ne joue pas : ses verres attendent');
+  assert.equal(g.drinks, undefined, 'plus de déplacement : les verres hors partie restent à la soirée');
+  assert.deepEqual(g.drinksBefore, { A: 3 }, 'A : verre + pinte d\'avant la partie');
+  assert.equal(store.soiree.drinks.C, undefined, 'store.soiree.drinks n\'est plus alimenté');
+  assert.equal(store.soirees[sid].drinks.length, 3);
   g.darts = ds('S20'); // une fléchette : la partie est gardée (abandonnée) au lancement de la suivante
-  // C joue la partie suivante, puis prend un verre après ; la soirée se termine.
   const g2 = startGame({ players: ['A', 'C'], startScore: 301, outMode: 'double', legsToWin: 1, shuffle: false });
-  assert.equal(g2.drinks.C.length, 1);
-  assert.deepEqual(g2.drinksBefore, { A: 3 }, 'A : verre + pinte de la partie 1');
+  assert.equal(g2.drinks, undefined);
+  assert.deepEqual(g2.drinksBefore, { A: 3, C: 1 }, 'A : verre + pinte ; C : son verre hors partie');
   assert.equal(store.games[0].id, g.id);
   store.current.darts = ds('S20'); store.games.unshift(store.current); store.current = null;
   soireeAddDrink('C', 9);
   endSoiree();
   assert.equal(store.soiree, null);
-  assert.deepEqual(g2.drinks.C.map(d => d.t), [7, 9], 'le verre d’après rejoint sa dernière partie');
-  // Partie lancée sans fléchette puis remplacée : ses verres retournent à la soirée, la pinte reste une pinte.
-  startSoiree(['A'], 20);
+  assert.deepEqual(store.soirees[sid].drinks.filter(e => e.p === 'C').map(e => e.t), [7, 9], 'le verre d\'après est au registre, la fin n\'a rien déplacé');
+  assert.equal(g2.drinks, undefined);
+  // Partie lancée sans fléchette puis remplacée : ses verres restent à la soirée (sans la partie), la pinte reste une pinte.
+  const sid2 = startSoiree(['A'], 20).id;
   startGame({ players: ['A'], startScore: 301, outMode: 'double', legsToWin: 1, shuffle: false });
   soireeAddDrink('A', 21, true);
   startGame({ players: ['A'], startScore: 301, outMode: 'double', legsToWin: 1, shuffle: false });
-  assert.deepEqual(store.current.drinks.A, [{ t: 21, v: 0.5, at: 0 }]);
+  assert.deepEqual(store.soirees[sid2].drinks, [{ p: 'A', t: 21, v: 0.5 }]);
+  assert.deepEqual(store.current.drinksBefore, { A: 2 });
   store.current = null; store.soiree = null;
 });

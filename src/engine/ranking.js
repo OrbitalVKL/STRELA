@@ -7,6 +7,8 @@
 
 import { playerStats } from './stats.js';
 import { cricketPlayerStats } from './cricket.js';
+import { computeKiller } from './killer.js';
+import { computeCible } from './cible.js';
 
 /**
  * Classement : [{ player (rang dans la configuration), place (1, 2…), finished, legsWon, remaining }], du premier au
@@ -91,6 +93,18 @@ export function flop(state) {
   return null;
 }
 
+/** Lot 7.8 : le pseudo Angelina (sans tenir compte de la casse, des accents ni des espaces autour). */
+export const isAngelina = name => String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'angelina';
+
+/**
+ * Lot 7.8 : la moquerie d'Angelina (volée sous 20 points, hors bust) devient la moto dans le fossé ; le roi des uns passe avant.
+ * Une seule règle, pour l'écran de jeu et pour les moments de la soirée (moments.js). `name(rang)` → pseudo du joueur de la volée.
+ */
+export function motoFlop(f, v, name) {
+  if (!f || !v || v.bust || f.kind === 'uns' || f.kind === 'bust' || v.scored >= 20) return f;
+  return isAngelina(name(v.player)) ? { kind: 'moto', value: v.scored } : f;
+}
+
 // Lot 7.6 : place d'une volée parmi d'autres (celles de la soirée, ou de la partie hors soirée), au résultat.
 export const VISIT_RANK_MIN = 9; // volées en tout (celle-ci comprise) avant de classer quoi que ce soit
 export const VISIT_RANK_TOP = 3;
@@ -128,6 +142,77 @@ export function rankPlayers(games, ckGames = []) {
     const won = x.won + c.won;
     return { id, played: x.played + c.played, won, finished, abandoned: x.abandoned + c.abandoned, winRate: finished ? won / finished : null,
       x01: { played: x.played, won: x.won, average: x.average }, cricket: { played: c.played, won: c.won, mpr: c.mpr } };
+  }).filter(r => r.played > 0);
+  const n = v => (v === null || v === undefined ? -1 : v);
+  return rows.sort((a, b) => b.won - a.won || n(b.winRate) - n(a.winRate) || n(b.x01.average) - n(a.x01.average) || n(b.cricket.mpr) - n(a.cricket.mpr));
+}
+
+// ------------------------------------------------------------------ tous les jeux (0.35.0, bilan de soirée)
+
+/**
+ * Issue d'une partie de Killer ou de jeu de cible : { finished, winners: [identifiants], state } ; null si illisible.
+ * Killer : vainqueur = dernier en vie. Cible : vainqueur(s) = première place du classement de la partie (égalité en tête :
+ * tous les ex æquo). Une partie abandonnée ou non finie n'a pas de vainqueur.
+ */
+export function partyOutcome(g) {
+  try {
+    const killer = g.config.game === 'killer';
+    const s = killer ? computeKiller(g.config, g.darts) : computeCible(g.config, g.darts);
+    const finished = !g.abandoned && s.status === 'finished';
+    const ranks = killer ? (finished ? [s.winner] : []) : (finished ? s.winners : []);
+    return { finished, winners: ranks.map(i => g.config.players[i]), state: s };
+  } catch (e) { return null; }
+}
+
+/**
+ * Chiffres d'un joueur sur des parties de Killer : { played, won, abandoned, kills (joueurs éliminés par lui, hors lui-même),
+ * killerVisits (volées entamées en killer), taken (vies prises) }.
+ */
+export function killerPlayerStats(games, id) {
+  const out = { played: 0, won: 0, abandoned: 0, kills: 0, killerVisits: 0, taken: 0 };
+  for (const g of games) {
+    const p = g.config.players.indexOf(id);
+    const o = p < 0 ? null : partyOutcome(g);
+    if (!o) continue;
+    out.played += 1;
+    if (!o.finished) out.abandoned += 1; else if (o.winners.includes(id)) out.won += 1;
+    const st = o.state.stats;
+    out.kills += st.filter((x, q) => q !== p && x.outBy === p).length;
+    out.killerVisits += st[p].killerVisits;
+    out.taken += st[p].taken;
+  }
+  return out;
+}
+
+/** Jeux de cible d'un joueur : { played, won, abandoned, list: [{ id, exercise, place, score }] }. */
+export function ciblePlayerStats(games, id) {
+  const out = { played: 0, won: 0, abandoned: 0, list: [] };
+  for (const g of games) {
+    const p = g.config.players.indexOf(id);
+    const o = p < 0 ? null : partyOutcome(g);
+    if (!o) continue;
+    out.played += 1;
+    if (!o.finished) out.abandoned += 1; else if (o.winners.includes(id)) out.won += 1;
+    out.list.push({ id: g.id, exercise: g.config.exercise, place: o.state.ranking.find(r => r.player === p).place, score: o.state.players[p].score });
+  }
+  return out;
+}
+
+/**
+ * Classement de la soirée tous jeux (X01, Cricket, Killer, jeux de cible) : une ligne par joueur, comme rankPlayers
+ * (played, won, finished, abandoned, winRate, x01, cricket) plus `killer: { played, won }` et `cible: { played, won }`.
+ * Mêmes règles d'ordre ; les abandons ne comptent ni en victoire ni dans le taux.
+ */
+export function rankAll(games, ckGames = [], killerGames = [], cibleGames = []) {
+  const base = new Map(rankPlayers(games, ckGames).map(r => [r.id, r]));
+  const ids = [...new Set([...games, ...ckGames, ...killerGames, ...cibleGames].flatMap(g => g.config.players))];
+  const rows = ids.map(id => {
+    const b = base.get(id) || { played: 0, won: 0, finished: 0, abandoned: 0, x01: { played: 0, won: 0, average: null }, cricket: { played: 0, won: 0, mpr: null } };
+    const k = killerPlayerStats(killerGames, id), c = ciblePlayerStats(cibleGames, id);
+    const played = b.played + k.played + c.played, won = b.won + k.won + c.won, abandoned = b.abandoned + k.abandoned + c.abandoned;
+    const finished = played - abandoned;
+    return { id, played, won, finished, abandoned, winRate: finished ? won / finished : null, x01: b.x01, cricket: b.cricket,
+      killer: { played: k.played, won: k.won }, cible: { played: c.played, won: c.won } };
   }).filter(r => r.played > 0);
   const n = v => (v === null || v === undefined ? -1 : v);
   return rows.sort((a, b) => b.won - a.won || n(b.winRate) - n(a.winRate) || n(b.x01.average) - n(a.x01.average) || n(b.cricket.mpr) - n(a.cricket.mpr));

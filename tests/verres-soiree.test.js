@@ -10,7 +10,8 @@ import { soireeModel } from '../src/engine/soiree.js';
 import { ds } from './helpers.js';
 import { reportFileBase } from '../src/ui/soireereport.js';
 import { sheetFileName } from '../src/ui/sheet.js';
-import { summaryFileName, summaryTiles } from '../src/ui/soireesummary.js';
+import { summaryFileName, summaryMoments } from '../src/ui/soireesummary.js';
+import { soireeMoments } from '../src/engine/moments.js';
 
 const D = n => Array.from({ length: n }, (_, i) => ({ t: 1000 + i, at: 0 }));
 const game = (id, at, drinks, players = ['A', 'B']) => ({ id, startedAt: at, soiree: 's', config: { startScore: 301, outMode: 'double', legsToWin: 1, players }, darts: [], drinks });
@@ -99,7 +100,7 @@ test('pinte : cumul dans l’historique de la partie, cumul de la soirée, modè
   assert.equal(tr.value, '1 verre · 2 pintes'); assert.equal(tr.detail, '1,25 L'); // 0.11.2 : verres et pintes à part, puis le volume
 });
 
-test('résumé à partager (lot 9) : six cases au plus, record de la soirée, plus de tournées (0.11.2)', () => {
+test('résumé à partager (0.35.0) : quatre moments forts au plus, meilleure volée et roi du bust, plus de tournées', () => {
   const config = { startScore: 301, outMode: 'single', legsToWin: 1, players: ['A', 'B', 'C'] };
   const g = (id, t, darts, drinks) => ({ id, startedAt: t, soiree: 's', config, darts: ds(darts), drinks });
   const games = [
@@ -107,10 +108,10 @@ test('résumé à partager (lot 9) : six cases au plus, record de la soirée, pl
     g('g2', 5000, 'T20 T20 T20  S1 S1 S1  S5 S5 S5  T20 T20 S1', {}),
   ];
   const m = soireeModel(games);
-  const tiles = summaryTiles(m, { id: 'A', label: 'volée', value: '62' });
-  assert.ok(tiles.length <= 6);
-  assert.deepEqual(tiles.map(t => t.label).slice(0, 2), ['Meilleure volée', 'Pire volée']);
-  assert.deepEqual(tiles.find(t => t.label === 'Le plus assoiffé'), { label: 'Le plus assoiffé', id: 'B', value: 'x1 + 1 PINTE' }, '0.11.2 : un verre et une pinte, à part');
-  assert.ok(tiles.some(t => t.label === 'Record · volée' && t.value === '62'));
+  const tiles = summaryMoments(m, soireeMoments(games, m));
+  assert.ok(tiles.length <= 4);
+  assert.ok(tiles.some(t => t.label === 'MEILLEURE VOLÉE' && t.id === 'A' && t.detail === '180'));
+  assert.ok(tiles.every(t => ['A', 'B', 'C'].includes(t.id)));
   assert.ok(!tiles.some(t => /tourn/i.test(t.label)), 'plus de case « Tournées »');
 });
+

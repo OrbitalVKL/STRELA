@@ -5,6 +5,7 @@
 // Marques : / (1), ✕ (2), ✕ cerclé (3 : fermé). Règles : engine/cricket.js.
 import { store, playerById, ckState, saveCk, archiveCk, deleteCk, startCricket, deleteGames, receivedNote, gameFinished } from '../store.js';
 import { esc, ico, topBar, plural, when, maquetteButtons } from '../dom.js';
+import { soireeGlass } from '../drinks.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
 import { CRICKET_TARGETS, cricketStandings, cricketSummary, computeCricket } from '../../engine/cricket.js';
 import { makeDart, formatDart } from '../../engine/darts.js';
@@ -71,7 +72,7 @@ function head(v) {
   return `<header class="ckhead inv" data-layer>
     <span class="t">CRICKET${legs} · TOUR ${v.turn}</span>
     <span class="who" style="--pc:${colorOf(p)}">${v.n > 1 ? `À <b class="nm">${esc(p.name)}</b>` : CK_MODE_LABEL[v.mode]}</span>
-    ${store.soiree ? `<a class="act" href="#/soiree" aria-label="Verres de la soirée">${ico('glass')}</a>` : ''}
+    ${soireeGlass()}
     ${micButton('act')}<button type="button" class="act" data-act="ck-pause" aria-label="Pause">${ico('pause')}</button>
   </header>`;
 }

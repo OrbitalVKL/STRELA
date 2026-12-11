@@ -4,7 +4,7 @@
 //     TERMINER (44 px au moins, confirmation sur une ligne), même fin que celle des écrans de la soirée / de l'entraînement ;
 //   - un avis par clôture automatique (6 h d'inactivité) : « … terminée automatiquement », ROUVRIR, fermer.
 // Aucune minuterie : le bandeau se met à jour quand l'écran est redessiné.
-import { openSessions, endSession, autoNoticeKey, canReopenAuto, reopenAuto, dismissAutoNotice, soireeEndBlocked, store } from './store.js';
+import { openSessions, endSession, autoNoticeKey, canReopenAuto, reopenAuto, dismissAutoNotice, store } from './store.js';
 import { esc, ico, plural } from './dom.js';
 import { refresh } from './nav.js';
 import { autoBackup } from './autobackup.js';
@@ -21,11 +21,10 @@ export function durationText(ms) {
   return `${Math.floor(min / 60)} h ${p2(min % 60)}`;
 }
 
-const ui = { asking: null, blocked: null }; // blocked : fin refusée (verres sans partie où se ranger), message d'une ligne // type de séance dont TERMINER attend sa confirmation
+const ui = { asking: null }; // type de séance dont TERMINER attend sa confirmation
 const WHAT = { soiree: 'Soirée', training: 'Entraînement' };
 
 function bannerHtml(s, now, count) {
-  if (ui.blocked && ui.blocked.kind === 'soiree' && !soireeEndBlocked()) ui.blocked = null; // refus périmé : la cause est levée
   const asking = ui.asking === s.kind;
   const confirm = asking
     ? `<div class="sess-ask" role="alertdialog" aria-label="Terminer ?"><span>Terminer ${s.kind === 'soiree' ? 'la soirée' : 'la séance'} ?</span>
@@ -34,7 +33,6 @@ function bannerHtml(s, now, count) {
   return `<div class="sess" data-sess="${s.kind}">
     <a class="sess-go" href="${s.href}"><small><i class="live"></i>SÉANCE EN COURS</small><b>${esc(durationText(now - s.startedAt))}${count ? ` · ${esc(plural(s.count, s.unit[0], s.unit[1]))}` : ''}</b>
       <span class="d">${WHAT[s.kind]} · depuis ${hhmm(s.startedAt)}</span></a>
-    ${ui.blocked && ui.blocked.kind === s.kind ? `<p class="sess-block" role="alert">${esc(ui.blocked.message)}</p>` : ''}
     ${asking ? '' : `<span class="sess-btns"><a class="btn" href="${s.href}">OUVRIR</a><button type="button" class="btn alert" data-act="sess-end" data-arg="${s.kind}">TERMINER</button></span>`}${confirm}</div>`;
 }
 
@@ -62,13 +60,12 @@ export function sessionBannerHtml(now = Date.now(), { count = true } = {}) {
 }
 
 export const actions = {
-  'sess-end'(kind) { ui.asking = kind; ui.blocked = null; refresh(); },
+  'sess-end'(kind) { ui.asking = kind; refresh(); },
   'sess-end-no'() { ui.asking = null; refresh(); },
   'sess-end-yes'(kind) {
     ui.asking = null;
-    const r = endSession(kind);
-    if (r && r.blocked) ui.blocked = { kind, message: r.message }; // rien n'a été fait : les verres sont intacts
-    else { ui.blocked = null; if (kind === 'soiree') autoBackup(); }
+    endSession(kind);
+    if (kind === 'soiree') autoBackup();
     refresh();
   },
   'auto-reopen'(key) { reopenAuto(key); refresh(); },

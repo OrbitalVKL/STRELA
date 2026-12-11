@@ -67,8 +67,9 @@ test('ami vu d\'un autre téléphone : ses jeux au filtre, sa séance ouverte, s
     await B.page.waitForSelector('.arsenal');
     await B.page.evaluate(() => { location.hash = '#/entrainement'; });
     await B.page.waitForSelector('.trhub');
+    await B.page.click('[data-act="tr-sheet"][data-arg="set"]');
     await B.page.click('[data-act="tr-set"][data-arg="ds-droit-22"]');
-    await B.page.click('.propose + .btn[data-act="tr-start"]');
+    await B.page.click('.tr-propose');
     await B.page.waitForSelector('.game.train');
     for (const k of ['20', '20', '1', '20', '20', '20', '20', '5', '20']) await key(B.page, k);
     await B.page.waitForSelector('.trend');

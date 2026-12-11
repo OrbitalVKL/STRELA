@@ -10,7 +10,7 @@
 // Après la 3e fléchette ou un bust, la volée reste affichée jusqu'à VALIDER (turn.js) ; ANNULER reste possible.
 // À la validation, « À TOI, PSEUDO » occupe le haut de l'écran ~0,8 s, puis le bandeau du joueur glisse en place.
 import { store, allGames, currentState, playerById, archiveCurrent, deleteCurrent, animationsOn, saveCurrent, legEndPending, addDrink, removeDrink, drinksHere, gameDrinking, gameDrinkTally, gameFinished } from '../store.js';
-import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount, drinkPair } from '../drinks.js';
+import { drinkSizeSeg, plusDrink, plusLabel, pintMode, drinkCount, drinkPair, soireeGlass } from '../drinks.js';
 import { esc, ico, avg, OUT_SHORT, maquetteButtons } from '../dom.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
 import { throwDart, undoDart, computeState } from '../../engine/x01.js';
@@ -28,7 +28,7 @@ import { sound, dartSound, say, SPEECH, verdictSound } from '../feedback.js';
 import { x01Verdict, defiSound, GOOD_VISIT } from '../../engine/verdict.js';
 import { correctDart, locateDart, visitStart, CORRECT_ERRORS } from '../../engine/correct.js';
 import { turnAnimOf, turnFxKind, syncTurnFx } from '../turnfx.js';
-import { leader, flop, visitStanding, standings } from '../../engine/ranking.js';
+import { leader, flop, motoFlop, visitStanding, standings } from '../../engine/ranking.js';
 import { playerRecords, isVisitRecord } from '../../engine/records.js';
 import { defiOf, defiResult, DEFIS } from '../../engine/defis.js';
 import { gameBadgesSay, gameBadgesSound } from '../honours.js';
@@ -150,6 +150,7 @@ function band(v, slide) {
       ${withRank(avatarHtml(player, 56), placesOf(s), v.shown)}
       <div class="who"><span class="nm" data-shrink>${esc(player.name)}</span>
         <span class="legs" data-fit="5">${leader(s) === v.shown && !pend ? '<b class="ld"><span class="lg">EN TÊTE</span><span class="sh">1ER</span></b>' : ''}${state}<span class="mn"><span class="lg">MANCHE </span><span class="sh">M</span>${s.legNumber}</span>${legs}</span></div>
+      ${soireeGlass('pause sv')}
       <button type="button" class="pause" data-act="pause" data-press aria-label="Pause">${ico('pause')}</button>
     </header>`;
 }
@@ -828,15 +829,6 @@ registerVoice('#/jeu', {
 
 /** Après le rendu : l'annonce vocale ne passe jamais avant l'écran. */
 const later = fn => setTimeout(fn, 0);
-
-/** Lot 7.8 : le pseudo Angelina (sans tenir compte de la casse, des accents ni des espaces autour). */
-export const isAngelina = name => String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase() === 'angelina';
-
-/** Lot 7.8 : la moquerie d'Angelina (volée sous 20, hors bust) devient la moto dans le fossé ; le roi des uns d'abord. */
-export function motoFlop(f, v, name) {
-  if (!f || !v || v.bust || f.kind === 'uns' || f.kind === 'bust' || v.scored >= 20) return f;
-  return isAngelina(name(v.player)) ? { kind: 'moto', value: v.scored } : f;
-}
 
 // ------------------------------------------------------------------ célébration 100+ / 140+ / 180 / finition (lot 3)
 // Bandeau en haut de l'écran, gradué : discret en vidéo inverse pour 100+, plus haut à la couleur du joueur pour 140+,

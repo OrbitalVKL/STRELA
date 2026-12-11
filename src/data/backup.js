@@ -25,6 +25,7 @@ import { computeCible } from '../engine/cible.js';
 import { playerRecord, withDrinks, trainingRecord, soireeRecord } from './db.js';
 import { trainingState } from '../engine/training.js';
 import { dartSetRecord, armoryRecord, armoryMerge } from '../engine/dartsets.js';
+import { cleanSoirees, mergeSoirees } from '../engine/soireedrinks.js';
 
 export const BACKUP_FORMAT = 'strela-sauvegarde';
 export const BACKUP_VERSION = 1;
@@ -48,7 +49,7 @@ const gameOut = g => {
 };
 
 /** Sauvegarde complète : { players, games (closes), current (ou null), settings: { display, lastSetup } }. */
-export function makeBackup({ players, games, current, display, lastSetup, trainings = null, training = null, dartSets = null, soiree = null, trSetup = null, armory = null }, { app = 'dev', dbVersion = null, now = new Date() } = {}) {
+export function makeBackup({ players, games, current, display, lastSetup, trainings = null, training = null, dartSets = null, soiree = null, trSetup = null, armory = null, soirees = null }, { app = 'dev', dbVersion = null, now = new Date() } = {}) {
   const tr = trainings || training ? { trainings: [...(trainings || []).map(r => trainingRecord({ ...r, endedAt: r.endedAt ?? r.startedAt })), ...(training ? [trainingRecord({ ...training, endedAt: null })] : [])].filter(Boolean) } : {};
   const sets = dartSets ? { dartSets: dartSets.map(dartSetRecord).filter(Boolean) } : {};
   return {
@@ -61,7 +62,7 @@ export function makeBackup({ players, games, current, display, lastSetup, traini
     games: [...games.map(g => gameOut({ ...g, endedAt: g.endedAt ?? g.startedAt })), ...(current ? [gameOut({ ...current, endedAt: null })] : [])],
     // Lot 8 du 23/11 (8.1) : aussi la soirée en cours et les derniers choix de l'entraînement (facultatifs).
     settings: { display: display ? { ...display } : null, lastSetup: lastSetup ? { ...lastSetup } : null,
-      ...(soiree ? { soiree: { ...soiree } } : {}), ...(armory ? { armory: armoryRecord(armory) } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
+      ...(soiree ? { soiree: { ...soiree } } : {}), ...(soirees && Object.keys(soirees).length ? { soirees: cleanSoirees(soirees) } : {}), ...(armory ? { armory: armoryRecord(armory) } : {}), ...(trSetup ? { training: (({ player, ...rest }) => rest)(trSetup) } : {}) },
     ...tr,
     ...sets,
   };
@@ -116,7 +117,9 @@ export function parseBackup(text) {
     games: all.filter(g => g.endedAt !== null),
     current: open[0] || null,
     settings: { display: isObj(settings.display) ? settings.display : null, lastSetup: isObj(settings.lastSetup) ? settings.lastSetup : null,
-      soiree: isObj(settings.soiree) ? soireeRecord(settings.soiree) : null, armory: isObj(settings.armory) ? armoryRecord(settings.armory) : null, training: isObj(settings.training) ? (({ player, ...rest }) => rest)(settings.training) : null },
+      soiree: isObj(settings.soiree) ? soireeRecord(settings.soiree) : null,
+      // 0.35.0 : registre des verres des soirées (absent d'une sauvegarde plus ancienne : null, la migration le reconstruit).
+      soirees: isObj(settings.soirees) ? cleanSoirees(settings.soirees) : null, armory: isObj(settings.armory) ? armoryRecord(settings.armory) : null, training: isObj(settings.training) ? (({ player, ...rest }) => rest)(settings.training) : null },
   };
   // Lot 8 : séances d'entraînement et jeux de fléchettes (absents d'une sauvegarde plus ancienne : null).
   out.trainings = null;
@@ -234,10 +237,13 @@ function gamesPlan(local, backup, mode) {
     ops.push({ store: 'settings', del: 'autoclose' }); // 0.27.4 : avis de clôture automatique d'avant (m8)
     // Lot 8 du 23/11 : soirée en cours et derniers choix de l'entraînement, s'ils sont dans la sauvegarde.
     if (backup.settings.soiree) ops.push({ store: 'settings', key: 'soiree', put: backup.settings.soiree });
+    // 0.35.0 : registre des verres remplacé par celui de la sauvegarde ; sans lui (ancienne sauvegarde), il est retiré puis reconstruit par la migration.
+    const soirees = backup.settings.soirees && Object.keys(backup.settings.soirees).length ? backup.settings.soirees : {};
+    ops.push(Object.keys(soirees).length ? { store: 'settings', key: 'soirees', put: soirees } : { store: 'settings', del: 'soirees' });
     if (backup.settings.training) ops.push({ store: 'settings', key: 'training', put: backup.settings.training });
     return {
       ops,
-      state: { players: backup.players, games: backup.games, current: backup.current, display, lastSetup: backup.settings.lastSetup, soiree: backup.settings.soiree || undefined, trSetup: backup.settings.training || undefined },
+      state: { players: backup.players, games: backup.games, current: backup.current, display, lastSetup: backup.settings.lastSetup, soiree: backup.settings.soiree || undefined, soirees, trSetup: backup.settings.training || undefined },
       counts: { playersAdded: backup.players.length, gamesAdded: backup.games.length + (backup.current ? 1 : 0), currentSkipped: false },
     };
   }
@@ -261,9 +267,15 @@ function gamesPlan(local, backup, mode) {
     ...(current && current !== local.current ? [{ store: 'games', put: current }] : []),
     ...(adopt ? [{ store: 'settings', key: 'display', put: display }] : []),
   ];
+  // 0.35.0 : fusion du registre des verres (union par soirée, sans doublon joueur + instant).
+  let soirees = local.soirees || {};
+  if (backup.settings.soirees && Object.keys(backup.settings.soirees).length) {
+    soirees = mergeSoirees(soirees, backup.settings.soirees);
+    if (Object.keys(soirees).length !== Object.keys(local.soirees || {}).length) ops.push({ store: 'settings', key: 'soirees', put: soirees });
+  }
   return {
     ops,
-    state: { players: allPlayers, games: [...local.games, ...newGames], current, display, lastSetup: local.lastSetup },
+    state: { players: allPlayers, games: [...local.games, ...newGames], current, display, lastSetup: local.lastSetup, soirees },
     counts: { playersAdded: newPlayers.length, gamesAdded: newGames.length + (current && current !== local.current ? 1 : 0), currentSkipped },
   };
 }

@@ -16,22 +16,25 @@ async function boot(srv) {
   return { browser, page, ids: ['Moi', 'Ami'].map(n => db.players.find(p => p.name === n).id) };
 }
 
-test('B1 : soirée de Cricket : TERMINER range les verres dans le Cricket, rien n\'est perdu', { skip, timeout: 120e3 }, async () => {
+test('B1 : soirée de Cricket : TERMINER garde les verres au registre de la soirée, rien n\'est perdu (0.35.0)', { skip, timeout: 120e3 }, async () => {
   const srv = await serve();
   const { browser, page, ids: [a, b] } = await boot(srv);
   try {
     const out = await page.evaluate(async ([a, b]) => {
       const s = await import('/src/ui/store.js');
-      s.startSoiree([a, b]);
+      const sid = s.startSoiree([a, b]).id;
       s.soireeAddDrink(a, Date.now(), false);
       s.startCricket({ players: [a, b], ckMode: 'points', legsToWin: 1, shuffle: false });
+      const inCk = s.store.ck.soiree === sid;
       const r1 = s.endSoiree();
-      return { blocked: !!(r1 && r1.blocked), soiree: !!s.store.soiree, left: s.store.ck && s.store.ck.drinks && s.store.ck.drinks[a] ? s.store.ck.drinks[a].length : 0 };
+      return { blocked: !!(r1 && r1.blocked), soiree: !!s.store.soiree, inCk, left: s.soireeDrinkTotal(sid).units, inGame: s.store.ck && s.store.ck.drinks && s.store.ck.drinks[a] ? s.store.ck.drinks[a].length : 0 };
     }, [a, b]);
     assert.equal(out.blocked, false);
     assert.equal(out.soiree, false);
-    // Le verre n'a pas disparu : il est dans la partie de Cricket en cours (qui le garde) ou dans la soirée.
+    // 0.35.0 : le verre n'a pas disparu : il reste au registre de la soirée (rien n'est déplacé dans le Cricket) ; le Cricket est de la soirée.
     assert.equal(out.left, 1);
+    assert.equal(out.inGame, 0);
+    assert.equal(out.inCk, true);
   } finally { await browser.close(); await srv.close(); }
 });
 

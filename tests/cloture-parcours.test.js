@@ -84,8 +84,9 @@ test('clôture automatique à 6 h : fin = dernière activité, message, ROUVRIR 
     const notices = db.settings.autoclose;
     assert.equal(notices.find(n => n.kind === 'soiree').closedAt, a.last, 'fin de la soirée = dernière activité');
     assert.equal(notices.find(n => n.kind === 'training').closedAt, trainedAt);
-    // Le verre pris hors partie est dans sa dernière partie (comme la fin manuelle) ; la partie à moitié jouée reste reprenable.
-    assert.equal(db.games.find(g => g.id === 'g-closed').drinks[moi].length, 1);
+    // 0.35.0 : le verre pris hors partie reste au registre de la soirée (rien n'est déplacé dans une partie) ; la partie à moitié jouée reste reprenable.
+    assert.equal(db.games.find(g => g.id === 'g-closed').drinks, undefined);
+    assert.equal(db.settings.soirees['s-old'].drinks.filter(e => e.p === moi).length, 1);
     assert.ok(db.current && db.current.id === 'g-open' && db.current.soiree === 's-old' && db.current.darts.length === 2, 'partie en cours gardée');
     assert.match(await page.textContent('body'), /REPRENDRE/);
 
@@ -108,7 +109,7 @@ test('clôture automatique à 6 h : fin = dernière activité, message, ROUVRIR 
     await settle(page);
     db = await readDb(page);
     assert.equal(db.settings.soiree.id, 's-old');
-    assert.equal(db.settings.soiree.drinks[moi].length, 1, 'le verre est rendu à la soirée');
+    assert.equal(db.settings.soirees['s-old'].drinks.filter(e => e.p === moi).length, 1, 'le verre est toujours au registre de la soirée');
     assert.equal(db.games.find(g => g.id === 'g-closed').drinks, undefined, 'plus de verre déplacé dans la partie');
     assert.ok(db.current && db.current.id === 'g-open');
     assert.equal(db.settings.autoclose.length, 1);

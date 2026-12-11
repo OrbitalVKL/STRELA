@@ -17,7 +17,7 @@ import { historyEmpty } from '../history.js';
 import { computeCricket, isCricket } from '../../../engine/cricket.js';
 import { isParty, partyState } from '../../../engine/party.js';
 import { partyTitle } from '../party.js';
-import { cricketSoireeMap, cricketBySoiree } from '../../../engine/soiree.js';
+import { cricketSoireeMap } from '../../../engine/soiree.js';
 
 const DAYS = ['DIM.', 'LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.'];
 const MONTHS = ['JANVIER', 'FÉVRIER', 'MARS', 'AVRIL', 'MAI', 'JUIN', 'JUILLET', 'AOÛT', 'SEPTEMBRE', 'OCTOBRE', 'NOVEMBRE', 'DÉCEMBRE'];
@@ -137,8 +137,9 @@ function groups(games) {
 const soireeLabel = (sid) => {
   const gs = store.games.filter(g => g.soiree === sid);
   const first = gs.reduce((a, g) => (g.startedAt < a.startedAt ? g : a), gs[0]);
-  const ck = cricketBySoiree(store.games, store.ckGames).get(sid) || [];
-  return { at: first.startedAt, n: [...gs, ...ck].filter(g => !isShell(g)).length };
+  // 0.35.0 : le Cricket, le Killer et les jeux de cible sont de la soirée par leur identifiant (`soiree`).
+  const other = [...store.ckGames, ...store.ptGames].filter(g => g.soiree === sid && !g.owner);
+  return { at: first.startedAt, n: [...gs, ...other].filter(g => !isShell(g)).length };
 };
 
 /** Bas de l'écran pendant la sélection : actions sur les parties cochées. */

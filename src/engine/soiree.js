@@ -2,9 +2,13 @@
 // JS pur, sans affichage. Pire volée : sans les bust ni les volées de finition (comme les Stats).
 import { playerStats, gameState, gameWinner, playerSummary, isShell } from './stats.js';
 import { x01Indicators, x01Sources, cricketIndicators, cricketSources } from './indicators.js';
-import { computeCricket } from './cricket.js';
+import { computeCricket, isCricket } from './cricket.js';
+import { isKiller } from './killer.js';
+import { isCible } from './cible.js';
+import { isParty } from './party.js';
+import { EXERCISES } from './training.js';
 import { IDLE_MS } from './autoclose.js';
-import { standings, lastPlaces, rankPlayers } from './ranking.js';
+import { standings, lastPlaces, rankAll, partyOutcome, killerPlayerStats, ciblePlayerStats } from './ranking.js';
 import { drinkTime, isPint, unitsOf, drinkTally, averageByDrinks, drinksText, litersText, addTally } from './alcohol.js';
 import { gameDefis } from './defis.js';
 import { label } from './glossary.js';
@@ -106,20 +110,35 @@ export function cricketWinner(g) {
  * Les parties abandonnées ne comptent ni dans « qui bat qui » ni dans la tournée.
  * Lot B : `ckGames` (parties de Cricket de la soirée, facultatif) ; `ranking` = classement des deux jeux ensemble
  * (ranking.js › rankPlayers : victoires, taux, moyenne X01, MPR) ; l'affichage vient au lot C.
+ * 0.35.0 (bilan tous jeux) : `games` peut mêler X01, Cricket, Killer et jeux de cible (triés selon `config.game`), `ckGames`
+ * et `opts.party` restent acceptés. `opts.drinks` = verres du registre de la soirée ([{ p, t, v?, g?, at?, found? }],
+ * soireedrinks.js) : source unique des comptes de verres ; sans lui, les verres des parties X01 (`g.drinks`) comme avant.
+ * Champs en plus : `counts` { x01, cricket, killer, cible } ; `gameList` (liste chronologique de toutes les parties :
+ * { n, id, at, end, kind, label, detail, winner, winners, players, abandoned }) ; `ranking` tous jeux (ranking.js › rankAll) ;
+ * dans chaque rangée `by` : { x01, cricket, killer, cible } (bloc du jeu, null si le joueur ne l'a pas joué) ;
+ * `drinkRows` [{ id, units, tally }] (joueurs de la soirée qui ont bu, même sans partie), `drinkers`, `drinkByHour` [{ at, h, units }].
+ * Le champ `games` reste le NOMBRE de parties (tous jeux).
  */
-export function soireeModel(games, name = id => id, ckGames = []) {
+export function soireeModel(games, name = id => id, ckGames = [], opts = {}) {
   // 0.28.1 : une partie sans fléchette (coquille) ne compte pas (nombre de parties, numéros) ; elle reste dans la liste.
-  const gs = [...games].filter(g => !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
-  const ck = [...ckGames].filter(g => !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
-  const shells = [...games].filter(isShell);
-  const ids = [...new Set([...gs, ...ck].flatMap(g => g.config.players))];
-  // 0.28.0 : numéro de chaque partie dans l'ordre du soir, X01 et Cricket ensemble (« P2 » des défis, des trophées, du rapport).
-  const chrono = [...gs, ...ck].sort((a, b) => a.startedAt - b.startedAt);
+  const pool = [...new Set([...games, ...ckGames, ...(opts.party || [])])];
+  const real = pool.filter(g => !isShell(g)).sort((a, b) => a.startedAt - b.startedAt);
+  const gs = real.filter(g => !isCricket(g) && !isParty(g));
+  const ck = real.filter(isCricket);
+  const kl = real.filter(isKiller);
+  const ci = real.filter(isCible);
+  const shells = pool.filter(g => isShell(g) && !isCricket(g) && !isParty(g));
+  const ids = [...new Set([...gs, ...ck, ...kl, ...ci].flatMap(g => g.config.players))];
+  // 0.28.0 : numéro de chaque partie dans l'ordre du soir, tous jeux ensemble (« P2 » des défis, des trophées, du rapport).
+  const chrono = [...real];
   const ckSet = new Set(ck);
   const numOf = g => chrono.indexOf(g) + 1;
   // 0.8.2 : verres comptés en verres de 25 cl (une pinte : 2) ; `tally` garde le détail (verres, pintes, litres).
-  const drinksOf = id => gs.reduce((n, g) => n + unitsOf(g.drinks && g.drinks[id]), 0);
-  const tallyOf = id => drinkTally(...gs.map(g => g.drinks && g.drinks[id]));
+  // 0.35.0 : lus dans le registre de la soirée quand il est donné.
+  const regEntries = Array.isArray(opts.drinks) ? opts.drinks : null;
+  const listOf = id => (regEntries ? regEntries.filter(e => e.p === id) : gs.flatMap(g => (g.drinks && g.drinks[id]) || []));
+  const drinksOf = id => unitsOf(listOf(id));
+  const tallyOf = id => drinkTally(listOf(id));
   // Lot 9 : défis de soirée réussis / ratés par joueur.
   const defis = Object.fromEntries(ids.map(id => [id, { ok: 0, ko: 0 }]));
   // 0.11.1 : la liste des défis de la soirée, dans l'ordre (partie, heure de la partie, joueur, défi, résultat, gage).
@@ -132,7 +151,7 @@ export function soireeModel(games, name = id => id, ckGames = []) {
     }
   });
   // 0.28.0 : classement des deux jeux ensemble (victoires, taux, moyenne X01, MPR) ; il fixe l'ordre des rangées.
-  const ranking = rankPlayers(gs, ck);
+  const ranking = rankAll(gs, ck, kl, ci);
   const rankOf = Object.fromEntries(ranking.map(r => [r.id, r]));
   const rows = ids.map(id => {
     // Chiffres : les mêmes calculs que les Stats (indicators.js › x01Indicators, cricketIndicators), jamais un calcul à part.
@@ -140,10 +159,19 @@ export function soireeModel(games, name = id => id, ckGames = []) {
     const cki = cricketIndicators(cricketSources('p', { ckGames: ck }, id), id);
     const s = playerStats(gs, id); // secteurs (cible, 1, triples 20) : pas un indicateur
     const rk = rankOf[id];
+    const kst = killerPlayerStats(kl, id), cst = ciblePlayerStats(ci, id);
+    // 0.35.0 : un bloc par jeu joué (null sinon) : HPV, qui n'a joué qu'au Cricket, a ses chiffres.
+    const by = {
+      x01: ind.played ? { played: ind.played, won: ind.won, average: ind.average, bestVisit: ind.bestVisit ? ind.bestVisit.value : null, busts: ind.busts,
+        tons: ind.tons, tripleRate: ind.tripleRate, checkoutRate: ind.checkoutRate } : null,
+      cricket: cki.played ? { played: cki.played, won: cki.won, mpr: cki.mpr, marks: cki.marks, darts: cki.darts, bestVisit: cki.bestVisit ? cki.bestVisit.value : null } : null,
+      killer: kst.played ? kst : null,
+      cible: cst.played ? { played: cst.played, won: cst.won, abandoned: cst.abandoned, list: cst.list } : null,
+    };
     return { id, name: name(id), played: rk ? rk.played : 0, won: rk ? rk.won : 0, finished: rk ? rk.finished : 0, abandoned: rk ? rk.abandoned : 0,
       x01Played: ind.played, x01Won: ind.won,
       average: ind.average, best: ind.bestVisit ? ind.bestVisit.value : 0, worst: ind.worstVisit ? ind.worstVisit.value : null,
-      tons: ind.tons, max: ind.max, busts: ind.busts, tripleRate: ind.tripleRate, drinks: drinksOf(id), tally: tallyOf(id), defisOk: defis[id].ok, defisKo: defis[id].ko,
+      tons: ind.tons, max: ind.max, busts: ind.busts, tripleRate: ind.tripleRate, drinks: drinksOf(id), tally: tallyOf(id), defisOk: defis[id].ok, defisKo: defis[id].ko, by,
       ones: onesOf(s), // lot 7.8 : fléchettes dans le 1
       // 0.11.1 : chiffres en plus (tableau de bord et feuille D du rapport)
       bestAverage: ind.bestAverage ? ind.bestAverage.value : null, first9: ind.first9, ton40: ind.ton40, checkoutRate: ind.checkoutRate, doubleHitRate: ind.doubleHitRate,
@@ -174,7 +202,9 @@ export function soireeModel(games, name = id => id, ckGames = []) {
   most('max', `Le plus de ${label('max')}`);
   most('busts', `Le plus de ${label('busts').toLowerCase()}`);
   // 0.11.2 : verres de 25 cl et pintes comptés à part ; le plus de verres = le plus grand volume bu.
-  const thirsty = rows.reduce((a, x) => (x.tally.liters > 0 && (!a || x.tally.liters > a.tally.liters) ? x : a), null);
+  const drinkIds = [...new Set([...ids, ...(regEntries ? regEntries.map(e => e.p) : [])])];
+  const drinkRows = drinkIds.map(id => ({ id, units: drinksOf(id), tally: tallyOf(id) }));
+  const thirsty = drinkRows.reduce((a, x) => (x.tally.liters > 0 && (!a || x.tally.liters > a.tally.liters) ? x : a), null);
   if (thirsty) hl.push({ key: 'drinks', label: 'Le plus de verres', id: thirsty.id, value: drinksText(thirsty.tally), detail: litersText(thirsty.tally.liters) });
   most('ones', label('ones')); // lot 7.8 : le roi des uns de la soirée
   // 0.11.1 : faits marquants en plus
@@ -187,10 +217,12 @@ export function soireeModel(games, name = id => id, ckGames = []) {
   if (t3 && t3.tripleRate > 0) hl.push({ key: 'tripleRate', label: `Meilleur taux : ${label('tripleRate').toLowerCase()}`, id: t3.id, value: `${Math.round(t3.tripleRate * 100)} %` });
   for (const h of hl) h.name = name(h.id);
   // Rapport en 3 feuilles (lot 7.8) : la soirée dans l'ordre, verres horodatés, duels, secteurs, trophées.
+  const endAt = (g, k) => { const next = chrono[k + 1]; return Math.max(g.endedAt || (next ? next.startedAt : g.startedAt + 25 * 60e3), g.startedAt); };
+  // 0.35.0 : la chronologie du rapport garde X01 et Cricket (les autres jeux sont dans `gameList`) ; les numéros viennent de tous les jeux.
   const timeline = chrono.map((g, k) => {
+    if (isParty(g)) return null;
     const players = g.config.players;
-    const next = chrono[k + 1];
-    const end = g.endedAt || (next ? next.startedAt : g.startedAt + 25 * 60e3);
+    const end = endAt(g, k);
     if (ckSet.has(g)) {
       return { id: g.id, n: k + 1, at: g.startedAt, end: Math.max(end, g.startedAt), startScore: 'CRICKET', kind: 'cricket', players,
         winner: cricketWinner(g), last: [], avg: {}, abandoned: !!g.abandoned };
@@ -200,11 +232,20 @@ export function soireeModel(games, name = id => id, ckGames = []) {
     players.forEach((id, p) => { a[id] = playerSummary(st, p).average; });
     return { id: g.id, n: k + 1, at: g.startedAt, end: Math.max(end, g.startedAt), startScore: g.config.startScore, kind: 'x01', players,
       winner: gameWinner(g), last: g.abandoned ? [] : lastPlaces(st).map(p => players[p]), avg: a, abandoned: !!g.abandoned };
+  }).filter(Boolean);
+  const CK_LABEL = { points: 'AVEC POINTS', sans: 'SANS POINTS', cutthroat: 'CUT-THROAT' };
+  const gameList = chrono.map((g, k) => {
+    const kind = isCricket(g) ? 'cricket' : isKiller(g) ? 'killer' : isCible(g) ? 'cible' : 'x01';
+    const o = isParty(g) ? partyOutcome(g) : null;
+    const winners = o ? o.winners : [isCricket(g) ? cricketWinner(g) : gameWinner(g)].filter(Boolean);
+    const detail = kind === 'x01' ? String(g.config.startScore) : kind === 'cricket' ? (CK_LABEL[g.config.mode || 'points'] || '') : kind === 'cible' ? ((EXERCISES[g.config.exercise] || { name: g.config.exercise }).name) : '';
+    return { n: k + 1, id: g.id, at: g.startedAt, end: endAt(g, k), kind, label: { x01: 'X01', cricket: 'CRICKET', killer: 'KILLER', cible: 'EXERCICE' }[kind], detail,
+      winner: winners[0] || null, winners, players: g.config.players, abandoned: !!g.abandoned };
   });
-  const drinkTimes = Object.fromEntries(ids.map(id => [id, gs.flatMap(g => (g.drinks && g.drinks[id]) || []).map(drinkTime)
+  const drinkTimes = Object.fromEntries(ids.map(id => [id, listOf(id).map(drinkTime)
     .filter(t => Number.isFinite(t)).sort((x, y) => x - y)]));
   // 0.8.2 : les mêmes verres avec leur taille ({ t, pint }), pour dessiner les pintes à part.
-  const drinkList = Object.fromEntries(ids.map(id => [id, gs.flatMap(g => (g.drinks && g.drinks[id]) || [])
+  const drinkList = Object.fromEntries(ids.map(id => [id, listOf(id)
     .map(d => ({ t: drinkTime(d), pint: isPint(d) })).filter(d => Number.isFinite(d.t)).sort((x, y) => x.t - y.t)]));
   const versus = Object.fromEntries(ids.map(a => [a, Object.fromEntries(ids.filter(b => b !== a).map(b => [b, 0]))]));
   const together = JSON.parse(JSON.stringify(versus));
@@ -253,17 +294,26 @@ export function soireeModel(games, name = id => id, ckGames = []) {
   if (df) trophy('defis', 'Roi des défis', df.id, `${df.defisOk} réussi${df.defisOk > 1 ? 's' : ''}`, df.defisKo ? `${df.defisKo} raté${df.defisKo > 1 ? 's' : ''}` : '');
   const reg = ids.filter(id => spread[id] !== null).sort((x, y) => spread[x] - spread[y])[0];
   if (reg) trophy('regular', 'Le plus régulier', reg, `écart ${avg(spread[reg])} pts`);
-  const list = [...chrono, ...shells].sort((a, b) => a.startedAt - b.startedAt).reverse().map(g => (ckSet.has(g)
+  const list = [...chrono.filter(g => !isParty(g)), ...shells].sort((a, b) => a.startedAt - b.startedAt).reverse().map(g => (ckSet.has(g)
     ? { id: g.id, at: g.startedAt, startScore: 'CRICKET', kind: 'cricket', winner: cricketWinner(g), players: g.config.players, abandoned: !!g.abandoned }
     : { id: g.id, at: g.startedAt, startScore: g.config.startScore, kind: 'x01', winner: gameWinner(g), players: g.config.players, abandoned: !!g.abandoned }));
+  // 0.35.0 : verres de la soirée par heure (unités de 25 cl), de la première à la dernière heure où l'on a bu.
+  const allDrinks = drinkIds.flatMap(listOf).map(d => ({ t: drinkTime(d), u: isPint(d) ? 2 : 1 })).filter(d => Number.isFinite(d.t));
+  const drinkByHour = [];
+  if (allDrinks.length) {
+    const H = 3600e3;
+    const lo = Math.floor(Math.min(...allDrinks.map(d => d.t)) / H), hi = Math.floor(Math.max(...allDrinks.map(d => d.t)) / H);
+    for (let b = lo; b <= hi; b++) drinkByHour.push({ at: b * H, h: new Date(b * H).getHours(), units: allDrinks.filter(d => Math.floor(d.t / H) === b).reduce((n, d) => n + d.u, 0) });
+  }
   return { start: chrono.length ? chrono[0].startedAt : null, end: chrono.length ? chrono[chrono.length - 1].startedAt : null, games: chrono.length, ckGames: ck.length,
-    drinks: rows.reduce((n, r) => n + r.drinks, 0), rows, highlights: hl, list, defiList,
+    counts: { x01: gs.length, cricket: ck.length, killer: kl.length, cible: ci.length }, gameList, drinkRows, drinkers: drinkRows.filter(r => r.units > 0).length, drinkByHour,
+    drinks: drinkRows.reduce((n, r) => n + r.units, 0), rows, highlights: hl, list, defiList,
     ranking, // X01 et Cricket ensemble (ranking.js › rankPlayers)
     // 0.11.1 : totaux de la soirée
     totals: { darts: rows.reduce((n, r) => n + r.darts, 0), max: rows.reduce((n, r) => n + r.max, 0), tons: rows.reduce((n, r) => n + r.tons, 0),
       busts: rows.reduce((n, r) => n + r.busts, 0), defisOk: defiList.filter(d => d.ok).length, defis: defiList.length },
     // Lot 9 : la moyenne de chacun au fil des verres de la soirée.
     levels: Object.fromEntries(ids.map(id => [id, averageByDrinks(gs.map(g => ({ state: gameState(g), game: g })), id)])),
-    liters: rows.reduce((n, r) => n + r.tally.liters, 0), tally: addTally(...rows.map(r => r.tally)), /* 0.11.2 */ timeline, drinkTimes, drinkList, versus, together, sectors, spread, trophies };
+    liters: drinkRows.reduce((n, r) => n + r.tally.liters, 0), tally: addTally(...drinkRows.map(r => r.tally)), /* 0.11.2 */ timeline, drinkTimes, drinkList, versus, together, sectors, spread, trophies };
 }
 

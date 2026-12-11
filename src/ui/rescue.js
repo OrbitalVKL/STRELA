@@ -98,6 +98,8 @@
       settings: { display: settings.display || null, lastSetup: settings.lastSetup || null },
     };
     if (settings.armory) out.settings.armory = settings.armory; // pièces de rechange de l'armurerie
+    if (settings.soirees) out.settings.soirees = settings.soirees; // 0.35.0 : registre des verres des soirées
+    if (settings.soiree) out.settings.soiree = settings.soiree; // soirée en cours
     if (raw['trainings.getAll']) out.trainings = raw['trainings.getAll'];
     if (raw['dartsets.getAll']) out.dartSets = raw['dartsets.getAll'];
     return out;

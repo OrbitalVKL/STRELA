@@ -93,7 +93,7 @@ test('écran : libellés du glossaire, un chiffre une seule fois, Cricket listé
       const { store } = await import('/src/ui/store.js');
       const ids = store.games.find(g => g.soiree === 's1').config.players;
       const last = Math.max(...store.games.filter(g => g.soiree === 's1').map(g => g.startedAt));
-      store.ckGames.push({ ...ck1, id: 'ck-soiree', startedAt: last + 60000, endedAt: last + 600000, config: { ...ck1.config, players: ids.slice(0, 2) } });
+      store.ckGames.push({ ...ck1, id: 'ck-soiree', soiree: 's1', startedAt: last + 60000, endedAt: last + 600000, config: { ...ck1.config, players: ids.slice(0, 2) } });
       const dash = await import('/src/ui/screens/v2/soireedash.js');
       const sf = await import('/src/ui/statsui.js');
       dash.presetDashFolds({ all: true });

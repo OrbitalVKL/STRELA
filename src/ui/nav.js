@@ -100,6 +100,14 @@ export function backFrom(fallback) {
   const from = stack[stack.length - 2];
   return from && !NO_RETURN.has(from.f) ? from.hash : fallback;
 }
+/**
+ * 0.35.0 : l'écran d'où l'on vient, même si c'est un jeu (backFrom ne revient jamais vers le jeu). Sert à l'écran Verres,
+ * ouvert depuis le bouton verre d'un jeu : son lien Retour revient à la partie. null sans écran d'avant.
+ */
+export function previousHash() {
+  const from = stack[stack.length - 2];
+  return from ? from.hash : null;
+}
 export function goBackTo(hash) {
   if (prev === hash) history.back();
   else go(hash, { replace: true });

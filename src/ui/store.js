@@ -9,9 +9,11 @@
 
 import { log, journalText } from './journal.js';
 import { shuffled } from '../engine/shuffle.js';
+import { soireeOrder } from '../engine/order.js';
+import { rankPlayers, rankAll } from '../engine/ranking.js';
 import { DEFI_SET } from '../engine/defis.js';
 import { computeState, STATUS, EVENTS } from '../engine/x01.js';
-import { deletePlayer as removePlayer, deletionImpact, isDeletedId } from '../engine/players.js';
+import { deletePlayer as removePlayer, deletionImpact, isDeletedId, deletedId } from '../engine/players.js';
 import { openDb, currentRecord, closedRecord, playerRecord, deletionOps, gameDeletionOps, soireeRecord, trainingRecord, DB_VERSION } from '../data/db.js';
 import { trainingState, cleanTrainingDart, cleanTarget, setRuns, setAt, setsUsed, cleanSetChanges, RULES_VERSION, trainingDartLabel } from '../engine/training.js';
 import { dartSetRecord, armoryRecord } from '../engine/dartsets.js';
@@ -21,7 +23,8 @@ import { computeCricket, isCricket } from '../engine/cricket.js';
 import { isParty, partyState } from '../engine/party.js';
 import { rewireGame, rewireTraining } from '../engine/merge.js';
 import { shouldClose, closeAt } from '../engine/autoclose.js';
-import { cricketBySoiree } from '../engine/soiree.js';
+import { cricketBySoiree, cricketSoireeMap } from '../engine/soiree.js';
+import * as SD from '../engine/soireedrinks.js';
 import { isShell } from '../engine/stats.js';
 
 export const store = {
@@ -45,6 +48,7 @@ export const store = {
   trDraft: null,     // jeu de fléchettes en cours de modification
   soiree: null,      // soirée en cours (lot 7.6) : { id, startedAt, players, drinks } (db.js › soireeRecord)
   soireeDraft: null, // écran « Soirée » avant de la débuter : { players }
+  soirees: {},       // 0.35.0 : registre des verres de chaque soirée (réglage `soirees`, engine/soireedrinks.js) : { [idSoirée]: { drinks: [...] } }
   draft: null,       // fiche joueur en cours de modification
   setupDraft: null,  // écran « Nouvelle partie » en cours
   crop: null,        // photo en cours de recadrage (screens/photo.js)
@@ -127,6 +131,7 @@ export function resaveAll() {
     // 0.27.4 : une clé « soiree » ou « autoclose » devenue vide est retirée (sinon la copie de la base garderait des verres déjà rangés dans les parties).
     store.soiree ? { store: 'settings', key: 'soiree', put: store.soiree } : { store: 'settings', del: 'soiree' },
     noticeOp(),
+    soireesOp(),
     ...store.trainings.map(r => ({ store: 'trainings', put: trainingRecord(r) })),
     ...store.friendGames.map(g => ({ store: 'games', put: g })),
     ...store.friendTrainings.map(r => ({ store: 'trainings', put: trainingRecord(r) })),
@@ -160,6 +165,7 @@ function adoptSessions(data) {
   store.ck = cur && isCricket(cur) ? { ...cur, ui: keep(store.ck, cur.id) || freshCkUi() } : null;
   store.pt = cur && isParty(cur) ? { ...cur, ui: keep(store.pt, cur.id) || freshPtUi() } : null;
   store.soiree = soireeRecord(data.settings.soiree);
+  store.soirees = SD.cleanSoirees(data.settings.soirees); // 0.35.0 : registre des verres des soirées
   store.autoNotices = cleanNotices(data.settings.autoclose); // 0.27.4 : avis de clôture automatique
   store.trainings = (data.trainings || []).map(trOk).filter(Boolean).sort((a, b) => b.startedAt - a.startedAt);
   const tr = data.training && trOk(data.training);
@@ -197,6 +203,7 @@ export async function openStorage({ onVersionChange } = {}) {
   store.db.storage = data.settings.storage || null;
   partitionReceived();
   repairOrphans();
+  reconcileSoirees();
   store.cloudAuth = data.settings.cloudAuth && typeof data.settings.cloudAuth === 'object' ? data.settings.cloudAuth : null;
   store.cloudSync = data.settings.cloudSync && typeof data.settings.cloudSync === 'object' ? data.settings.cloudSync : {};
   return data;
@@ -508,12 +515,16 @@ function rewirePlayer(from, to) {
     store.soiree = { ...store.soiree, players: [...new Set(store.soiree.players.map(id => (id === from ? to : id)))], drinks: d };
     ops.push({ store: 'settings', key: 'soiree', put: store.soiree });
   }
+  // 0.35.0 : et dans le registre des verres de toutes les soirées.
+  const drinkKeys = SD.drinkKeys(store.soirees, from);
+  const rewired = SD.rewireDrinks(store.soirees, from, to);
+  if (rewired !== store.soirees) { store.soirees = rewired; ops.push(soireesOp()); }
   if (store.lastSetup && Array.isArray(store.lastSetup.players) && store.lastSetup.players.includes(from)) {
     store.lastSetup = { ...store.lastSetup, players: [...new Set(store.lastSetup.players.map(id => (id === from ? to : id)))] };
     ops.push({ store: 'settings', key: 'lastSetup', put: store.lastSetup });
   }
   if (store.settings.profile === from) { store.settings.profile = to; ops.push({ store: 'settings', key: 'display', put: { ...store.settings } }); }
-  return { ops, ...out };
+  return { ops, ...out, drinkKeys };
 }
 
 /**
@@ -532,7 +543,7 @@ export function mergeFriend(localId, uuid) {
   store.players = store.players.filter(p => p.id !== F.id).map(p => (p.id === L.id ? merged : p));
   rw.ops.push({ store: 'players', del: F.id }, { store: 'players', put: playerRecord(merged) });
   write(rw.ops);
-  return { uuid, localId, friendId: F.id, prev, games: rw.games, trainings: rw.trainings, at: Date.now() };
+  return { uuid, localId, friendId: F.id, prev, games: rw.games, trainings: rw.trainings, ...(rw.drinkKeys.length ? { drinks: rw.drinkKeys } : {}), at: Date.now() };
 }
 
 /** Annule une fusion (entrée rendue par mergeFriend) : le joueur local redevient lui-même, la fiche de l'ami revient. */
@@ -557,6 +568,9 @@ export function undoMergeFriend(m) {
   const fixTr = list => list.map(r => { if (!trs.has(r.id)) return r; const n = rewireTraining(r, L.id, friend.id); ops.push({ store: 'trainings', put: trainingRecord(n) }); return n; });
   store.trainings = fixTr(store.trainings);
   store.friendTrainings = fixTr(store.friendTrainings);
+  // 0.35.0 : et les verres du registre qu'il avait rattachés repassent à la fiche de l'ami.
+  const back2 = SD.unrewireDrinks(store.soirees, L.id, friend.id, m.drinks);
+  if (back2 !== store.soirees) { store.soirees = back2; ops.push(soireesOp()); }
   write(ops);
   return true;
 }
@@ -570,12 +584,12 @@ export function adoptRemote(id) {
 
 // ------------------------------------------------------------------ partie en cours
 /** Enregistre la partie en cours telle quelle (à chaque fléchette, ANNULER, VALIDER, fin de manche validée). */
-export function saveCurrent() {
+export function saveCurrent(extraOps = []) {
   if (!store.current) return;
   let done = false;
   try { done = currentState().status === STATUS.FINISHED; } catch (e) { /* */ }
   stampFinish(store.current, done);
-  write([{ store: 'games', put: currentRecord(store.current) }]);
+  write([{ store: 'games', put: currentRecord(store.current) }, ...extraOps]);
 }
 
 /**
@@ -631,6 +645,14 @@ export function finishedOpenCk() {
 }
 
 // ------------------------------------------------------------------ verres (lot 7)
+// 0.35.0 : le registre des verres d'une soirée (`store.soirees`, réglage `soirees`) est la seule source des comptes de la
+// soirée ; un verre pris en jeu est aussi dans `g.drinks` (historique de la partie), les autres vivent dans le registre seul.
+/** Le registre écrit en base (une clé vide est retirée). */
+const soireesOp = () => (Object.keys(store.soirees).length ? { store: 'settings', key: 'soirees', put: store.soirees } : { store: 'settings', del: 'soirees' });
+const saveSoirees = () => write([soireesOp()]);
+/** Une ligne au journal pour chaque verre ajouté ou retiré (cause du verre disparu du 10/12 : rien n'était noté). */
+const logDrink = (what, p, sid, d, gid) => log('verres', `${what} ${p}${isPint(d) ? ' pinte' : ''} soirée ${sid || '—'}${gid ? ` partie ${gid}` : ' hors partie'}`);
+
 /** Un verre enregistré maintenant : `pint` vrai pour une pinte (50 cl), sinon un verre de 25 cl (0.8.2). */
 const drinkRec = (t, at, pint) => { const d = at === null ? { t } : { t, at }; if (pint) d.v = PINT_L; return d; };
 
@@ -642,8 +664,12 @@ export function addDrink(id, now = Date.now(), pint = false) {
   if (g.soiree && store.soiree && store.soiree.id === g.soiree && !store.soiree.players.includes(id)) joinSoiree([id]);
   g.drinks = { ...(g.drinks || {}) };
   // Lot 7.1 : le verre prend sa place dans l'historique de la partie (nombre de fléchettes jouées à ce moment).
-  g.drinks[id] = [...(g.drinks[id] || []), drinkRec(now, g.darts.length, pint)];
-  saveCurrent();
+  const rec = drinkRec(now, g.darts.length, pint);
+  g.drinks[id] = [...(g.drinks[id] || []), rec];
+  // 0.35.0 : un verre d'une partie de soirée est aussi noté au registre de la soirée (avec la partie et sa place).
+  if (g.soiree) store.soirees = SD.addEntry(store.soirees, g.soiree, { p: id, ...rec, g: g.id });
+  logDrink('+1', id, g.soiree, rec, g.id);
+  saveCurrent(g.soiree ? [soireesOp()] : []); // la partie et le registre dans la même transaction
 }
 
 /** Retire le dernier verre du joueur `id` dans la partie en cours (ceux des parties d'avant ne bougent pas). */
@@ -651,8 +677,12 @@ export function removeDrink(id) {
   const g = store.current;
   const list = g && g.drinks && g.drinks[id];
   if (!list || !list.length) return;
+  const gone = list[list.length - 1];
   g.drinks = { ...g.drinks, [id]: list.slice(0, -1) };
-  saveCurrent();
+  const inReg = !!(g.soiree && SD.hasSoiree(store.soirees, g.soiree));
+  if (inReg) store.soirees = SD.removeMatching(store.soirees, g.soiree, { p: id, t: drinkTime(gone), g: g.id }).registry;
+  logDrink('-1', id, g.soiree, gone, g.id);
+  saveCurrent(inReg ? [soireesOp()] : []);
 }
 
 /** Verres enregistrés du joueur dans la partie en cours (nombre de saisies : une pinte compte pour une). */
@@ -662,29 +692,32 @@ export const drinksHere = id => (store.current && store.current.drinks && store.
  *  une) plus ceux de la partie. Sans soirée : ceux de la partie seulement (comme avant). */
 export const gameDrinks = (g, id) => ((g && g.drinksBefore && g.drinksBefore[id]) || 0) + unitsOf(g && g.drinks && g.drinks[id]);
 
+/** Parties d'une soirée (à soi : closes, en cours, tous jeux) : sert à placer les verres par rapport à chaque partie. */
+const soireeAllGames = sid => [...store.games, ...store.ckGames, ...store.ptGames, ...[store.current, store.ck, store.pt].filter(Boolean)].filter(g => g.soiree === sid && !g.owner);
+
 /** 0.8.2 : détail des verres du joueur `id` à montrer avec la partie `g` ({ units, glasses, pints, liters }) : ceux de
- *  la partie et, si elle est d'une soirée, ceux des parties d'avant de la même soirée (et les verres pris hors partie
- *  si c'est la soirée en cours). */
+ *  la partie et, si elle est d'une soirée, ceux des parties d'avant de la même soirée et pris hors partie avant elle
+ *  (0.35.0 : lus au registre de la soirée). */
 export function gameDrinkTally(g, id) {
   if (!g) return drinkTally();
+  if (g.soiree && SD.hasSoiree(store.soirees, g.soiree)) return drinkTally(SD.entriesUpTo(SD.entriesOf(store.soirees, g.soiree), g, soireeAllGames(g.soiree), id));
+  // Soirée sans registre (jamais en usage normal : la migration en crée un) : les verres des parties X01 d'avant, comme avant la 0.35.0.
   const lists = [g.drinks && g.drinks[id]];
-  if (g.soiree) {
-    for (const x of store.games) if (x !== g && x.soiree === g.soiree && x.startedAt < g.startedAt) lists.push(x.drinks && x.drinks[id]);
-    if (store.soiree && store.soiree.id === g.soiree) lists.push(store.soiree.drinks[id]);
-  }
+  if (g.soiree) for (const x of store.games) if (x !== g && x.soiree === g.soiree && x.startedAt < g.startedAt) lists.push(x.drinks && x.drinks[id]);
   return drinkTally(...lists);
 }
 
 /** 0.11.2 : détail des verres de chaque joueur de la partie `g` pris avant elle dans sa soirée (parties d'avant, et
- *  verres pris hors partie si c'est la soirée en cours) : { [joueur]: drinkTally } ou null sans soirée. */
+ *  verres pris hors partie avant son début) : { [joueur]: drinkTally } ou null sans soirée. 0.35.0 : lu au registre. */
 export function beforeTallies(g) {
   if (!g || !g.soiree) return null;
   const out = {};
-  for (const id of g.config.players) {
-    const lists = store.games.filter(x => x !== g && x.soiree === g.soiree && x.startedAt < g.startedAt).map(x => x.drinks && x.drinks[id]);
-    if (store.current === g && store.soiree && store.soiree.id === g.soiree) lists.push(store.soiree.drinks[id]);
-    out[id] = drinkTally(...lists);
+  if (SD.hasSoiree(store.soirees, g.soiree)) {
+    const entries = SD.entriesBefore(SD.entriesOf(store.soirees, g.soiree), g, soireeAllGames(g.soiree));
+    for (const id of g.config.players) out[id] = drinkTally(SD.ofPlayer(entries, id));
+    return out;
   }
+  for (const id of g.config.players) out[id] = drinkTally(...store.games.filter(x => x !== g && x.soiree === g.soiree && x.startedAt < g.startedAt).map(x => x.drinks && x.drinks[id]));
   return out;
 }
 
@@ -696,6 +729,53 @@ export const gameDrinking = g => !!(g && ((g.drinks && Object.values(g.drinks).s
 // d'une partie à l'autre. Enregistrée dans les réglages (clé « soiree ») tant qu'elle dure ; chaque partie lancée
 // pendant la soirée garde l'identifiant de la soirée (`soiree`) et les verres d'avant (`drinksBefore`), pour que son
 // historique et sa fiche de score montrent le cumul même une fois la soirée terminée. Aucune migration.
+/**
+ * 0.35.0 (au chargement et après un import ; idempotent, écrit en base) :
+ * 1. les anciennes parties de Cricket que la règle « à l'heure » rattache à une soirée reçoivent `soiree` en clair (jamais une
+ *    partie reçue d'un ami) ;
+ * 2. toute soirée connue sans registre de verres en reçoit un, reconstruit depuis les parties (engine/soireedrinks.js › migrateSoirees) ;
+ *    les verres hors partie de la soirée en cours (`store.soiree.drinks`) passent dans le registre et ne sont plus alimentés.
+ * Renvoie { attached, created, folded } (nombres, pour les tests).
+ */
+export function reconcileSoirees() {
+  const out = { attached: 0, created: 0, folded: 0 };
+  if (store.maquette) return out;
+  const ops = [];
+  // Seuls les Cricket commencés avant la première ouverture en 0.35 sont rattachés « à l'heure » : un Cricket joué hors soirée
+  // après la mise à jour ne l'est jamais (l'instant est noté une fois, dans le réglage `soireeAttachUntil`, qui voyage avec la sauvegarde).
+  if (!(store.settings.soireeAttachUntil > 0)) { store.settings.soireeAttachUntil = Date.now(); ops.push({ store: 'settings', key: 'display', put: { ...store.settings } }); }
+  const until = store.settings.soireeAttachUntil;
+  const loose = store.ckGames.filter(g => !g.owner && !g.soiree && g.startedAt < until);
+  if (loose.length) {
+    const map = cricketSoireeMap(store.games.filter(g => !g.owner), loose);
+    for (const g of loose) {
+      const sid = map.get(g.id);
+      if (!sid) continue;
+      g.soiree = sid;
+      ops.push({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
+      out.attached++;
+    }
+  }
+  const own = [...store.games, ...store.ckGames, ...store.ptGames, ...[store.current, store.ck, store.pt].filter(Boolean)].filter(g => !g.owner);
+  const r = SD.migrateSoirees(store.soirees, { games: own, live: store.soiree });
+  if (r.changed) {
+    out.created = Object.keys(r.registry).length - Object.keys(store.soirees).length;
+    store.soirees = r.registry;
+    ops.push(soireesOp());
+  }
+  if (r.foldedLive) {
+    out.folded = Object.values(store.soiree.drinks).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0);
+    store.soiree = { ...store.soiree, drinks: {} };
+    ops.push({ store: 'settings', key: 'soiree', put: store.soiree });
+    if (!r.changed) ops.push(soireesOp());
+  }
+  if (ops.length) {
+    write(ops);
+    log('verres', `rangement des soirées : ${out.attached} partie(s) de Cricket rattachée(s), ${out.created} registre(s) créé(s), ${out.folded} verre(s) hors partie repris`);
+  }
+  return out;
+}
+
 const saveSoiree = () => {
   if (store.soiree && !store.maquette) store.soiree.activeAt = Date.now(); // 0.27.4 : dernière modification (clôture automatique)
   return write([store.soiree ? { store: 'settings', key: 'soiree', put: store.soiree } : { store: 'settings', del: 'soiree' }]);
@@ -714,32 +794,83 @@ const soireeGames = () => {
  * Renvoie l'identifiant de la soirée.
  */
 export function setGamesSoiree(ids, soireeId) {
-  const set = new Set(ids.filter(id => !store.games.some(g => g.id === id && g.owner))); // lot 10 : parties reçues en lecture seule
+  // 0.35.0 : X01, Cricket, Killer et jeux de cible (toutes les parties à soi) ; lot 10 : parties reçues en lecture seule.
+  const mine = [...store.games, ...store.ckGames, ...store.ptGames];
+  const set = new Set(ids.filter(id => !mine.some(g => g.id === id && g.owner)));
   const touched = new Set(soireeId ? [soireeId] : []);
-  for (const g of store.games) if (set.has(g.id)) { if (g.soiree) touched.add(g.soiree); if (soireeId) g.soiree = soireeId; else delete g.soiree; }
+  for (const g of mine) {
+    if (!set.has(g.id)) continue;
+    if (g.soiree && g.soiree !== soireeId) {
+      // 0.35.0 : les verres pris en jeu quittent le registre de l'ancienne soirée (ils restent dans la partie).
+      touched.add(g.soiree);
+      store.soirees = SD.takeGames(store.soirees, g.soiree, [g.id]).registry;
+    }
+    if (soireeId) g.soiree = soireeId; else delete g.soiree;
+  }
+  // 0.35.0 : et entrent dans celui de la nouvelle (sans doublon).
+  if (soireeId) {
+    const add = [];
+    for (const g of mine) if (set.has(g.id)) for (const [p, ds] of Object.entries(g.drinks || {})) for (const d of ds) add.push({ p, t: drinkTime(d), g: g.id, ...(drinkAt(d) !== null ? { at: drinkAt(d) } : {}), ...(isPint(d) ? { v: PINT_L } : {}) });
+    store.soirees = SD.addMissing(store.soirees, soireeId, add);
+  }
   const changed = new Set(ids);
   for (const sid of touched) for (const g of recomputeSoiree(sid)) changed.add(g.id);
-  write(store.games.filter(g => changed.has(g.id)).map(g => ({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) })));
+  write([...mine.filter(g => changed.has(g.id) && !g.owner).map(g => ({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) })), soireesOp()]);
   return soireeId;
 }
 
 /** Nouvelle soirée pour des parties de l'historique (lot 7.8). */
 export const newSoireeId = () => newId('s');
 
-/** Verres d'avant chaque partie d'une soirée, recalculés dans l'ordre des parties ; renvoie ses parties. */
+/** Verres d'avant chaque partie X01 d'une soirée, recalculés ; renvoie ses parties X01 (la partie en cours comprise). 0.35.0 : d'après le registre. */
 function recomputeSoiree(sid) {
-  const games = store.games.filter(g => g.soiree === sid).sort((a, b) => a.startedAt - b.startedAt);
+  const all = soireeAllGames(sid).sort((a, b) => a.startedAt - b.startedAt);
+  const x01 = all.filter(g => store.games.includes(g) || g === store.current);
+  if (SD.hasSoiree(store.soirees, sid)) {
+    const entries = SD.entriesOf(store.soirees, sid);
+    for (const g of x01) {
+      const before = SD.drinksBeforeOf(entries, g, all);
+      if (Object.keys(before).length) g.drinksBefore = before; else delete g.drinksBefore;
+    }
+    return x01;
+  }
   const run = {};
-  for (const g of games) {
+  for (const g of x01) {
     const before = {};
     for (const id of g.config.players) if (run[id]) before[id] = run[id];
     if (Object.keys(before).length) g.drinksBefore = before; else delete g.drinksBefore;
     for (const [id, l] of Object.entries(g.drinks || {})) run[id] = (run[id] || 0) + unitsOf(l);
   }
-  return games;
+  return x01;
 }
 
-const putGames = games => write(games.map(g => ({ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) })));
+const putGames = games => write([...games.map(g => (g === store.current ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) })), soireesOp()]);
+
+/** Met le registre en accord avec ce qui a changé dans `g.drinks` (`old` : la liste d'avant) : verres disparus retirés, nouveaux ajoutés. */
+function syncGameDrinks(g, old) {
+  if (!g.soiree || !SD.hasSoiree(store.soirees, g.soiree)) return;
+  const key = (p, d) => `${p}|${drinkTime(d)}`;
+  const now = new Map();
+  for (const [p, l] of Object.entries(g.drinks || {})) for (const d of l) now.set(key(p, d), (now.get(key(p, d)) || 0) + 1);
+  for (const [p, l] of Object.entries(old || {})) {
+    for (const d of l) {
+      const k = key(p, d);
+      const n = now.get(k) || 0;
+      if (n > 0) { now.set(k, n - 1); continue; }
+      store.soirees = SD.removeMatching(store.soirees, g.soiree, { p, t: drinkTime(d), g: g.id }).registry;
+    }
+  }
+  const have = new Map();
+  for (const [p, l] of Object.entries(old || {})) for (const d of l) have.set(key(p, d), (have.get(key(p, d)) || 0) + 1);
+  for (const [p, l] of Object.entries(g.drinks || {})) {
+    for (const d of l) {
+      const k = key(p, d);
+      const n = have.get(k) || 0;
+      if (n > 0) { have.set(k, n - 1); continue; }
+      store.soirees = SD.addEntry(store.soirees, g.soiree, { p, t: drinkTime(d), g: g.id, ...(drinkAt(d) !== null ? { at: drinkAt(d) } : {}), ...(isPint(d) ? { v: PINT_L } : {}) });
+    }
+  }
+}
 
 /**
  * Version 0.8.1 : corrige les verres d'une partie de l'historique (détail de la partie) : `delta` +1 ajoute un verre au
@@ -751,8 +882,14 @@ export function editGameDrinks(gameId, id, delta, pint = false) {
   const list = (g.drinks && g.drinks[id]) || [];
   if (delta < 0 && !list.length) return;
   const t = list.length ? drinkTime(list[list.length - 1]) : (g.endedAt || g.startedAt);
-  g.drinks = { ...(g.drinks || {}), [id]: delta > 0 ? [...list, drinkRec(t, g.darts.length, pint)] : list.slice(0, -1) };
+  const rec = drinkRec(t, g.darts.length, pint);
+  g.drinks = { ...(g.drinks || {}), [id]: delta > 0 ? [...list, rec] : list.slice(0, -1) };
   if (!g.drinks[id].length) delete g.drinks[id];
+  // 0.35.0 : le registre suit (ajout avec la partie, ou retrait du verre de même instant).
+  if (g.soiree && SD.hasSoiree(store.soirees, g.soiree)) {
+    store.soirees = delta > 0 ? SD.addEntry(store.soirees, g.soiree, { p: id, ...rec, g: g.id }) : SD.removeMatching(store.soirees, g.soiree, { p: id, t: drinkTime(list[list.length - 1]), g: g.id }).registry;
+  }
+  logDrink(delta > 0 ? '+1 (détail de la partie)' : '-1 (détail de la partie)', id, g.soiree, delta > 0 ? rec : list[list.length - 1], g.id);
   putGames(g.soiree ? recomputeSoiree(g.soiree) : [g]);
 }
 
@@ -793,6 +930,7 @@ export function applyCumulativeFix(sid) {
     g.drinksRaw = g.drinks || {};
     const d = lists.get(g.id);
     if (Object.keys(d).length) g.drinks = d; else delete g.drinks;
+    syncGameDrinks(g, g.drinksRaw);
   }
   putGames(recomputeSoiree(sid));
 }
@@ -801,8 +939,10 @@ export function applyCumulativeFix(sid) {
 export function undoCumulativeFix(sid) {
   for (const g of store.games) {
     if (g.soiree !== sid || !g.drinksRaw) continue;
+    const old = g.drinks;
     if (Object.keys(g.drinksRaw).length) g.drinks = g.drinksRaw; else delete g.drinks;
     delete g.drinksRaw;
+    syncGameDrinks(g, old);
   }
   putGames(recomputeSoiree(sid));
 }
@@ -850,6 +990,7 @@ export function applyTourneeFix(sid) {
   for (const grp of groups) {
     const g = store.games.find(x => x.id === grp.game);
     g.drinksTournee = { ...(g.drinksTournee || {}) };
+    const oldDrinks = g.drinks;
     g.drinks = { ...(g.drinks || {}) };
     for (const id of grp.ids) {
       const list = g.drinks[id] || [];
@@ -859,6 +1000,7 @@ export function applyTourneeFix(sid) {
       if (keep.length) g.drinks[id] = keep; else delete g.drinks[id];
     }
     if (!Object.keys(g.drinks).length) delete g.drinks;
+    syncGameDrinks(g, oldDrinks);
   }
   if (groups.length) putGames(recomputeSoiree(sid));
 }
@@ -868,12 +1010,14 @@ export function undoTourneeFix(sid) {
   let any = false;
   for (const g of store.games) {
     if (g.soiree !== sid || !g.drinksTournee) continue;
+    const oldDrinks = g.drinks;
     g.drinks = { ...(g.drinks || {}) };
     for (const [id, list] of Object.entries(g.drinksTournee)) {
       g.drinks[id] = [...(g.drinks[id] || []), ...list].sort((a, b) => ((drinkAt(a) ?? 0) - (drinkAt(b) ?? 0)) || (drinkTime(a) - drinkTime(b)));
     }
     if (!Object.keys(g.drinks).length) delete g.drinks;
     delete g.drinksTournee;
+    syncGameDrinks(g, oldDrinks);
     any = true;
   }
   if (any) putGames(recomputeSoiree(sid));
@@ -888,23 +1032,6 @@ export function startSoiree(players, now = Date.now()) {
   store.setupDraft = null; // « Nouvelle partie » reprendra les joueurs de la soirée
   saveSoiree();
   return store.soiree;
-}
-
-/** 0.11.2 : déplace les verres hors partie de ces joueurs (soirée en cours) dans la partie `g`, à la place `at`.
- *  0.27.4 : `save: false` n'écrit rien (la fin de soirée écrit tout en une transaction). */
-function claimSoireeDrinks(g, ids, at = 0, save = true) {
-  const s = store.soiree;
-  let moved = false;
-  for (const id of ids) {
-    const own = s && s.drinks[id];
-    if (!own || !own.length) continue;
-    g.drinks = { ...(g.drinks || {}), [id]: [...own.map(d => (typeof d === 'number' ? { t: d, at } : { ...d, at })), ...((g.drinks && g.drinks[id]) || [])].sort((a, b) => (a.at ?? 0) - (b.at ?? 0)) };
-    s.drinks = { ...s.drinks };
-    delete s.drinks[id];
-    moved = true;
-  }
-  if (moved && save) saveSoiree();
-  return moved;
 }
 
 const hasDrinks = d => !!d && typeof d === 'object' && Object.values(d).some(l => Array.isArray(l) && l.length);
@@ -922,41 +1049,8 @@ function hostsFor(sid, since) {
   if (x01.length) return x01;
   return store.ckGames.filter(g => !g.owner && g.startedAt >= since).sort(byRecent);
 }
-const soireeHosts = s => hostsFor(s.id, s.startedAt);
 /** Hôte des verres d'un joueur : sa dernière partie X01 de la soirée, sinon la dernière partie X01 de la soirée (spectateur). */
 const hostFor = (hosts, id) => hosts.find(g => g.config.players.includes(id)) || hosts[0] || null;
-
-/**
- * Verres à ranger à la fin de la soirée : ceux hors partie (hôte, sinon la partie en cours de la soirée, qui les garde),
- * et ceux d'une partie en cours encore vide (rangés dans un hôte s'il y en a un, sinon ils y restent). `blocked` : des verres
- * hors partie n'ont aucun endroit sûr (ni partie close, ni partie en cours) : la fin est refusée, rien n'est jamais perdu.
- */
-function planSoireeClose() {
-  const s = store.soiree;
-  const hosts = soireeHosts(s);
-  const c = store.current && store.current.soiree === s.id ? store.current : null;
-  // 0.27.5 : à défaut, un Cricket en cours de la soirée garde les verres (comme une partie X01 en cours).
-  const ckOpen = store.ck && !store.ck.owner && store.ck.startedAt >= s.startedAt ? store.ck : null;
-  const moves = [];
-  let blocked = false;
-  for (const id of Object.keys(s.drinks || {})) {
-    const list = s.drinks[id];
-    if (!Array.isArray(list) || !list.length) continue;
-    const host = hostFor(hosts, id) || c || ckOpen;
-    if (host) moves.push({ id, from: 'soiree', host, list }); else blocked = true;
-  }
-  if (c && !c.darts.length && hasDrinks(c.drinks)) {
-    for (const [id, list] of Object.entries(c.drinks)) {
-      if (!Array.isArray(list) || !list.length) continue;
-      const host = hostFor(hosts, id);
-      if (host) moves.push({ id, from: 'current', host, list });
-    }
-  }
-  return { moves, blocked };
-}
-
-/** La fin de la soirée est-elle refusée en ce moment ? (des verres hors partie sans aucun endroit où se ranger) */
-export const soireeEndBlocked = () => !!store.soiree && planSoireeClose().blocked;
 
 /** Verres de `list` rangés dans la partie close `g` (à la place `at` = sa fin, pintes gardées). */
 function putDrinksInto(g, id, list) {
@@ -967,37 +1061,16 @@ function putDrinksInto(g, id, list) {
 
 /**
  * Fin de soirée sans écrire (0.27.4) : met l'état en mémoire à jour et renvoie { ops, report } ; `report` = ce qu'il faut
- * pour rouvrir : { soiree (copie d'avant), claims: [{ game, player, t: [instants des verres déplacés], cur?, d? }] }.
- * Aucun verre ne disparaît : ceux d'une partie en cours encore vide vont aussi dans la dernière partie close de la soirée.
- * `strict` (clôture automatique) : sans partie pour accueillir tous les verres, rien n'est fait et le résultat est null.
+ * pour rouvrir : { soiree (copie d'avant), claims }. 0.35.0 : plus aucun verre n'est déplacé (le registre garde tout, la
+ * fin n'est jamais refusée) ; `claims` reste là pour les avis d'avant (toujours vide aujourd'hui).
  */
-function endSoireeCore({ strict = false } = {}) {
+function endSoireeCore() {
   const s = store.soiree;
   const ops = [];
   let report = null;
   if (s) {
-    const { moves, blocked } = planSoireeClose();
-    if (blocked) return strict ? null : { blocked: true, message: 'Des verres n\'ont aucune partie où se ranger : lance ou termine une partie, puis termine la soirée.' };
     const before = soireeRecord(JSON.parse(JSON.stringify(s)));
-    const claims = [];
-    const touched = [];
-    let curTouched = false;
-    for (const m of moves) {
-      const ts = m.list.map(drinkTime);
-      putDrinksInto(m.host, m.id, m.list);
-      if (m.from === 'soiree') { s.drinks = { ...s.drinks }; delete s.drinks[m.id]; claims.push({ game: m.host.id, player: m.id, t: ts }); }
-      else {
-        const c = store.current;
-        c.drinks = { ...c.drinks }; delete c.drinks[m.id];
-        if (!Object.keys(c.drinks).length) delete c.drinks;
-        curTouched = true;
-        claims.push({ game: m.host.id, player: m.id, t: ts, cur: c.id, d: m.list.map(d => (typeof d === 'number' ? { t: d } : { ...d })) });
-      }
-      if (!touched.includes(m.host)) touched.push(m.host);
-    }
-    for (const g of touched) ops.push(g === store.current || g === store.ck ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
-    if (curTouched) ops.push({ store: 'games', put: currentRecord(store.current) });
-    report = { soiree: before, claims };
+    report = { soiree: before, claims: [] };
   }
   store.soiree = null;
   store.setupDraft = null;
@@ -1005,12 +1078,10 @@ function endSoireeCore({ strict = false } = {}) {
   return { ops, report };
 }
 
-/** Termine la soirée : les parties gardent leurs verres ; rien n'est effacé. 0.11.2 : les verres pris hors partie
- *  depuis la dernière partie de chacun vont dans cette dernière partie (sinon ils se perdaient). 0.27.4 : une seule
- *  transaction ; renvoie de quoi la rouvrir. */
+/** Termine la soirée : les parties gardent leurs verres et le registre de la soirée reste ; rien n'est effacé, rien n'est
+ *  refusé. Une seule transaction ; renvoie de quoi la rouvrir. */
 export function endSoiree() {
   const core = endSoireeCore();
-  if (core.blocked) return core; // { blocked, message } : rien n'est fait, aucun verre n'est perdu
   write(core.ops);
   return core.report;
 }
@@ -1033,53 +1104,100 @@ export function leaveSoiree(id) {
   saveSoiree();
 }
 
-/** Verres du joueur depuis le début de la soirée en cours (hors partie, et dans chaque partie de la soirée). */
+/** 0.35.0 : les verres d'une soirée (en cours ou close) par son identifiant, lus au registre : { [joueur]: [{ p, t, v?, g?, at?, found? }] }. */
+export const soireeDrinkLists = sid => SD.byPlayer(SD.entriesOf(store.soirees, sid));
+
+/** 0.35.0 : tous les verres d'une soirée par son identifiant (ordre du registre). */
+export const soireeDrinkEntries = sid => [...SD.entriesOf(store.soirees, sid)];
+
+/** 0.35.0 : comptes d'une soirée par identifiant (soirée close comprise) : { [joueur]: { units, glasses, pints, liters } }. */
+export const soireeDrinkTallies = sid => SD.tallyByPlayer(SD.entriesOf(store.soirees, sid));
+
+/** 0.35.0 : total des verres d'une soirée par identifiant, en détail ({ units, glasses, pints, liters }). */
+export const soireeDrinkTotal = sid => drinkTally(SD.entriesOf(store.soirees, sid));
+
+/** Verres du joueur depuis le début de la soirée en cours (hors partie, et dans chaque partie de la soirée), en verres de 25 cl. */
 export function soireeDrinks(id) {
   const s = store.soiree;
   if (!s) return 0;
-  return unitsOf(s.drinks[id]) + soireeGames().reduce((n, g) => n + unitsOf(g.drinks && g.drinks[id]), 0);
+  return unitsOf(SD.ofPlayer(SD.entriesOf(store.soirees, s.id), id));
 }
 
 /** 0.8.2 : détail des verres du joueur dans la soirée en cours ({ units, glasses, pints, liters }). */
 export function soireeDrinkTally(id) {
   const s = store.soiree;
-  return s ? drinkTally(s.drinks[id], ...soireeGames().map(g => g.drinks && g.drinks[id])) : drinkTally();
+  return s ? SD.tallyOf(SD.entriesOf(store.soirees, s.id), id) : drinkTally();
 }
 
-/** Total des verres de la soirée (tous les joueurs), en détail (0.11.2 : verres de 25 cl et pintes à part). */
-export const soireeTotal = () => drinkTally(...(store.soiree ? store.soiree.players.flatMap(id => [store.soiree.drinks[id], ...soireeGames().map(g => g.drinks && g.drinks[id])]) : []));
+/** Total des verres de la soirée (les joueurs de la soirée), en détail (0.11.2 : verres de 25 cl et pintes à part). */
+export const soireeTotal = () => (store.soiree ? drinkTally(SD.entriesOf(store.soirees, store.soiree.id)) : drinkTally());
 
-/** La partie en cours appartient à la soirée en cours et `id` y joue : les verres vont dans la partie. */
+/** La partie en cours appartient à la soirée en cours et `id` y joue : les verres vont aussi dans la partie. */
 const inSoireeGame = id => !!(store.soiree && store.current && store.current.soiree === store.soiree.id && store.current.config.players.includes(id));
 
-/** Un verre de plus pour `id` depuis l'écran Soirée : dans la partie en cours s'il y joue, sinon hors partie. */
+/** Un verre de plus pour `id` depuis l'écran Soirée ou le bouton verre : dans la partie X01 en cours s'il y joue (registre et
+ *  partie), sinon au registre seul (hors partie). */
 export function soireeAddDrink(id, now = Date.now(), pint = false) {
   const s = store.soiree;
   if (!s) return;
-  if (inSoireeGame(id)) { addDrink(id, now, pint); return; }
-  s.drinks = { ...s.drinks, [id]: [...(s.drinks[id] || []), drinkRec(now, null, pint)] };
+  if (inSoireeGame(id)) { addDrink(id, now, pint); saveSoiree(); return; }
+  const rec = drinkRec(now, null, pint);
+  store.soirees = SD.addEntry(store.soirees, s.id, { p: id, ...rec });
+  logDrink('+1', id, s.id, rec, null);
+  write([soireesOp()]);
   saveSoiree();
 }
 
-/** Retire le dernier verre de `id` dans la soirée : partie en cours, sinon hors partie, sinon sa dernière partie de la
- *  soirée (correction d'un oubli). */
+/** Retire le dernier verre de `id` dans la soirée en cours : la dernière entrée de son registre ; si elle est dans une partie,
+ *  elle en est aussi retirée (en cours ou close) et les verres d'avant des parties suivantes sont recalculés. */
 export function soireeRemoveDrink(id) {
   const s = store.soiree;
   if (!s) return;
-  if (inSoireeGame(id) && drinksHere(id)) { removeDrink(id); return; }
-  const own = s.drinks[id];
-  if (own && own.length) { s.drinks = { ...s.drinks, [id]: own.slice(0, -1) }; saveSoiree(); return; }
-  const g = store.games.filter(x => x.soiree === s.id && x.drinks && x.drinks[id] && x.drinks[id].length)
-    .sort((a, b) => b.startedAt - a.startedAt)[0];
-  if (!g) return;
-  g.drinks = { ...g.drinks, [id]: g.drinks[id].slice(0, -1) };
-  write([{ store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) }]);
+  const { registry, removed } = SD.removeLast(store.soirees, s.id, id);
+  if (!removed) return;
+  store.soirees = registry;
+  logDrink('-1', id, s.id, removed, removed.g || null);
+  const g = removed.g ? soireeAllGames(s.id).find(x => x.id === removed.g) : null;
+  if (g) {
+    const list = (g.drinks && g.drinks[id]) || [];
+    let i = -1;
+    for (let k = list.length - 1; k >= 0; k--) if (drinkTime(list[k]) === removed.t) { i = k; break; }
+    if (i >= 0) {
+      const rest = list.filter((_, k) => k !== i);
+      g.drinks = { ...g.drinks, [id]: rest };
+      if (!rest.length) delete g.drinks[id];
+    }
+  }
+  // Même sans partie (verre hors partie ou retrouvé) : les verres d'avant des parties suivantes dépendent du registre.
+  const touched = recomputeSoiree(s.id);
+  write([
+    ...[...new Set([...touched, ...(g ? [g] : [])])].map(x => (x === store.current || x === store.ck || x === store.pt ? { store: 'games', put: currentRecord(x) } : { store: 'games', put: closedRecord(x, x.abandoned, x.endedAt) })),
+    soireesOp(),
+  ]);
+  saveSoiree();
 }
 
 /** Alcoolémie estimée (g/L) du joueur maintenant : ses verres des 24 dernières heures, toutes parties confondues. */
 export function playerBac(id, now = Date.now()) {
   return bac(drinkTimes([...(store.current ? [store.current] : []), ...store.games], id, now), now);
 }
+
+/** Ordre « tiré au sort » : en soirée il suit le classement de la soirée (engine/order.js), sinon vrai tirage. */
+// En ligne (un joueur d'un autre téléphone) : vrai tirage, la soirée de l'hôte ne vaut pas pour les invités.
+// Cricket de la soirée en cours : rattaché par le temps (lancé depuis le début de la soirée), même sans X01 rangé.
+// 0.35.0 : classement tous jeux de la soirée (X01, Cricket, Killer, jeux de cible), lu par `g.soiree` comme le tableau de bord.
+function soireeRanking() {
+  const sid = store.soiree.id;
+  const of = list => list.filter(g => !g.owner && g.soiree === sid);
+  const pt = of(store.ptGames);
+  return rankAll(of(store.games), of(store.ckGames), pt.filter(g => g.config.game === 'killer'), pt.filter(g => g.config.game === 'cible'));
+}
+function orderFor(players) {
+  if (!store.soiree || players.some(id => playerById(id).remote)) return shuffled(players);
+  return soireeOrder(players, soireeRanking());
+}
+/** Vrai si l'ordre « tiré au sort » suivra le classement de la soirée (au moins un joueur classé). */
+export const soireeOrderActive = () => !!store.soiree && soireeRanking().length > 0;
 
 /** Démarre une partie (la précédente, s'il y en a une, est d'abord rangée : abandonnée si elle n'était pas finie). */
 export function startGame(setup) {
@@ -1089,7 +1207,7 @@ export function startGame(setup) {
   // Lot 7 : ordre tiré au sort au lancement (`shuffle`) et jouer jusqu'au bout (`playOn`, 3 joueurs ou plus). Les derniers
   // réglages gardent l'ordre choisi ; seule la partie prend l'ordre tiré. Rien à migrer : réglages absents = valeurs par
   // défaut (tirage OUI, jusqu'au bout NON).
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   const config = { startScore: setup.startScore, outMode: setup.outMode, legsToWin: setup.legsToWin, players };
   if (setup.playOn && players.length > 2) config.playOn = true;
   // Lot 9 : handicap (un score de départ par joueur, dans l'ordre de la partie).
@@ -1109,11 +1227,9 @@ export function startGame(setup) {
   if (store.soiree) {
     joinSoiree(players);
     store.current.soiree = store.soiree.id;
-    // 0.11.2 : les verres pris hors partie (écran Soirée) entrent dans cette partie, avant la première fléchette, pour
-    // être comptés partout (tableau de bord, rapport, stats) et ne plus se perdre à la fin de la soirée.
-    claimSoireeDrinks(store.current, players);
-    const before = {};
-    for (const id of players) { const n = soireeDrinks(id) - unitsOf(store.current.drinks && store.current.drinks[id]); if (n) before[id] = n; }
+    // 0.35.0 : les verres hors partie restent au registre de la soirée (plus de déplacement dans la partie) ; la partie
+    // garde seulement le cumul d'avant (`drinksBefore`), calculé depuis le registre.
+    const before = SD.drinksBeforeOf(SD.entriesOf(store.soirees, store.soiree.id), store.current, soireeAllGames(store.soiree.id));
     if (Object.keys(before).length) store.current.drinksBefore = before;
   }
   // Lot 9 : défis de soirée (tirés au sort pendant la partie, voir engine/defis.js).
@@ -1164,13 +1280,11 @@ export function archiveCurrent(abandoned) {
     write([{ store: 'games', put: rec }]);
     closed();
   } else {
-    // Lot 7.6 : partie sans fléchette effacée ; ses verres restent à la soirée (hors partie).
-    const sv = store.soiree;
-    if (sv && g.soiree === sv.id && g.drinks && Object.values(g.drinks).some(l => l.length)) {
-      const drinks = { ...sv.drinks };
-      for (const [id, list] of Object.entries(g.drinks)) if (list.length) drinks[id] = [...(drinks[id] || []), ...list.map(d => (isPint(d) ? { t: d.t, v: PINT_L } : { t: d.t ?? d }))]; // 0.11.2 : la pinte reste une pinte
-      sv.drinks = drinks;
-      saveSoiree();
+    // Lot 7.6 : partie sans fléchette effacée ; ses verres restent à la soirée (0.35.0 : au registre, sans la partie).
+    if (g.soiree && SD.hasSoiree(store.soirees, g.soiree)) {
+      store.soirees = SD.detachGame(store.soirees, g.soiree, g.id);
+      write([{ store: 'games', del: g.id }, soireesOp()]);
+      return;
     } else if (hasDrinks(g.drinks)) {
       // 0.27.4 : la soirée est close (fin manuelle ou clôture automatique) ou il n'y en a pas : les verres de la partie vide
       // vont dans la dernière partie X01 de la soirée ; sans hôte, la partie vide est rangée abandonnée AVEC ses verres
@@ -1216,7 +1330,10 @@ export function deleteGames(ids) {
   store.games = store.games.filter(g => !gone.has(g.id));
   store.ckGames = store.ckGames.filter(g => !gone.has(g.id));
   store.ptGames = store.ptGames.filter(g => !gone.has(g.id));
-  write(gameDeletionOps([...gone]));
+  // 0.35.0 : les verres pris dans ces parties restent à leur soirée (sans la partie).
+  let regChanged = false;
+  for (const sid of Object.keys(store.soirees)) for (const gid of gone) { const n = SD.detachGame(store.soirees, sid, gid); if (n !== store.soirees) { store.soirees = n; regChanged = true; } }
+  write([...gameDeletionOps([...gone]), ...(regChanged ? [soireesOp()] : [])]);
   return before - store.games.length + ckBefore - store.ckGames.length + ptBefore - store.ptGames.length;
 }
 
@@ -1226,7 +1343,10 @@ export function deleteCurrent() {
   if (!g) return;
   store.current = null;
   noteDeleted([g.id]); // 0.26.0 : déjà envoyée si elle a été finie (puis rouverte par ANNULER)
-  write(gameDeletionOps([g.id]));
+  const reg = g.soiree ? SD.detachGame(store.soirees, g.soiree, g.id) : store.soirees; // 0.35.0 : ses verres restent à la soirée
+  const regChanged = reg !== store.soirees;
+  store.soirees = reg;
+  write([...gameDeletionOps([g.id]), ...(regChanged ? [soireesOp()] : [])]);
 }
 
 // ------------------------------------------------------------------ sauvegarde : export / import (lot 3)
@@ -1234,7 +1354,7 @@ export function deleteCurrent() {
 export function exportBackup(app) {
   const display = { ...store.settings };
   const b = makeBackup({ players: store.players, games: [...store.games, ...store.ckGames, ...store.ptGames], current: store.current || store.ck || store.pt, display, lastSetup: store.lastSetup,
-    trainings: store.trainings, training: store.tr, dartSets: store.dartSets, soiree: store.soiree, trSetup: store.trSetup, armory: store.armory },
+    trainings: store.trainings, training: store.tr, dartSets: store.dartSets, soiree: store.soiree, trSetup: store.trSetup, armory: store.armory, soirees: store.soirees },
   { app, dbVersion: store.db.version });
   // Lot 9.5 (B) : journal de débogage joint si la case est cochée (texte ; ignoré à l'import).
   if (store.settings.journalInBackup !== false && store.settings.journal !== false) b.journal = journalText(`Strela v${app}`);
@@ -1246,7 +1366,7 @@ export function exportBackup(app) {
  * Une seule transaction ; l'état en mémoire suit. Renvoie les chiffres de l'import.
  */
 const localData = () => ({ players: store.players, games: [...store.games, ...store.ckGames, ...store.ptGames], current: store.current || store.ck || store.pt, display: { ...store.settings }, lastSetup: store.lastSetup,
-  trainings: store.trainings, training: store.tr, dartSets: store.dartSets, armory: store.armory });
+  trainings: store.trainings, training: store.tr, dartSets: store.dartSets, armory: store.armory, soirees: store.soirees });
 
 /** Chiffres d'un import avant de le faire (texte des confirmations). */
 export const importCounts = (backup, mode) => importPlan(localData(), backup, mode).counts;
@@ -1274,6 +1394,7 @@ export function applyImport(backup, mode) {
   store.armory = armoryRecord(plan.state.armory);
   store.trDraft = null;
   if (plan.state.soiree) store.soiree = plan.state.soiree; // lot 8 du 23/11 : soirée en cours de la sauvegarde
+  store.soirees = plan.state.soirees || {}; // 0.35.0 : registre des verres (remplacé, ou fusionné)
   if (mode === 'replace') store.autoNotices = []; // 0.27.4 : les avis de clôture (et leur copie de soirée) ne valent plus pour les données remplacées
   if (plan.state.trSetup) store.trSetup = cleanTrSetup(plan.state.trSetup);
   Object.assign(store.settings, plan.state.display);
@@ -1284,6 +1405,7 @@ export function applyImport(backup, mode) {
   // (REMPLACER TOUT a vidé la base : tout est redemandé à la synchronisation suivante).
   if (mode === 'replace') { store.friendGames = []; store.friendTrainings = []; saveCloudKey('cloudSync', { ...(store.cloudSync || {}), friendsKey: '' }); }
   partitionReceived();
+  reconcileSoirees(); // 0.35.0 : Cricket des anciennes soirées rattaché, verres des soirées sans registre retrouvés
   return plan.counts;
 }
 
@@ -1297,14 +1419,25 @@ export const deletionPreview = id => deletionImpact([...store.games, ...store.ck
 /** Supprime un joueur (fiche, stats) ; ses parties avec d'autres restent, anonymisées. Une seule transaction. */
 export function deletePlayer(id) {
   if (inCurrentGame(id)) return false;
-  const r = removePlayer(store.players, [...store.games, ...store.ckGames, ...store.ptGames], id);
+  const before = [...store.games, ...store.ckGames, ...store.ptGames];
+  const r = removePlayer(store.players, before, id);
+  // 0.35.0 : ses verres du registre prennent le même nom anonyme que dans ses parties (rang dans la première partie de la soirée) ; sans partie, ils sont retirés.
+  let regChanged = false;
+  for (const sid of Object.keys(store.soirees)) {
+    if (!SD.entriesOf(store.soirees, sid).some(e => e.p === id)) continue;
+    const first = before.filter(g => g.soiree === sid && g.config.players.includes(id)).sort((a, b) => a.startedAt - b.startedAt)[0];
+    const only = { [sid]: store.soirees[sid] };
+    const next = first ? SD.rewireDrinks(only, id, deletedId(first.config.players.indexOf(id))) : SD.dropPlayer(only, id);
+    store.soirees = { ...store.soirees, ...next };
+    regChanged = true;
+  }
   store.players = r.players;
   store.games = r.games.filter(g => !isCricket(g) && !isParty(g));
   store.ckGames = r.games.filter(isCricket);
   store.ptGames = r.games.filter(isParty);
   if (store.lastSetup) store.lastSetup = { ...store.lastSetup, players: store.lastSetup.players.filter(p => p !== id) };
   if (store.setupDraft) store.setupDraft.players = store.setupDraft.players.filter(p => p !== id);
-  write(deletionOps(id, r, store.lastSetup));
+  write([...deletionOps(id, r, store.lastSetup), ...(regChanged ? [soireesOp()] : [])]);
   return true;
 }
 
@@ -1372,13 +1505,15 @@ export function startCricket(setup) {
   if (store.current) archiveCurrent(currentState().status !== STATUS.FINISHED);
   if (store.ck) archiveCk(ckState().status !== 'finished');
   if (store.pt) archivePt(ptState().status !== 'finished');
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   const mode = ['points', 'sans', 'cutthroat'].includes(setup.ckMode) ? setup.ckMode : 'points';
   const config = { game: 'cricket', players, mode, legsToWin: setup.legsToWin || 1 };
   store.lastSetup = { ...(store.lastSetup || { startScore: 501, outMode: 'double' }), players: [...setup.players], legsToWin: setup.legsToWin || 1,
     shuffle: setup.shuffle ?? store.lastSetup?.shuffle ?? true, game: 'cricket', ckMode: mode };
   store.ck = { id: newId('g'), config, darts: [], startedAt: Date.now(), validated: 0, ui: freshCkUi() };
   if (setup.shuffle && players.length > 1) store.ck.shuffled = true;
+  // 0.35.0 : une partie lancée pendant une soirée en fait partie (ses joueurs rejoignent la soirée).
+  if (store.soiree) { joinSoiree(players); store.ck.soiree = store.soiree.id; }
   write([{ store: 'games', put: currentRecord(store.ck) }, { store: 'settings', key: 'lastSetup', put: store.lastSetup }]);
   return store.ck;
 }
@@ -1440,19 +1575,23 @@ function startParty(config, setup, extra) {
   const id = newId('g');
   store.pt = { id, config: typeof config === 'function' ? config(id) : config, darts: [], startedAt: Date.now(), validated: 0, ui: freshPtUi() };
   if (setup.shuffle && setup.players.length > 1) store.pt.shuffled = true;
+  // 0.35.0 : une partie lancée pendant une soirée en fait partie (ses joueurs rejoignent la soirée).
+  if (store.soiree) { joinSoiree(store.pt.config.players); store.pt.soiree = store.soiree.id; }
   write([{ store: 'games', put: currentRecord(store.pt) }, { store: 'settings', key: 'lastSetup', put: store.lastSetup }]);
   return store.pt;
 }
 
 /** Démarre un Killer ({ players, shuffle }) ; la partie en cours (quel que soit le jeu) est d'abord rangée. */
 export function startKiller(setup) {
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  archiveOthers('pt'); // le classement de la soirée doit compter la partie qu'on vient de ranger
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   return startParty({ game: 'killer', players }, setup, { game: 'killer' });
 }
 
 /** Démarre un jeu de cible ({ players, exercise, shuffle }) ; la graine du jeu (roulette) est l'identifiant de la partie. */
 export function startCible(setup) {
-  const players = setup.shuffle ? shuffled(setup.players) : [...setup.players];
+  archiveOthers('pt');
+  const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
   return startParty(id => ({ game: 'cible', exercise: setup.exercise, players, seed: id }), setup, { game: 'cible', cibleExercise: setup.exercise });
 }
 
@@ -1839,7 +1978,7 @@ export function cleanNotices(list) {
 function soireeActivityRecord() {
   const s = store.soiree;
   const cricket = [...store.ckGames, ...(store.ck ? [store.ck] : [])].filter(g => !g.owner && ((g.endedAt ?? g.activeAt ?? g.startedAt) >= s.startedAt || g.startedAt >= s.startedAt));
-  return { startedAt: s.startedAt, activeAt: s.activeAt, drinks: s.drinks, games: [...soireeGames().filter(g => !g.owner), ...cricket] };
+  return { startedAt: s.startedAt, activeAt: s.activeAt, drinks: { ...s.drinks, ...SD.byPlayer(SD.entriesOf(store.soirees, s.id)) }, games: [...soireeGames().filter(g => !g.owner), ...cricket] };
 }
 
 // Contrôle avant de clore : l'état en mémoire peut dater (un autre onglet a continué la séance, la soirée) ; on relit la
@@ -1849,8 +1988,8 @@ const openSig = g => (g ? `${g.id}|${Number.isFinite(g.activeAt) ? g.activeAt : 
 const closedSig = g => `${g.id}|${g.darts.length}|${countDrinks(g.drinks)}`;
 // Parties de la soirée : X01 rangées dans la soirée, Cricket (sans identifiant de soirée) joué depuis son début, hors parties d'amis.
 const inSoiree = (g, soiree) => !!soiree && (g.soiree === soiree.id || (isCricket(g) && !g.owner && g.startedAt >= soiree.startedAt));
-const sessionSig = (soiree, open, tr, closedGames) => JSON.stringify([
-  soiree ? [soiree.id, soiree.activeAt ?? null, countDrinks(soiree.drinks)] : null, openSig(open), openSig(tr),
+const sessionSig = (soiree, open, tr, closedGames, registry = {}) => JSON.stringify([
+  soiree ? [soiree.id, soiree.activeAt ?? null, countDrinks(soiree.drinks), SD.countEntries(registry, soiree.id)] : null, openSig(open), openSig(tr),
   closedGames.filter(g => inSoiree(g, soiree)).map(closedSig).sort(),
 ]);
 
@@ -1863,8 +2002,8 @@ async function verifyAgainstDb() {
   const games = data.games.filter(readable);
   const cur = data.current && readable(data.current) ? data.current : null;
   const tr = data.training && trOk(data.training);
-  const mine = sessionSig(store.soiree, store.current || store.ck || store.pt, store.tr, [...store.games, ...store.ckGames, ...store.friendGames]);
-  const theirs = sessionSig(soireeRecord(data.settings.soiree), cur, tr, games);
+  const mine = sessionSig(store.soiree, store.current || store.ck || store.pt, store.tr, [...store.games, ...store.ckGames, ...store.friendGames], store.soirees);
+  const theirs = sessionSig(soireeRecord(data.settings.soiree), cur, tr, games, SD.cleanSoirees(data.settings.soirees));
   if (mine === theirs) return 'same';
   // La mémoire reste la référence : on ne clôt rien cette fois-ci et on n'adopte JAMAIS la base (elle pourrait être en retard).
   log('appli', 'clôture automatique : la base diffère de la mémoire (autre onglet ?) : rien n\'est clos ni écrit');
@@ -1929,9 +2068,8 @@ async function sweep(now) {
   if (soireeDue()) {
     try {
       const at = closeAt(soireeActivityRecord(), now);
-      const core = endSoireeCore({ strict: true });
-      if (!core) log('appli', `clôture automatique : soirée ${store.soiree.id} gardée ouverte (des verres n'ont aucune partie pour les accueillir)`);
-      else {
+      const core = endSoireeCore(); // 0.35.0 : plus de refus, les verres restent au registre
+      {
         const { ops, report } = core;
         const n = { kind: 'soiree', id: report.soiree.id, closedAt: at, at: now, soiree: report.soiree, claims: report.claims };
         store.autoNotices = pruneNotices([...store.autoNotices, n], now);
@@ -1983,7 +2121,11 @@ export function reopenAuto(key, now = Date.now()) {
       const list = g && g.drinks && g.drinks[c.player];
       if (!list) continue;
       const rest = [...list];
-      for (const t of c.t) { const i = rest.findIndex(d => drinkTime(d) === t); if (i >= 0) rest.splice(i, 1); }
+      for (const t of c.t) {
+        const i = rest.findIndex(d => drinkTime(d) === t);
+        if (i >= 0) rest.splice(i, 1);
+        store.soirees = SD.detachDrink(store.soirees, n.soiree.id, { p: c.player, t, g: c.game }); // 0.35.0 : avis d'avant la 0.35.0 : le verre redevient hors partie au registre
+      }
       g.drinks = { ...g.drinks, [c.player]: rest };
       if (!rest.length) delete g.drinks[c.player];
       ops.push(g === store.current || g === store.ck ? { store: 'games', put: currentRecord(g) } : { store: 'games', put: closedRecord(g, g.abandoned, g.endedAt) });
@@ -1996,9 +2138,15 @@ export function reopenAuto(key, now = Date.now()) {
         ops.push({ store: 'games', put: currentRecord(cur) });
       } else reopened.drinks = { ...reopened.drinks, [c.player]: [...(reopened.drinks[c.player] || []), ...c.d] };
     }
+    // 0.35.0 : des verres hors partie d'un avis ancien passent au registre (rien n'est plus rangé dans `soiree.drinks`).
+    if (Object.values(reopened.drinks).some(l => Array.isArray(l) && l.length)) {
+      const hors = Object.entries(reopened.drinks).flatMap(([p, l]) => (Array.isArray(l) ? l : []).map(d => ({ p, t: drinkTime(d), ...(isPint(d) ? { v: PINT_L } : {}) })));
+      store.soirees = SD.addMissing(store.soirees, reopened.id, hors);
+      reopened.drinks = {};
+    }
     store.soiree = { ...reopened, activeAt: now };
     store.setupDraft = null;
-    ops.push({ store: 'settings', key: 'soiree', put: store.soiree }, noticeOp());
+    ops.push({ store: 'settings', key: 'soiree', put: store.soiree }, soireesOp(), noticeOp());
     write(ops);
   }
   log('appli', `clôture automatique annulée (${n.kind} ${n.id}) : rouverte`);
