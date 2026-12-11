@@ -85,7 +85,8 @@ src/ui/theme.js           palette (source de vérité des couleurs), contraste
 src/ui/vowels.js          voyelles qui tombent quand Tsia lance (lot 7)
 src/ui/turnfx.js          animations de tour par joueur (lot 7.4) : ours, cravate, carabine, planète, étoile rouge ; sons et voix (lot 7.5)
 src/ui/pictofx.js         une animation par pictogramme d'avatar (lot 7.9) : 37 saynètes ; tools/pictos.mjs : leurs captures
-src/ui/screens/soiree.js  soirée (lot 7.6) : joueurs de la soirée, verres cumulés d'une partie à l'autre
+src/ui/screens/soiree.js  soirée (lot 7.6) ; 0.35.0 : écran Verres (+1 / − par joueur, registre unique de la soirée) ;
+                          src/engine/soireedrinks.js : registre des verres (`settings.soirees`, migration, fusion ; pur)
 src/ui/screens/v2/        écrans de la refonte (lot 7.8, dans l'appli depuis la 0.8.0) : home2.js, history2.js (historique complet, via Stats ›
                           Parties › Toutes les parties), soireedash.js (tableau de bord d'une soirée) ; engine/soiree.js : son modèle (pur, testé) ;
                           src/ui/soireereport.js : rapport de soirée en 4 feuilles A4 (0.35.0 : 1 bilan, 2 par jeu, 3 les moments,
@@ -259,6 +260,18 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (bilan de soirée tous jeux et verres de la soirée, branche claude/project-thread-yy4mu8, version donnée à la fusion)
+
+- **Fait** (11/12) : demande de Guillaume, choisie sur maquettes (/mnt/project-files/kpi-soiree/). Spécification et décisions :
+  docs/kpi-soiree.md. Toute partie lancée en soirée porte `soiree` (X01, Cricket, Killer, cible) ; anciens Cricket rattachés une fois
+  (avant `settings.soireeAttachUntil`). Verres : registre unique `settings.soirees` (src/engine/soireedrinks.js), migré au chargement
+  depuis `g.drinks`, les verres hors partie et les verres « retrouvés » d'après `drinksBefore` ; les verres pris en X01 sont aussi
+  écrits dans `g.drinks` (vieux téléphones, amis). Aucune migration de base. Écran Verres (#/soiree), bouton verre dans chaque jeu,
+  tableau de bord tous jeux, rapport en 4 feuilles (bilan, par jeu, moments, duels), résumé ; moments : src/engine/moments.js.
+- Choix faits sans Guillaume (à lui dire) : verres hors partie non envoyés aux amis ; FUSIONNER garde le registre local d'une soirée
+  déjà présente ; un verre retrouvé est daté juste avant la partie qui le montre ; Killer : « volées killer » au lieu de « fois killer ».
+- Intégration attendue : PR « ordre de passage » (store.js › soireeRanking) → utiliser ranking.js › rankAll (classement tous jeux).
 
 ## État (version 0.34.0 : Killer et jeux de cible à plusieurs)
 
