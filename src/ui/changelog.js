@@ -2,6 +2,12 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.36.0', date: '2026-12-11', title: 'Palmarès des loosers, forme selon les verres, écarts lisibles, jeux de cible à plusieurs', items: [
+    'Le palmarès des moqueries devient le PALMARÈS DES LOOSERS, avec un dessin pour chaque catégorie (moto dans le fossé, roi des uns, roi du bust, série noire, champion du sous-20, volée à zéro). En tête, le grand looser de la soirée : celui qui a le plus de moqueries. Dans le rapport et dans une nouvelle section du tableau de bord.',
+    'La forme selon les verres : pour chaque joueur, le verre où il joue le mieux (« au top au 2e verre »), avec ses barres de moyenne selon les verres déjà bus, et le verre de la forme de toute la soirée. Les verres notés hors partie comptent maintenant aussi.',
+    'Dans les chiffres clés des Stats et le résumé d\'une partie, l\'écart à ton habitude est une pastille verte (mieux) ou rouge (moins bien) ; un petit carré ↑ ou ↓ dit dans quel sens le chiffre est meilleur, et l\'unité est toujours écrite (« −6,9 pts », « +4,4 % »). Dans Comparer, quand moins = mieux, l\'écart s\'écrit avec un moins.',
+    'Jeux de cible à plusieurs (Serpent et les autres) : le bandeau prend la couleur de celui qui lance, la cible montre le secteur à viser (et les deux suivants), et la progression de chaque joueur s\'affiche dans l\'ordre du tour.',
+  ] },
   { v: '0.35.0', date: '2026-12-11', title: 'Bilan de soirée tous jeux, verres de la soirée, ordre de passage, menu Entraînement', items: [
     'Le bilan de soirée compte tous les jeux joués pendant la soirée : X01, Cricket, Killer et exercices à plusieurs. Classement, cartes des joueurs, chiffres et moments forts les prennent tous.',
     'Les verres sont comptés pour toute la soirée, plus pour une partie : écran Verres (depuis la soirée ou le bouton verre de chaque jeu), +1 dès qu\'un verre est servi, − pour corriger. Les verres déjà notés sont gardés, et ceux du 10/12 qui ne se voyaient plus sont retrouvés.',

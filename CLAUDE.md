@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0, palmarès des loosers et forme selon les verres depuis la 0.36.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -262,11 +262,21 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
 
-## État (après la 0.35.0 : écran des jeux de cible à plusieurs)
+## État (version 0.36.0 : palmarès des loosers, forme selon les verres, écarts lisibles, jeux de cible à plusieurs)
+
+- **Palmarès des loosers et forme selon les verres** (11/12, PR 76) : demande de Guillaume, choisie sur maquettes
+  (/mnt/project-files/kpi-soiree/maquettes/loosers-*.png). Spécification et choix : docs/loosers-et-forme.md. Grand looser (moments.js ›
+  `loosersOf`), visuels src/ui/loserart.js (SVG + canvas), feuille 3 et section du tableau de bord ; forme : alcohol.js › `drinksAtVisit`,
+  `formByDrinks`, `formVerdict`, `formText` (registre `settings.soirees`, Cricket à part), feuille 2 et « Au fil des verres » (aussi Stats,
+  statsblocks.js › `drinksLevels`). Trophée « Roi du bust » renommé « Le plus de busts ». Aucune migration. Tests : loosers-forme, loosers-rapport.
+- Choix faits sans Guillaume (à lui dire) : verre de la forme = niveau où le plus de joueurs sont au top, puis le plus entouré à un verre près,
+  puis le plus haut ; un verre pris pendant un Cricket compte à partir de la partie suivante ; le rouge plein du grand looser au tableau de bord
+  (maquette validée, hors règle « rouge = accueil »).
+- **Écarts de stats lisibles** (11/12, PR 75) : pastille verte / rouge, carré ↑/↓, unité écrite (src/ui/deltapill.js, jeton `--pas-ink`).
 
 - **Jeux de cible à plusieurs plus lisibles** (11/12) : demande de Guillaume, maquette validée (cible de B + progression de C).
   Bandeau à la couleur du lanceur, cible dessinée avec le secteur visé allumé, progression de chaque joueur dans l'ordre du tour,
-  touche visée colorée. Détail : docs/killer-et-cible.md « Écran de jeu lisible ». Aucune migration. Livré avec la prochaine version unique.
+  touche visée colorée. Détail : docs/killer-et-cible.md « Écran de jeu lisible ». Aucune migration. Livré en 0.36.0 (PR 77).
 
 ## État (version 0.35.0 : bilan de soirée tous jeux, verres de la soirée, ordre de passage, menu Entraînement en tuiles)
 
