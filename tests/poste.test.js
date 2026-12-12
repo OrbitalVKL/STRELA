@@ -135,6 +135,9 @@ test('santé : caméras vues dans /sys (une par appareil USB, bus)', () => {
   mk('video2', 0, 'USB Camera B', 'pci0000:00/0000:00:14.0/usb1/1-2/1-2:1.0');
   mk('video4', 0, 'USB Camera C', 'axi/1000120000.pcie/usb3/3-1/3-1:1.0');
   mk('video19', 0, 'pispbe', 'platform/1000880000.pisp_be');
+  mk('video6', 0, 'Integrated_Webcam_HD', 'pci0000:00/0000:00:14.0/usb1/1-5/1-5:1.0');
+  mk('video8', 0, 'Webcam', 'pci0000:00/0000:00:14.0/usb1/1-6/1-6:1.0');
+  fs.writeFileSync(path.join(sys, 'devices/pci0000:00/0000:00:14.0/usb1/1-6/removable'), 'fixed\n');
   const cams = cameras(sys);
   assert.deepEqual(cams.map(c => [c.dev, c.bus]), [['video0', '1'], ['video2', '1'], ['video4', '3']]);
   assert.deepEqual(cameras(path.join(sys, 'absent')), []);

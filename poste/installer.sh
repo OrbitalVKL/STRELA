@@ -31,7 +31,17 @@ while [ $# -gt 0 ]; do
     --sans-autodarts) AVEC_AUTODARTS=false ;;
     --source) SOURCE="${2:?--source demande un dossier}"; shift ;;
     --ref) REF="${2:?}"; shift ;;
-    -h|--aide|--help) sed -n '2,12p' "$0" 2>/dev/null || true; exit 0 ;;
+    -h|--aide|--help)
+      cat <<'AIDE'
+Installe le boîtier de comptage de Strela (Autodarts à version figée, démarrage automatique, nom strela-cible.local).
+Options : --version 2.1.1   version d'Autodarts
+          --nom strela-cible nom sur le réseau
+          --essai           montre ce qui serait fait, ne change rien
+          --sans-autodarts  seulement le système et les outils
+          --source <dossier> fichiers de Strela déjà présents ; --ref <branche> branche du dépôt (main)
+Guide : docs/poste-comptage.md
+AIDE
+      exit 0 ;;
     *) echo "Option inconnue : $1" >&2; exit 2 ;;
   esac
   shift
@@ -39,6 +49,7 @@ done
 
 VERSION="${VERSION#v}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]] || { echo "Version invalide : $VERSION (ex. 2.1.1)" >&2; exit 2; }
+[[ "$REF" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "Branche invalide : $REF" >&2; exit 2; }
 [[ "$NOM" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || { echo "Nom invalide : $NOM (lettres minuscules, chiffres, tirets)" >&2; exit 2; }
 
 etape() { printf '\n== %s\n' "$*"; }
@@ -80,12 +91,12 @@ fi
 
 # --- 2. Nom fixe sur le réseau
 etape "2/8 Nom fixe : $NOM.local"
-run sudo hostnamectl set-hostname "$NOM"
 if $ESSAI || ! grep -qE "^127\.0\.1\.1[[:space:]]+$NOM\$" /etc/hosts; then
   if $ESSAI; then info "[essai] /etc/hosts : 127.0.1.1 $NOM"
   elif grep -q '^127\.0\.1\.1' /etc/hosts; then sudo sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$NOM/" /etc/hosts
   else printf '127.0.1.1\t%s\n' "$NOM" | sudo tee -a /etc/hosts > /dev/null; fi
 fi
+run sudo hostnamectl set-hostname "$NOM"
 run sudo systemctl enable --now avahi-daemon
 
 # --- 3. Accès aux caméras
@@ -130,7 +141,9 @@ fi
 # --- 6. Outils de Strela
 etape "6/8 Outils de Strela (strela-sante, strela-simulateur) dans $DEST"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-if [ -n "$SOURCE" ]; then SRC="$SOURCE"
+if [ -n "$SOURCE" ]; then
+  SRC="$(cd "$SOURCE" && pwd)"
+  case "$SRC/" in "$DEST"/*) echo "--source ne peut pas être $DEST (il est remplacé)." >&2; exit 2 ;; esac
 else
   SRC="$TMP/strela"; mkdir -p "$SRC"
   run bash -c "curl -fsSL https://codeload.github.com/OrbitalVKL/STRELA/tar.gz/refs/heads/$REF | tar xz -C '$SRC' --strip-components=1"
@@ -143,11 +156,11 @@ printf '{ "type": "module" }\n' > "$TMP/package.json"
 run sudo install -m 0644 "$TMP/package.json" "$DEST/package.json"
 ecrit_root /usr/local/bin/strela-sante <<EOF
 #!/bin/sh
-exec node $DEST/poste/sante.mjs "\$@"
+exec node --no-warnings $DEST/poste/sante.mjs "\$@"
 EOF
 ecrit_root /usr/local/bin/strela-simulateur <<EOF
 #!/bin/sh
-exec node $DEST/poste/simulateur.mjs "\$@"
+exec node --no-warnings $DEST/poste/simulateur.mjs "\$@"
 EOF
 run sudo chmod 0755 /usr/local/bin/strela-sante /usr/local/bin/strela-simulateur
 ecrit_root /etc/strela-poste.conf <<EOF
@@ -161,7 +174,9 @@ EOF
 # --- 7. Autodarts, version figée
 etape "7/8 Autodarts $VERSION (sans écran)"
 if $AVEC_AUTODARTS; then
-  run bash -c "curl -fsSL https://autodarts.sh/sh/install.sh | bash -s -- --headless --version $VERSION --no-color"
+  # Téléchargé d'abord (un échec de curl arrête tout), puis lancé ; strela-sante vérifie ensuite la version qui répond.
+  run curl -fsSL -o "$TMP/autodarts-install.sh" https://autodarts.sh/sh/install.sh
+  run bash "$TMP/autodarts-install.sh" --headless --version "$VERSION" --no-color
   BIN="$HOME/.local/bin/autodarts"
   if ! $ESSAI; then
     [ -e "$BIN" ] || { echo "Autodarts ne s'est pas installé (fichier $BIN absent)." >&2; exit 1; }
@@ -173,17 +188,15 @@ if $AVEC_AUTODARTS; then
   CONTENU="# Écrit par l'installateur du boîtier de comptage Strela (poste/installer.sh), sur le modèle de « autodarts service install ».
 [Unit]
 Description=Autodarts board
-After=network-online.target
-Wants=network-online.target
-StartLimitIntervalSec=60
-StartLimitBurst=5
+# Jamais abandonné : au démarrage, Wi-Fi ou caméras peuvent manquer quelques dizaines de secondes.
+StartLimitIntervalSec=0
 
 [Service]
 Type=notify
 NotifyAccess=main
 ExecStart=$BIN run
 Restart=always
-RestartSec=5
+RestartSec=10
 TimeoutStopSec=15
 WatchdogSec=30
 StateDirectory=autodarts

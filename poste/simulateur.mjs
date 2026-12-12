@@ -109,7 +109,7 @@ async function main() {
     const [cmd, ...rest] = line.trim().split(/\s+/);
     const c = (cmd ?? '').toLowerCase();
     if (!c) { rl.prompt(); return; }
-    if (c === 'q' || c === 'quitter' || c === 'exit') { rl.close(); return; }
+    if (c === 'q' || c === 'quitter' || c === 'exit') { quit = true; rl.close(); return; }
     if (c === 'aide' || c === '?') say(AIDE);
     else if (c === 'r' || c === 'retrait') { sim.takeout('start'); setTimeout(() => { sim.takeout('finish'); say('→ cible vide'); }, 800); say('→ retrait en cours…'); }
     else if (c === 'corrige') {
@@ -127,7 +127,11 @@ async function main() {
     else plant(cmd);
     rl.prompt();
   });
-  rl.on('close', async () => { if (demo) clearInterval(demo); await sim.close(); console.log('\nSimulateur arrêté.'); process.exit(0); });
+  let quit = false;
+  const stop = async () => { if (demo) clearInterval(demo); await sim.close(); console.log('\nSimulateur arrêté.'); process.exit(0); };
+  // Sans clavier (lancé en arrière-plan), la démo continue jusqu'à Ctrl+C ; sinon la fin de l'entrée arrête tout.
+  rl.on('close', () => { if (quit || !demo) stop(); });
+  process.on('SIGINT', stop);
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('simulateur.mjs')) main();

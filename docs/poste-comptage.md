@@ -80,7 +80,7 @@ Un faux boîtier qui répond comme Autodarts : on tape les fléchettes au clavie
 
 Ensuite : taper `T20`, `D16`, `25`, `BULL`, `0`… puis Entrée ; `r` pour le retrait des fléchettes ; `demo` pour qu'il joue
 seul ; `forme 2.1` pour l'autre forme des données ; `coupe` / `remet` pour une panne ; `aide` pour tout. Le téléphone doit
-être sur le même Wi-Fi. Il affiche l'adresse à taper dans Strela.
+être sur le même Wi-Fi. Ctrl+C l'arrête. Il affiche l'adresse à taper dans Strela.
 
 ## Version d'Autodarts figée
 
@@ -128,4 +128,6 @@ Un seul script pour le laptop et le Pi, qui peut être relancé sans risque :
 - L'échelle des points (`AD_RADIUS`) et le sens de y : `strela-sante --fleches` les mesure (si l'échelle est bonne, une
   fléchette dans le double donne un rayon pour Strela proche de 1, et son point est gardé).
 - Le nom `strela-cible.local` dans l'APK (Android 12 et plus le résout normalement ; sinon l'adresse en chiffres).
+- Le service : `Type=notify` et `WatchdogSec=30` reprennent l'unité qu'écrit Autodarts (lue dans son binaire 2.1.1) ; si
+  `strela-sante` dit « ne tourne pas » en boucle, `journalctl --user -u autodarts` le dira.
 - La cadence de 4 lectures par seconde sur le Pi 5.

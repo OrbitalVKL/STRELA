@@ -22,7 +22,7 @@ export function parseArgs(argv) {
     if (a === '--hote' || a === '--host') o.host = argv[++i];
     else if (a === '--sans-systeme') o.system = false;
     else if (a === '--fleches') o.darts = true;
-    else if (a === '--attente') o.wait = Number(argv[++i]);
+    else if (a === '--attente') { o.wait = Number(argv[++i]); if (!(o.wait > 0)) throw new Error('--attente : un nombre de secondes'); }
     else if (a === '--sys') o.sys = argv[++i]; // tests : faux /sys
     else if (a === '--conf') o.conf = argv[++i]; // tests : faux fichier de réglages
     else if (a === '-h' || a === '--aide' || a === '--help') o.help = true;
@@ -63,6 +63,9 @@ export function cameras(sys = '/sys') {
     let real = '';
     try { real = fs.realpathSync(path.join(base, 'device')); } catch { /* pas d'appareil */ }
     if (real && !/\/usb\d+\//.test(real)) continue; // caméras internes non USB (décodeurs du Pi, etc.)
+    // Webcam intégrée du laptop : appareil USB « fixe » (dossier de l'appareil, parent de l'interface), ou nom « Integrated ».
+    const removable = (() => { try { return fs.readFileSync(path.join(path.dirname(real), 'removable'), 'utf8').trim(); } catch { return null; } })();
+    if (removable === 'fixed' || /integrated/i.test(read('name') ?? '')) continue;
     const bus = /\/usb(\d+)\//.exec(real)?.[1] ?? null;
     out.push({ dev: n, name: read('name') ?? n, bus });
   }
@@ -140,7 +143,7 @@ export async function report(o) {
     const buses = new Set(cams.map(c => c.bus).filter(Boolean));
     if (cams.length >= 3) add('ok', `${cams.length} caméras branchées (${cams.map(c => c.name).join(', ')})`);
     else { fine = false; add('ko', `${cams.length} caméra(s) vue(s) sur 3 : vérifie les câbles USB, puis débranche et rebranche chacune`); }
-    if (cams.length >= 3 && buses.size < 2 && !isPi) add('ko', 'Les 3 caméras passent par le même contrôleur USB : si une image saute, mets-en une sur un port de l\'autre côté du PC');
+    if (cams.length >= 3 && buses.size < 2 && !isPi) add('info', 'Les 3 caméras passent par le même contrôleur USB : si une image saute, essaie un autre port');
     const svc = run('systemctl', ['--user', 'is-active', 'autodarts.service']);
     if (svc === 'active') add('ok', 'Autodarts tourne (service démarré tout seul)');
     else { fine = false; add('ko', `Autodarts ne tourne pas (service : ${svc ?? 'absent'}). Relance : systemctl --user restart autodarts`); }
@@ -148,7 +151,7 @@ export async function report(o) {
     if (linger === 'Linger=yes') add('ok', 'Démarrage sans ouvrir de session : oui');
     else { fine = false; add('ko', 'Autodarts ne démarrera pas seul après un redémarrage. Corrige : sudo loginctl enable-linger $USER'); }
     if (run('systemctl', ['is-active', 'avahi-daemon']) === 'active') add('ok', `Nom local publié : ${os.hostname()}.local`);
-    else add('ko', 'Nom local non publié (avahi-daemon arrêté) : utilise l\'adresse en chiffres');
+    else add('info', 'Nom local non publié (avahi-daemon arrêté) : utilise l\'adresse en chiffres');
     if (isPi) {
       const thr = run('vcgencmd', ['get_throttled']);
       const bits = thr && /0x([0-9a-f]+)/i.exec(thr) ? parseInt(/0x([0-9a-f]+)/i.exec(thr)[1], 16) : 0;
@@ -189,13 +192,15 @@ async function watchDarts(o, out = console.log) {
   out(`Plante des fléchettes (jusqu'à ${o.wait} s). Pour vérifier l'échelle : une au centre du 50, une dans le double 20 (D20), une dans le double 6.`);
   const seen = [];
   const samples = [];
+  let shown = 0;
   const end = Date.now() + o.wait * 1000;
   while (Date.now() < end && seen.length < 3) {
     const api = await checkApi(o.host);
     if (api.raw) samples.push(api.raw);
     if (api.shape === 'unknown') { out('!! forme inconnue : rien ne peut être lu'); break; }
     const list = Array.isArray(api.raw?.throws) ? api.raw.throws : [];
-    for (let i = seen.length; i < api.darts.length; i++) {
+    if (api.darts.length < shown) shown = 0; // retrait : nouvelle volée
+    for (let i = shown; i < api.darts.length; i++, shown++) {
       const d = describeThrow(list[i], api.darts[i]);
       seen.push(d);
       const ring = d.strelaRadius == null ? 'sans position'
