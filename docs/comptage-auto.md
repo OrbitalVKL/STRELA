@@ -9,6 +9,8 @@ Le seul écran nouveau est Réglages › Comptage auto (`#/reglages/comptage-aut
 
 ## Matériel
 
+Installation du boîtier, simulateur et contrôle de santé : [poste-comptage.md](poste-comptage.md) (dossier `poste/`).
+
 Autodarts (logiciel fermé) tourne sur un boîtier relié à 3 caméras (OV9732, LED) : d'abord un laptop Ubuntu, plus tard un
 Raspberry Pi 5 (2 Go). Son Board Manager répond en HTTP sans authentification sur le port 3180 du réseau local :
 `GET /api/state` (instantané de la volée) et `GET /api/version`. Strela interroge `/api/state` environ 4 fois par seconde.

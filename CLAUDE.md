@@ -163,6 +163,10 @@ src/engine/autoscore.js   comptage automatique (0.37.0, docs/comptage-auto.md) :
                           fiabilité (pur, tests/autoscore.test.js) ; src/ui/autoscore.js : transport, touche AUTO, branchement sur la porte de la voix ;
                           screens/comptageauto.js : Réglages › Comptage auto ; tools/lib/autodarts-sim.mjs : faux boîtier ;
                           android/…/src/github/…/Autoscore.java : lecture native (variante github seulement, adresses privées)
+poste/                    boîtier de comptage (docs/poste-comptage.md) : installer.sh (laptop Ubuntu sur clé ou Pi 5 : Autodarts à version
+                          figée, service au démarrage, nom strela-cible.local, pas de veille ; --essai), sante.mjs (strela-sante : caméras,
+                          service, API lue par autoscore.js, --fleches), simulateur.mjs (strela-simulateur : faux boîtier au clavier, port 3180) ;
+                          tests/poste.test.js
 src/engine/shuffle.js     tirage au sort de l'ordre (Fisher-Yates sans biais, 0.11.0 ; tests/tirage.test.js)
 src/engine/alcohol.js     verres : comptes (verre 25 cl, pinte 50 cl = 2 verres, 0.8.2), place dans la partie, alcoolémie estimée (lot 7) ;
                           src/ui/drinks.js : choix verre / pinte et affichage du compte (0.8.2)
@@ -265,6 +269,16 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (boîtier de comptage, après la 0.37.0)
+
+- **Boîtier** (12/12) : demande de Guillaume, « commencer la partie PC / Raspberry ». Dossier `poste/` et guide docs/poste-comptage.md ; aucun
+  changement de l'appli (ni version, ni APK). Autodarts v2 s'installe par `autodarts.sh/sh/install.sh --headless --version X` (sans sudo, dans
+  ~/.local), service utilisateur `autodarts.service` (`ExecStart=<binaire> run`) + linger. Versions publiées le 12/12 : 2.0.0 à 2.2.0 et 3.0.0 (stable).
+- Choix faits sans Guillaume (à lui dire) : version figée **2.1.1** (dernière dont Strela connaît la forme ; 2.2 et 3.0 non vérifiées) ; pas de
+  blocage des mises à jour d'Autodarts (strela-sante prévient si la version change) ; même nom `strela-cible` pour le laptop et le Pi ;
+  Node.js installé sur le boîtier pour que le contrôle lise l'API avec le même code que Strela.
+- À vérifier sur le vrai matériel : liste « Pas encore vérifié » de docs/poste-comptage.md.
 
 ## État (version 0.37.0 : comptage automatique Autodarts)
 
