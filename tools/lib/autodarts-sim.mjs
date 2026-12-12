@@ -1,4 +1,5 @@
-// Faux Board Manager d'Autodarts pour les tests : /api/state et /api/version sur un port libre, forme 2.0 ou 2.1.
+// Faux Board Manager d'Autodarts : /api/state et /api/version, forme 2.0 ou 2.1. Tests : port libre sur 127.0.0.1 ;
+// poste/simulateur.mjs : port 3180 sur tout le réseau local (essayer Strela sans matériel).
 import http from 'node:http';
 
 const BEDS = { S: 'Single', D: 'Double', T: 'Triple' };
@@ -15,7 +16,7 @@ function parse(name) {
   return { name: n, number: Number(m[2]), multiplier: mult, bed: m[1] === 'S' ? 'SingleInner' : BEDS[m[1]] };
 }
 
-export async function startAutodartsSim({ shape = '2.0', version = '2.0.2' } = {}) {
+export async function startAutodartsSim({ shape = '2.0', version = '2.0.2', host = '127.0.0.1', port = 0 } = {}) {
   const sim = { shape, version, throws: [], event: null, status: 'Throw', takeoutOn: false, isDown: false, hits: 0 };
 
   function snapshot() {
@@ -44,9 +45,9 @@ export async function startAutodartsSim({ shape = '2.0', version = '2.0.2' } = {
     else if (req.url === '/api/version') { res.setHeader('Content-Type', 'text/plain'); res.end(sim.version); }
     else { res.statusCode = 404; res.end('introuvable'); }
   });
-  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  await new Promise((r, j) => { server.once('error', j); server.listen(port, host, r); });
   sim.port = server.address().port;
-  sim.url = `http://127.0.0.1:${sim.port}`;
+  sim.url = `http://${host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host}:${sim.port}`;
   /** Une fléchette plantée : name 'T20', coords { x, y } au repère Autodarts (y vers le 20). */
   sim.throw = (name, coords = {}) => {
     sim.takeoutOn = false; sim.event = sim.shape === '2.1' ? 'throwDetected' : 'Throw detected';
