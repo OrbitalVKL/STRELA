@@ -67,3 +67,9 @@ test('ANNULER : un SUIVANT entier, sinon une fléchette', () => {
   d = ds('20 0');
   assert.deepEqual(undoKillerDarts(c, d), ds('20'));
 });
+
+test('ANNULER en règles 1 : une fléchette à la fois, même des ratés', () => {
+  const c1 = { game: 'killer', players: ['A', 'B', 'C'] };
+  const d = ds(`${DRAW3} D20 0 0`);
+  assert.deepEqual(undoKillerDarts(c1, d), ds(`${DRAW3} D20 0`));
+});

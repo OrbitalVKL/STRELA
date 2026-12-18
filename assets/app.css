@@ -3457,7 +3457,7 @@ ol.rules li { margin: 0 0 4px; }
 .kpend { position: absolute; right: 12px; top: 6px; z-index: 6; padding: 1px 8px; background: var(--red); color: var(--red-ink); font-size: 18px; font-weight: 800; pointer-events: none; }
 .kpend.g { background: var(--fg); color: var(--bg); }
 .ktbar { position: absolute; left: 76px; right: 0; bottom: 0; height: 5px; z-index: 6; background: var(--faint); pointer-events: none; }
-.ktbar i { display: block; height: 100%; background: var(--red); animation: ktb var(--wait, 1000ms) linear forwards; }
+.ktbar i { display: block; height: 100%; background: var(--red); animation: ktb var(--wait, 1000ms) linear var(--ktd, 0ms) forwards; }
 .ktbar.g i { background: var(--fg); }
 @keyframes ktb { from { width: 100%; } to { width: 0; } }
 /* lanceur : numéro blanc sur rouge, avec ▶ ; ligne cernée */
@@ -3515,7 +3515,12 @@ ol.rules li { margin: 0 0 4px; }
 .kalert.still, .kalert.still svg { animation: none; }
 @keyframes kal { from { opacity: 0; } }
 @keyframes ksk { 0% { transform: scale(0) rotate(-20deg); } 60% { transform: scale(1.2) rotate(6deg); } 100% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .kline *, .kline, .kdt, .kfoot .nx, .kalert, .kalert svg, .ktbar i { animation: none !important; } }
+/* Mouvement réduit et réglage Animations coupé (html.still) : plus aucune animation du Killer, sauf la barre de temps de
+   l'appui en attente, qui est une information (elle montre quand le geste sera enregistré) et non une décoration. */
+html.still .kline *, html.still .kline, html.still .kdt, html.still .kfoot .nx, html.still .kalert, html.still .kalert svg { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .kline *, .kline, .kdt, .kfoot .nx, .kalert, .kalert svg { animation: none !important; } }
+.kline .ktbar i, html.still .kline .ktbar i { animation: ktb var(--wait, 1000ms) linear var(--ktd, 0ms) forwards !important; }
+.kline .ktbar.kfrozen i { animation-play-state: paused !important; }
 /* 6 joueurs et plus (portrait) : lignes resserrées, cœurs plus petits */
 .klines.d6 .kbody { gap: 5px; padding: 5px 12px 7px 10px; }
 .klines.d6 .pn b { font-size: 34px; }

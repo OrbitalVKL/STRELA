@@ -129,7 +129,8 @@ function setPt(game, players, notation, { exercise = 'serpent', ui = {} } = {}) 
 }
 const K4 = 'S17 S3 S11 S9  S17 S17 S17  S3 S3 D3  S11 T11 S11  S9 S9 S9  T11 S3 S9  T17 S17';
 const K8 = 'S20 S19 S18 S17 S16 S15 S14 S13  S20 S20 S20  D19 S19 0  T18 0 0  S17 S17 S17  S16 D16 0  0 0 0  S14 S14 D14  T13 0 0  T19 S18';
-const KFIN = 'S17 S3 S11  S17 S17 S17  D3 D3 0  S11 0 0  T3 T3 0  S11 T17';
+// Règles 2 : trois numéros (17, 3, 11), chacun devient killer, le 3 est éliminé, puis le 11 : le 1er joueur gagne.
+const KFIN = 'S17 S3 S11  T17 0 0  T3 0 0  T11 0 0  T3 T11 S3  T11 0 0  T11 S11';
 const SERP = 'S20 S1 S18  S20 S5 S1  0 S20 S1  S4 S13 S6  S18 S4 0  S18 S18 S4  S10 S15';
 const GOLF = 'S1 D2 T3  0 0 S1  D1 0 0  S4 0 T5';
 const SERP_FIN = (() => {

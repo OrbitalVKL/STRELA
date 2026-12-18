@@ -278,7 +278,7 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
   appuis à moins d'1 s groupés, SUIVANT = ratés, ANNULER = dernier geste. Pavé et SIMPLE / DOUBLE / TRIPLE du Killer supprimés. Aucune migration ;
   une partie sans `rules` garde ses règles 1. Tests : killer-craie, killer-parcours. Classes CSS du Killer préfixées `k…` (`kline`, `kdt`…) : `.krow`,
   `.rest`, `.mk` sont déjà prises.
-- Choix faits sans Guillaume (à lui dire) : l'appui en attente n'est pas enregistré (perdu si on quitte l'écran pendant la seconde) ; tirage, écran de
+- Choix faits sans Guillaume (à lui dire) : un appui en attente est enregistré si on ouvre la pause ou quitte l'écran ; partie en règles 1 : « VOLE » et ses règles en pause ; tirage, écran de
   fin et détail inchangés ; un téléphone ≤ 0.37 lit une partie règles 2 avec les anciennes règles.
 
 ## État (boîtier de comptage, après la 0.37.0)

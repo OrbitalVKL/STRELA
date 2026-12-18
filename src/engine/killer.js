@@ -209,12 +209,13 @@ export function previewKiller(config, darts, dart) {
 
 /**
  * Fléchettes après ANNULER (écran à la craie, docs/killer-craie.md) : retire la dernière ; si c'est un raté (posé par
- * SUIVANT), retire aussi les ratés qui la précèdent dans la même volée.
+ * SUIVANT), retire aussi les ratés qui la précèdent dans la même volée. Seulement pour une partie en règles 2 : en
+ * règles 1 (sans `rules`), une fléchette à la fois.
  */
 export function undoKillerDarts(config, darts) {
   if (!darts.length) return darts;
   const s = computeKiller(config, darts);
-  if (s.phase === 'draw' || darts[darts.length - 1].segment !== MISS) return darts.slice(0, -1);
+  if (s.config.rules !== 2 || s.phase === 'draw' || darts[darts.length - 1].segment !== MISS) return darts.slice(0, -1);
   const drawn = s.drawLog.length;
   let k = darts.length - 1;
   // début de la volée de la dernière fléchette
