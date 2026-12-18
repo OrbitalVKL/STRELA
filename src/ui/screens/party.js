@@ -2,14 +2,17 @@
 // (lot 10) : la partie en cours est `store.pt`, les parties closes `store.ptGames`.
 // Écrans : Killer (#/killer : tirage des numéros puis jeu ; #/killer/fin), jeu de cible (#/cible ; #/cible/fin), détail
 // d'une partie close (#/partie-jeu/<id>). Moteurs : engine/killer.js, engine/cible.js.
-// Saisie : une fléchette à la fois ; la main passe toute seule après 3 fléchettes (pas de VALIDER) ; ANNULER retire la
-// dernière fléchette, même d'une volée précédente. SIMPLE / DOUBLE / TRIPLE armé, retombe sur SIMPLE après chaque fléchette.
-import { store, playerById, ptState, savePt, archivePt, deletePt, startKiller, startCible, deleteGames } from '../store.js';
+// Saisie des jeux de cible : une fléchette à la fois ; la main passe toute seule après 3 fléchettes (pas de VALIDER) ; ANNULER
+// retire la dernière fléchette, même d'une volée précédente. SIMPLE / DOUBLE / TRIPLE armé, retombe sur SIMPLE après chaque fléchette.
+// Killer (0.38.0, docs/killer-craie.md) : tirage au pavé, puis écran « tableau à la craie » (toucher la ligne d'un joueur),
+// dessins et animations dans src/ui/killerfx.js.
+import { store, playerById, ptState, savePt, archivePt, deletePt, startKiller, startCible, deleteGames, animationsOn } from '../store.js';
 import { esc, ico, topBar, plural, maquetteButtons } from '../dom.js';
 import { soireeGlass } from '../drinks.js';
 import { boardSvg } from '../board.js';
 import { avatarHtml, colorIndex } from '../avatars.js';
-import { computeKiller, killerRanking } from '../../engine/killer.js';
+import { computeKiller, killerRanking, previewKiller, undoKillerDarts } from '../../engine/killer.js';
+import { heartSvg, skullSvg, gunTag, giveTag, dartSvg, pickWeapon, shotFx, gainFx, showAlert, outFx } from '../killerfx.js';
 import { computeCible, CIBLE_RACE } from '../../engine/cible.js';
 import { FUN, funSummary } from '../../engine/fun.js';
 import { EXERCISES } from '../../engine/training.js';
@@ -21,17 +24,26 @@ import { detailFold } from '../statsui.js';
 
 /** Règles du Killer (texte court, écran « Nouvelle partie » et menu pause). */
 export const KILLER_RULES = Object.freeze([
-  'Chacun tire son numéro de la main gauche.',
-  'On vise son numéro : simple +1, double +2, triple +3 vies.',
-  '3 vies ou plus : KILLER. Il retire des vies aux autres, et en perd sur son propre numéro.',
-  'Pas killer sur le numéro d\'un autre : on lui donne ses vies.',
-  'Sous 0 : éliminé. Le dernier en vie gagne.',
+  'Chacun tire son numéro de la main gauche. Tout le monde part de 0 vie.',
+  'Sous 3 vies, on ne peut que donner : une touche sur son numéro ou sur celui d\'un autre en jeu lui donne des vies, personne n\'en perd.',
+  'À 3 vies ou plus, on est KILLER : seul un killer retire des vies, à l\'autre ou à lui-même sur son propre numéro.',
+  'Toucher la ligne d\'un joueur = avoir touché son numéro. Deux ou trois appuis rapprochés (moins d\'une seconde) = double ou triple.',
+  'SUIVANT passe les fléchettes restantes (ratées) ; après 3 fléchettes, la main passe toute seule. ANNULER retire le dernier geste.',
+  'Éliminé à −1 vie. Le dernier en vie gagne.',
 ]);
+
+/** Règles 1 (parties d'avant la 0.38.0, sans `config.rules`) : texte court du menu pause. */
+export const KILLER_RULES_V1 = Object.freeze([
+  'Chacun tire son numéro de la main gauche. Tout le monde part de 0 vie.',
+  'Sous 3 vies : son numéro donne des vies ; le numéro d\'un autre en jeu lui donne des vies, mais on perd autant (on les lui VOLE).',
+  'À 3 vies ou plus, on est KILLER : sur son numéro on perd des vies, sur celui d\'un autre c\'est lui qui en perd.',
+  'Éliminé à −1 vie. Le dernier en vie gagne.',
+]);
+const rulesOf = g => (g.config.rules === 2 ? KILLER_RULES : KILLER_RULES_V1);
 
 const colorOf = p => `var(--av-${colorIndex(p.avatar?.color)})`;
 const nameOf = (g, rank) => playerById(g.config.players[rank]).name;
 const caps = t => String(t).toUpperCase();
-const vies = m => `${m} VIE${m > 1 ? 'S' : ''}`;
 const MINUS = '−';
 
 /** Nom d'un jeu de cible, en majuscules (« SERPENT »). */
@@ -92,38 +104,6 @@ function pauseSheet(g, rules) {
     </div></div></div>`;
 }
 
-// ------------------------------------------------------------------ Killer : effet de la dernière fléchette
-/** Ligne de l'effet de la dernière fléchette jouée (« T17 · GUILLAUME −3 VIES · N'EST PLUS KILLER »), ou null. */
-export function killerEffectText(g, s) {
-  const list = s.visit.darts.length ? s.visit : s.visits[s.visits.length - 1];
-  if (!list || !list.darts.length) return null;
-  const i = list.darts.length - 1;
-  const d = list.darts[i], e = list.effects[i], p = list.player;
-  const label = dartLabel(d);
-  if (e.kind === 'none') return d.segment === 0 ? 'RATÉ' : `${label} · RIEN`;
-  const before = computeKiller(g.config, g.darts.slice(0, -1)).killer;
-  const after = s.killer;
-  const m = e.amount;
-  const who = caps(nameOf(g, p));
-  const parts = [label];
-  if (e.kind === 'self' && e.eliminated.includes(p)) return `${label} · TU T'ÉLIMINES`;
-  if (e.kind === 'gain') {
-    parts.push(`${who} +${vies(m)}`);
-    if (!before[p] && after[p]) parts.push('KILLER');
-  } else if (e.kind === 'self') {
-    parts.push(`${who} ${MINUS}${vies(m)}`);
-    if (before[p] && !after[p]) parts.push('N\'EST PLUS KILLER');
-  } else if (e.kind === 'hit') {
-    parts.push(`${caps(nameOf(g, e.target))} ${MINUS}${vies(m)}`);
-    if (before[e.target] && !after[e.target]) parts.push('N\'EST PLUS KILLER');
-  } else {
-    parts.push(`${caps(nameOf(g, e.target))} +${m}`, `${who} ${MINUS}${vies(m)}`);
-    if (!before[e.target] && after[e.target]) parts.push(`${caps(nameOf(g, e.target))} KILLER`);
-  }
-  for (const q of e.eliminated) if (!(e.kind === 'self' && q === p)) parts.push(q === p ? 'TU T\'ÉLIMINES' : q === e.target ? 'ÉLIMINÉ' : `${caps(nameOf(g, q))} ÉLIMINÉ`);
-  return parts.join(' · ');
-}
-
 // ------------------------------------------------------------------ Killer : tirage des numéros
 function killerDraw(g, s) {
   const ids = g.config.players;
@@ -153,59 +133,339 @@ function killerDraw(g, s) {
       <button type="button" class="ptk wide" data-act="pt-hit" data-arg="0"><span>HORS CIBLE · RELANCE</span></button>
       <button type="button" class="ptk undo" data-act="pt-undo" ${g.darts.length ? '' : 'disabled'} aria-label="Annuler la dernière fléchette">${ico('undo')}<small>ANNULER</small></button>
     </div></div>
-    ${g.ui.pause ? pauseSheet(g, `<ol class="rules">${KILLER_RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ol>`) : ''}
+    ${g.ui.pause ? pauseSheet(g, `<ol class="rules">${rulesOf(g).map(r => `<li>${esc(r)}</li>`).join('')}</ol>`) : ''}
   </div>`;
 }
 
-// ------------------------------------------------------------------ Killer : jeu
-function livesCells(lives) {
-  if (lives < 0) return '';
-  const filled = Math.min(lives, 12);
-  const total = Math.max(filled, 3);
-  let out = '';
-  for (let i = 0; i < total; i++) out += `<i${i < filled ? '' : ' class="e"'}></i>${i === 2 ? '<u></u>' : ''}`;
-  return out;
+// ------------------------------------------------------------------ Killer : jeu (tableau à la craie, 0.38.0)
+// Une ligne par joueur ; toucher la ligne (numéro ou cœurs) = le lanceur a touché ce numéro. Des appuis rapprochés sur la
+// même ligne (moins d'une seconde) font un double ou un triple. L'appui en attente (`kc.pend`) ne vit qu'en mémoire : il
+// est enregistré à la fin du délai, à l'appui sur une autre ligne ou à SUIVANT, par le chemin habituel (g.darts, savePt).
+const KWAIT = 1000;
+// `vshown` : nombre de volées closes de l'état affiché (un SUIVANT appuyé pendant une animation vise la volée qu'on voit) ;
+// `wake` : fin anticipée du maintien d'affichage (SUIVANT appuyé alors que la volée close est encore montrée).
+const kc = { gid: null, epoch: 0, pend: null, timer: null, busy: false, hold: null, finishing: null, queue: [], lastWeapon: {}, vshown: 0, wake: null };
+
+/** Remise à zéro quand on change de partie (l'appui en attente, la file et le maintien d'affichage sont oubliés). */
+function kcReset(gid) {
+  clearTimeout(kc.timer);
+  Object.assign(kc, { gid, epoch: kc.epoch + 1, pend: null, timer: null, busy: false, hold: null, finishing: null, queue: [], vshown: 0 });
+  if (kc.wake) kc.wake();
+  document.querySelectorAll('.kalert').forEach(e => e.remove()); // alerte d'une autre partie ou d'une scène de maquette
+}
+
+/** Attente du maintien d'affichage de la volée close, que SUIVANT peut écourter. */
+function holdSleep(ms) {
+  return new Promise(res => {
+    const done = () => { clearTimeout(t); if (kc.wake === done) kc.wake = null; res(); };
+    const t = setTimeout(done, ms);
+    kc.wake = done;
+  });
+}
+
+/** Sommaire de maquette : un appui en attente figé (barre de temps pleine) sur la ligne `rank`, m fois. */
+export function killerScenePend(rank, m) {
+  kcReset(store.pt.id);
+  kc.pend = { rank, m, t0: Date.now(), still: true };
+}
+/** Sommaire de maquette : l'alerte d'élimination de la ligne `rank`, sans délai de fermeture. */
+export function killerSceneAlert(rank) {
+  kcReset(store.pt.id);
+  const g = store.pt;
+  setTimeout(() => {
+    if (store.pt !== g || !location.hash.startsWith('#/killer')) return;
+    showAlert({ name: playerById(g.config.players[rank]).name, num: ptState().numbers[rank], weapon: 'PISTOLET', animate: false, ms: 600000 });
+    // La scène est figée : l'alerte part dès qu'on change d'écran (elle ne reste jamais sur la page suivante).
+    window.addEventListener('hashchange', () => document.querySelectorAll('.kalert').forEach(e => e.remove()), { once: true });
+  }, 80);
+}
+
+const dartText = d => (d.segment === 0 ? '–' : `${d.multiplier === 3 ? 'T' : d.multiplier === 2 ? 'D' : ''}${d.segment}`);
+const isPlus = e => e.kind === 'gain' || e.kind === 'give';
+
+/** Les trois fléchettes de la volée dans le bandeau : à lancer (encadrée), en saisie (pleine, « ×2 »), lancée (grisée, « D14 −2 »). */
+function volHtml(vol, pend) {
+  const ds = vol.darts;
+  let h = '<span class="kvol" role="group" aria-label="Fléchettes de la volée">';
+  for (let i = 0; i < 3; i++) {
+    const d = ds[i];
+    const now = !d && i === ds.length;
+    let cls = 'kidle', lab = '';
+    if (d) {
+      const e = vol.effects[i];
+      cls = `done${isPlus(e) ? ' g' : ''}`;
+      lab = `${dartText(d)}${e.kind === 'none' ? '' : `<em>${isPlus(e) ? '+' : MINUS}${e.amount}</em>`}`;
+    } else if (now) {
+      cls = pend ? 'now aim' : 'now';
+      lab = pend ? `×${pend.m}` : '';
+    }
+    h += `<span class="kdt ${cls}">${dartSvg}<small>${lab}</small></span>`;
+  }
+  return `${h}</span>`;
+}
+
+/** Cases marquées par l'appui en attente : [{ rank, plus, k, from, to }] d'après `previewKiller` (rien n'est enregistré). */
+function pendMarks(g, s) {
+  const p = kc.pend;
+  if (!p) return [];
+  const dart = makeDart(s.numbers[p.rank], p.m);
+  const e = dart && previewKiller(g.config, g.darts, dart);
+  if (!e || e.kind === 'none') return [];
+  const cur = s.currentPlayer;
+  const mk = (rank, plus) => {
+    const n = Math.max(0, s.lives[rank]);
+    return plus ? { rank, plus, k: e.amount, from: n, to: n + e.amount } : { rank, plus, k: e.amount, from: Math.max(0, n - e.amount), to: Math.max(n, 1) };
+  };
+  if (e.kind === 'gain') return [mk(cur, true)];
+  if (e.kind === 'give') return [mk(e.target, true)];
+  if (e.kind === 'hit') return [mk(e.target, false)];
+  if (e.kind === 'self') return [mk(cur, false)];
+  return [mk(cur, false), mk(e.target, true)]; // règles 1 (parties d'avant la 0.38) : le lanceur perd, l'autre gagne
+}
+
+function killerRow(g, s, i, pl, ctx) {
+  const out = s.out[i];
+  const lives = s.lives[i];
+  const k = !out && s.killer[i];
+  const isCur = !out && i === ctx.cur;
+  const n = Math.max(0, lives);
+  const mark = ctx.marks.find(m => m.rank === i);
+  const total = Math.min(24, Math.max(3, n, mark && mark.plus ? mark.to : 0));
+  const num = s.numbers[i];
+  const label = `Touche sur le ${num} de ${pl.name}`;
+  let cells = '';
+  for (let c = 0; c < total; c++) {
+    const full = c < n;
+    let cls = 'c';
+    if (mark && c >= mark.from && c < mark.to) cls += mark.plus ? ' kmkp' : ' kmk';
+    const inner = heartSvg(full, k);
+    cells += out ? `<span class="${cls}">${heartSvg(false)}</span>`
+      : `<button type="button" class="${cls}" data-act="pt-krow" data-arg="${i}" data-press aria-label="${esc(label)}">${inner}</button>`;
+    if (c === 2) cells += `<span class="sep${k ? ' k' : ''}"></span>`;
+  }
+  let tag = '';
+  if (!out) {
+    if (isCur) tag = k ? `<i class="jtag k">▶ ${gunTag(11)} TIRE</i>` : `<i class="jtag">▶ ${giveTag(12)} ${g.config.rules === 2 ? 'DONNE' : 'VOLE'}</i>`;
+    else if (k) tag = `<i class="ktag">${gunTag(11)}KILLER</i>`;
+    else if (n === 0) tag = '<i class="tag">ENCORE EN JEU</i>';
+  }
+  const cnt = out ? `<span class="outtxt">${skullSvg(22)}ÉLIMINÉ</span>` : `<span class="cnt">${n}<small>${n > 1 ? 'VIES' : 'VIE'}</small></span>`;
+  const pnInner = `<b data-shrink>${num}</b><small>N°</small>`;
+  const pn = out ? `<div class="pn">${pnInner}</div>`
+    : `<button type="button" class="pn" data-act="pt-krow" data-arg="${i}" data-press aria-label="${esc(label)}">${pnInner}</button>`;
+  // Barre de temps : durée totale KWAIT, délai négatif = temps déjà écoulé (un redessin reprend où elle en était).
+  const here = kc.pend && kc.pend.rank === i;
+  const spent = here ? (kc.pend.still ? 0 : Math.max(0, Math.min(KWAIT - 50, Date.now() - kc.pend.t0))) : 0;
+  const bar = here ? `<span data-layer class="ktbar${mark && mark.plus ? ' g' : ''}${kc.pend.still ? ' kfrozen' : ''}" style="--wait:${KWAIT}ms;--ktd:-${Math.round(spent)}ms"><i></i></span>` : '';
+  const pend = ctx.marks.filter(m => m.rank === i).map(m => `<span data-layer class="kpend${m.plus ? ' g' : ''}">${m.plus ? '+' : MINUS}${m.k}</span>`).join('');
+  return `<li class="kline${k ? ' kill' : ''}${out ? ' out' : ''}${isCur ? ' cur' : ''}" data-krow="${i}" style="--pc:${colorOf(pl)}">
+    ${pn}
+    <div class="kbody"><div class="l1">${avatarHtml(pl, 26)}<span class="nm ell">${esc(pl.name)}</span>${tag}<span class="sp"></span>${cnt}</div><div class="lives">${cells}</div></div>
+    <div class="kfx"></div>${bar}${pend}</li>`;
 }
 
 function killerPlay(g, s) {
   const ids = g.config.players;
   const players = ids.map(playerById);
-  const cur = s.currentPlayer;
-  const rows = players.map((pl, i) => {
-    const out = s.out[i];
-    const tag = out ? '<i class="ptag out">ÉLIMINÉ</i>' : s.killer[i] ? '<i class="ptag">KILLER</i>' : '';
-    return `<li class="ptrow${i === cur ? ' on' : ''}${out ? ' out' : ''}" style="--pc:${colorOf(pl)}">
-      <b class="pn">${s.numbers[i]}</b>${avatarHtml(pl, 34)}
-      <div class="pm"><span class="l1"><span class="nm ell">${esc(pl.name)}</span>${tag}</span><span class="klives">${livesCells(s.lives[i])}</span></div>
-      <div class="pv"><b>${s.lives[i] < 0 ? `${MINUS}${-s.lives[i]}` : s.lives[i]}</b><small>${out ? 'SORTI' : s.lives[i] > 1 ? 'VIES' : 'VIE'}</small></div></li>`;
-  }).join('');
-  const effect = killerEffectText(g, s);
-  const info = effect || (g.darts.length === s.drawLog.length ? `NUMÉROS TIRÉS · ${caps(nameOf(g, cur))} COMMENCE` : '');
-  const keys = players.map((pl, i) => {
-    const out = s.out[i];
-    return `<button type="button" class="ptk pl${i === cur ? ' me' : ''}" data-act="pt-hit" data-arg="${s.numbers[i]}" ${out ? 'disabled' : ''}><i class="sw" style="background:${colorOf(pl)}"></i><small class="ell">${esc(pl.name)}</small><b>${s.numbers[i]}</b></button>`;
-  }).join('');
-  const cols = ids.length + 2 <= 6 ? 3 : 4;
-  const filler = '<span class="ptk" aria-hidden="true"></span>'.repeat((cols - ((ids.length + 2) % cols)) % cols);
-  return `<div class="game ptgame ptplay">
-    ${head(`KILLER · TOUR ${s.round}`, `À <b class="nm">${esc(players[cur].name)}</b>`, g)}
-    <div class="ptmain"><ul class="ptrows" style="--n:${ids.length}">${rows}</ul></div>
-    <div class="ptside"><div class="ptinfo${info ? '' : ' empty'}" role="status">${esc(info)}</div>
-    ${visitRow(g, s.visit.darts)}
-    <div class="ptpad kill${g.ui.mult > 1 ? ` armed m${g.ui.mult}` : ''}" style="--c:${cols}">${keys}
-      <button type="button" class="ptk" data-act="pt-hit" data-arg="B"><span>BULL</span></button>
-      <button type="button" class="ptk" data-act="pt-hit" data-arg="0"><span>AUTRE · RATÉ</span></button>${filler}</div>
-    ${multRow(g)}</div>
-    ${g.ui.pause ? pauseSheet(g, `<ol class="rules">${KILLER_RULES.map(r => `<li>${esc(r)}</li>`).join('')}</ol>`) : ''}
+  const hold = kc.hold && kc.hold.gid === g.id ? kc.hold : null;
+  const cur = hold ? hold.player : s.currentPlayer;
+  const vol = hold || s.visit;
+  const ctx = { cur, marks: pendMarks(g, s) };
+  const rows = players.map((pl, i) => killerRow(g, s, i, pl, ctx)).join('');
+  const n = ids.length;
+  const dense = n >= 8 ? ' d8' : n >= 6 ? ' d6' : '';
+  const canUndo = !!(g.darts.length || kc.pend);
+  return `<div class="game kgame ptplay" data-kgame>
+    <header class="kband inv" data-layer><span class="cn ell">${esc(players[cur].name)}</span>${volHtml(vol, kc.pend)}${soireeGlass()}
+      <button type="button" class="act" data-act="pt-pause" aria-label="Pause">${ico('pause')}</button></header>
+    <ul class="klines${dense}${n >= 5 ? ' two' : ''}" style="--n:${n}">${rows}</ul>
+    <div class="kfoot" data-layer>
+      <button type="button" class="undo" data-act="pt-kundo" data-press ${canUndo ? '' : 'disabled'}>ANNULER</button>
+      <button type="button" class="nx${vol.darts.length >= 3 ? ' go' : ''}" data-act="pt-knext" data-press>SUIVANT</button>
+    </div>
+    ${g.ui.pause ? pauseSheet(g, `<ol class="rules">${rulesOf(g).map(r => `<li>${esc(r)}</li>`).join('')}</ol>`) : ''}
   </div>`;
 }
 
 export function killerScreen() {
   const g = store.pt;
   if (!g || g.config.game !== 'killer') { go('#/', { replace: true }); return ''; }
+  if (kc.gid !== g.id) kcReset(g.id);
   const s = ptState();
-  if (s.status === 'finished') { go('#/killer/fin', { replace: true }); return ''; }
+  if (s.status === 'finished' && kc.finishing !== g.id) { go('#/killer/fin', { replace: true }); return ''; }
   return s.phase === 'draw' ? killerDraw(g, s) : killerPlay(g, s);
+}
+
+// ------------------------------------------------------------------ Killer : saisie (appuis, SUIVANT, ANNULER)
+/** Partie de Killer en cours, en phase de jeu, ou null. */
+function kGame() {
+  const g = store.pt;
+  if (!g || g.config.game !== 'killer' || g.ui.pause || kc.gid !== g.id) return null;
+  const s = ptState();
+  return s.phase === 'play' && s.status === 'playing' ? g : null;
+}
+
+/** Appui sur la ligne `rank` : il rejoint l'appui en attente de cette ligne (double, triple) ou en commence un. */
+function kTap(rank) {
+  const g = kGame();
+  if (!g) return;
+  const s = ptState();
+  if (!(rank >= 0 && rank < s.out.length) || s.out[rank]) return;
+  if (kc.busy) { if (kc.queue.length < 8) kc.queue.push({ t: 'tap', rank }); return; }
+  // Autre ligne, ou 4e appui sur la même : l'appui en attente est enregistré, puis celui-ci en commence un nouveau.
+  if (kc.pend && (kc.pend.rank !== rank || kc.pend.m >= 3)) { kc.queue.unshift({ t: 'tap', rank }); kCommit(); return; }
+  if (kc.pend) kc.pend.m++; else kc.pend = { rank, m: 1, t0: 0 };
+  kc.pend.t0 = Date.now();
+  clearTimeout(kc.timer);
+  kc.timer = setTimeout(kCommit, KWAIT);
+  sound('kc-tap');
+  buzz(12);
+  refresh();
+}
+
+/** Rejoue ce qui a été tapé pendant une animation. */
+function kDrain() {
+  while (!kc.busy && kc.queue.length) {
+    const q = kc.queue.shift();
+    if (q.t === 'tap') kTap(q.rank);
+    else if (q.t === 'undo') kUndo();
+    else kFill(q.vlen);
+  }
+}
+
+/** Après une fléchette qui ferme la volée : on laisse voir les trois fléchettes lancées un instant (animations seulement). */
+function kHold(g, before, anim) {
+  const s = ptState();
+  if (s.visits.length <= before) return false;
+  const closed = s.visits[s.visits.length - 1];
+  if (anim || s.status === 'finished') kc.hold = { gid: g.id, player: closed.player, darts: closed.darts, effects: closed.effects };
+  return true;
+}
+
+/**
+ * Enregistre l'appui en attente : animation de l'effet puis nouvel état ; fin de partie après l'alerte d'élimination.
+ * `quiet` (ouverture de la pause) ou écran quitté / pause ouverte pendant l'attente : enregistré tout de suite, sans animation.
+ */
+async function kCommit({ quiet = false } = {}) {
+  clearTimeout(kc.timer);
+  kc.timer = null;
+  const p = kc.pend;
+  if (!p) return;
+  kc.pend = null;
+  const g = store.pt;
+  if (!g || g.id !== kc.gid || g.config.game !== 'killer') { kDrain(); return; }
+  quiet = quiet || !location.hash.startsWith('#/killer') || !!g.ui.pause;
+  const epoch = kc.epoch;
+  kc.busy = true;
+  try {
+    const anim = !quiet && !!animationsOn();
+    const s0 = ptState();
+    if (s0.phase !== 'play' || s0.status !== 'playing') return;
+    const dart = makeDart(s0.numbers[p.rank], p.m);
+    const e = dart && previewKiller(g.config, g.darts, dart);
+    if (!e) return;
+    const shooter = s0.currentPlayer;
+    kc.vshown = s0.visits.length;
+    refresh(); // l'état d'avant, sans marques ni barre de temps
+    g.darts = [...g.darts, dart];
+    savePt();
+    log('saisie', `Killer : fléchette ${g.darts.length} ${formatDart(dart)}`);
+    const s1 = ptState();
+    const finished = s1.status === 'finished';
+    if (finished) kc.finishing = g.id;
+    // Perte : une arme tire dans les cœurs (celui qui perd : la cible touchée, ou le lanceur sur son propre numéro).
+    let weapon = null;
+    if (!quiet && (e.kind === 'hit' || e.kind === 'self' || e.kind === 'steal')) {
+      const victim = e.kind === 'hit' ? e.target : shooter;
+      weapon = pickWeapon(e.amount, kc.lastWeapon);
+      await shotFx(victim, { n: s0.lives[victim], k: e.amount, red: s0.killer[victim], w: weapon, animate: anim });
+      if (epoch !== kc.epoch) return;
+    }
+    const closes = kHold(g, s0.visits.length, anim);
+    refresh(); // l'état d'après
+    const gain = e.kind === 'gain' ? shooter : e.kind === 'give' || e.kind === 'steal' ? e.target : null;
+    if (!quiet && gain !== null) gainFx(gain, { before: s0.lives[gain], k: e.amount, becameKiller: !s0.killer[gain] && s1.killer[gain], animate: anim });
+    if (!quiet) {
+      for (const q of e.eliminated) {
+        const row = document.querySelector(`[data-krow="${q}"]`);
+        if (row) row.classList.add('justout');
+        outFx();
+        await showAlert({ name: playerById(g.config.players[q]).name, num: s1.numbers[q], weapon: weapon && weapon.n, animate: anim });
+        if (epoch !== kc.epoch) return;
+      }
+    }
+    if (finished) {
+      if (!quiet) { sound('finish'); say(`Partie, ${nameOf(g, s1.winner)} !`); }
+      kc.hold = null;
+      kc.finishing = null;
+      // L'écran de fin seulement si on est encore sur le jeu (pas parti ailleurs pendant l'animation).
+      if (location.hash === '#/killer') go('#/killer/fin');
+      return;
+    }
+    if (closes && anim) { await holdSleep(e.kind === 'none' || !gain ? 700 : 900); if (epoch !== kc.epoch) return; }
+    if (kc.hold) { kc.hold = null; refresh(); }
+  } finally {
+    if (epoch === kc.epoch) { kc.busy = false; kc.hold = null; kDrain(); }
+  }
+}
+
+/** Les fléchettes restantes de la volée sont ratées (SUIVANT) ; `vlen` : nombre de volées closes de la volée visée. */
+async function kFill(vlen) {
+  const g = kGame();
+  if (!g) return;
+  if (kc.pend) { kc.queue.unshift({ t: 'fill', vlen }); kCommit(); return; }
+  const s0 = ptState();
+  if (s0.visits.length > vlen) return; // la main est déjà passée (3e fléchette, ou autre) : jamais de ratés pour un autre joueur
+  const epoch = kc.epoch;
+  kc.busy = true;
+  kc.vshown = s0.visits.length;
+  try {
+    const anim = !!animationsOn();
+    let s = s0;
+    do {
+      g.darts = [...g.darts, makeDart(0, 1)];
+      s = ptState();
+    } while (s.status === 'playing' && s.visits.length === s0.visits.length);
+    savePt();
+    log('saisie', `Killer : SUIVANT, fléchettes ${g.darts.length} ratées`);
+    sound('miss');
+    buzz(BUZZ.dart);
+    kHold(g, s0.visits.length, anim);
+    refresh();
+    if (anim) { await holdSleep(700); if (epoch !== kc.epoch) return; }
+  } finally {
+    if (epoch === kc.epoch) { kc.busy = false; kc.hold = null; refresh(); kDrain(); }
+  }
+}
+
+/**
+ * SUIVANT : ne vaut que pour la volée en cours au moment de l'appui. Si la volée close est encore montrée (maintien après
+ * la 3e fléchette), il ne fait que terminer l'affichage ; pendant une animation, il vise la volée qu'on voit (sans effet
+ * si la main passe pendant l'animation).
+ */
+function kNext() {
+  const g = kGame();
+  if (!g) return;
+  const s = ptState();
+  if (kc.hold) { if (kc.wake) kc.wake(); return; }
+  if (kc.pend) { kc.queue.unshift({ t: 'fill', vlen: s.visits.length }); kCommit(); return; }
+  kc.queue.push({ t: 'fill', vlen: kc.busy ? kc.vshown : s.visits.length });
+  kDrain();
+}
+
+/** ANNULER : l'appui en attente, sinon la dernière fléchette (ou tout un SUIVANT de ratés) ; mis en file pendant une animation. */
+function kUndo() {
+  const g = store.pt;
+  if (!g || g.config.game !== 'killer') return;
+  if (kc.busy) { if (kc.queue.length < 8) kc.queue.push({ t: 'undo' }); return; }
+  if (kc.pend) { kc.pend = null; clearTimeout(kc.timer); kc.timer = null; refresh(); return; }
+  if (!g.darts.length) return;
+  g.darts = undoKillerDarts(g.config, g.darts);
+  g.ui.mult = 1;
+  savePt();
+  buzz(BUZZ.undo);
+  sound('undo');
+  refresh();
 }
 
 // ------------------------------------------------------------------ jeu de cible
@@ -425,20 +685,13 @@ function hit(arg) {
   g.darts = [...g.darts, dart];
   g.ui.mult = 1;
   savePt();
-  log('saisie', `${g.config.game === 'killer' ? 'Killer' : cibleName(g.config.exercise)} : fléchette ${g.darts.length} ${formatDart(dart)}`);
+  log('saisie', `${g.config.game === 'killer' ? 'Killer (tirage)' : cibleName(g.config.exercise)} : fléchette ${g.darts.length} ${formatDart(dart)}`);
   const after = ptState();
   buzz(BUZZ.dart);
   sound(dartSound(dart));
-  const killer = g.config.game === 'killer';
-  if (killer && after.phase === 'play') {
-    const list = after.visit.darts.length ? after.visit : after.visits[after.visits.length - 1];
-    const e = list && list.effects[list.darts.length - 1];
-    if (e && e.eliminated.length) { buzz(BUZZ.bust); sound('bust'); }
-  }
   if (after.status === 'finished') {
     sound('finish');
-    if (killer) say(`Partie, ${nameOf(g, after.winner)} !`);
-    else if (after.winner !== null) say(`Partie, ${nameOf(g, after.winner)} !`);
+    if (after.winner !== null) say(`Partie, ${nameOf(g, after.winner)} !`);
     go(`#/${g.config.game}/fin`);
     return true;
   }
@@ -460,7 +713,19 @@ export const actions = {
   'pt-hit'(arg) { hit(String(arg)); },
   'pt-mult'(arg) { const g = store.pt; if (!g) return; const m = Number(arg); g.ui.mult = g.ui.mult === m ? 1 : m; refresh(); },
   'pt-undo'() { undoPt(); refresh(); },
-  'pt-pause'() { if (store.pt) { store.pt.ui.pause = true; store.pt.ui.confirm = false; refresh(); } },
+  'pt-krow'(arg) { kTap(Number(arg)); },
+  'pt-knext'() { kNext(); },
+  'pt-kundo'() { kUndo(); },
+  async 'pt-pause'() {
+    const g = store.pt;
+    if (!g) return;
+    // Killer : l'appui en attente est enregistré tout de suite, jamais jeté par l'ouverture de la pause (ni par le retour).
+    if (g.config.game === 'killer' && kc.pend && kc.gid === g.id) {
+      await kCommit({ quiet: true });
+      if (store.pt !== g || location.hash !== '#/killer') return;
+    }
+    g.ui.pause = true; g.ui.confirm = false; refresh();
+  },
   'pt-resume'() { if (store.pt) { store.pt.ui.pause = false; store.pt.ui.confirm = false; refresh(); } },
   'pt-abandon'() { store.pt.ui.confirm = 'abandon'; refresh(); },
   'pt-delete'() { store.pt.ui.confirm = 'delete'; refresh(); },

@@ -7,6 +7,9 @@ du Killer (une ligne par joueur, pavé réduit aux numéros en jeu).
 
 ## Le Killer (règles maison de Guillaume, confirmées le 10/12)
 
+**Depuis la 0.38.0** : règles 2 et écran « tableau à la craie », voir docs/killer-craie.md. Ce qui suit décrit les
+règles 1, toujours appliquées aux parties sans `config.rules`.
+
 Moteur : `src/engine/killer.js`, JS pur. État recalculé depuis `config` + liste des fléchettes, comme x01.js et
 cricket.js. Configuration : `{ game: 'killer', players: [ids] (2 à 8) }`.
 

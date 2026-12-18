@@ -198,6 +198,15 @@ export const SOUNDS = Object.freeze({
   record: (ac, t) => { [659, 784, 988, 1319].forEach((f, i) => tone(ac, 'square', f, t + i * 0.08, i === 3 ? 0.45 : 0.08, 0.09)); ping(ac, 2637, t + 0.4, 0.08); },
   badge: (ac, t) => [784, 988, 1175].forEach((f, i) => tone(ac, 'triangle', f, t + i * 0.08, i === 2 ? 0.3 : 0.08, 0.18)),
   'badge-gold': (ac, t) => { [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(ac, 'triangle', f, t + i * 0.08, i === 5 ? 0.6 : 0.09, 0.2)); [2093, 2637].forEach((f, i) => ping(ac, f, t + 0.5 + i * 0.1, 0.07)); },
+  // 0.38.0 : Killer « tableau à la craie » (src/ui/killerfx.js) : appui, armes, gain de vies, élimination.
+  'kc-tap': (ac, t) => tone(ac, 'square', [1200, 900], t, 0.04, 0.05),
+  'kc-pistolet': (ac, t) => { noise(ac, t, 0.25, 0.8, 'lowpass', [5000, 200], 1); tone(ac, 'sine', [180, 60], t, 0.15, 0.3); },
+  'kc-fusil': (ac, t) => noise(ac, t, 0.5, 0.9, 'lowpass', [2600, 90], 1),
+  'kc-pompe': (ac, t) => { noise(ac, t, 0.5, 0.9, 'lowpass', [2600, 90], 1); tone(ac, 'square', [900, 600], t + 0.55, 0.05, 0.08); tone(ac, 'square', [700, 500], t + 0.68, 0.05, 0.08); },
+  'kc-rafale': (ac, t) => { for (let i = 0; i < 10; i++) noise(ac, t + i * 0.07, 0.12, 0.55, 'lowpass', [4000, 300], 1); },
+  'kc-bazooka': (ac, t) => { noise(ac, t, 0.45, 0.25, 'lowpass', [900, 3000], 1); noise(ac, t + 0.42, 0.9, 0.9, 'lowpass', [2200, 80], 1); tone(ac, 'sine', [120, 35], t + 0.42, 0.8, 0.6); },
+  'kc-gain': (ac, t, o) => { for (let i = 0; i < Math.max(1, Math.min(3, (o && o.step) || 1)); i++) tone(ac, 'square', [660, 990], t + i * 0.12, 0.1, 0.08); },
+  'kc-out': (ac, t) => tone(ac, 'sawtooth', [300, 70], t, 0.9, 0.1),
   'defi-in': (ac, t) => [0, 0.18, 0.36].forEach(d => { tone(ac, 'square', 988, t + d, 0.07, 0.1); tone(ac, 'square', 1480, t + d + 0.08, 0.07, 0.1); }),
   'defi-ok': (ac, t) => [784, 1047, 1568].forEach((f, i) => tone(ac, 'triangle', f, t + i * 0.07, i === 2 ? 0.3 : 0.08, 0.2)),
   'defi-ko': (ac, t) => [[392, 370], [349, 262]].forEach(([a, b], i) => tone(ac, 'triangle', [a, b], t + i * 0.2, i === 1 ? 0.4 : 0.18, 0.16)),
@@ -207,7 +216,7 @@ export const SOUNDS = Object.freeze({
 // important coupe les moins importants pendant qu'il joue : record > badge > défi > fléchette ; pas de chevauchement).
 export const SOUND_FAMILIES = Object.freeze({
   touches: { label: 'Touches', sounds: ['undo', 'validate'] },
-  verdicts: { label: 'Fléchettes (réussie, neutre, ratée)', sounds: ['v-hit', 'v-rich', 'v-neutral', 'v-miss', 'v-off', 'visit-good', 'single', 'double', 'triple', 'miss'] },
+  verdicts: { label: 'Fléchettes (réussie, neutre, ratée)', sounds: ['v-hit', 'v-rich', 'v-neutral', 'v-miss', 'v-off', 'visit-good', 'single', 'double', 'triple', 'miss', 'kc-tap', 'kc-pistolet', 'kc-fusil', 'kc-pompe', 'kc-rafale', 'kc-bazooka', 'kc-gain', 'kc-out'] },
   evenements: { label: 'Défis, badges, records', sounds: ['defi-in', 'defi-ok', 'defi-ko', 'badge', 'badge-gold', 'record'] },
   fins: { label: 'Fin de partie ou d\'exercice', sounds: ['finish', 'end-win', 'end-ok', 'end-meh', 'max'] },
 });

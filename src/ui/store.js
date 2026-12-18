@@ -1585,7 +1585,7 @@ function startParty(config, setup, extra) {
 export function startKiller(setup) {
   archiveOthers('pt'); // le classement de la soirée doit compter la partie qu'on vient de ranger
   const players = setup.shuffle ? orderFor(setup.players) : [...setup.players];
-  return startParty({ game: 'killer', players }, setup, { game: 'killer' });
+  return startParty({ game: 'killer', players, rules: 2 }, setup, { game: 'killer' });
 }
 
 /** Démarre un jeu de cible ({ players, exercise, shuffle }) ; la graine du jeu (roulette) est l'identifiant de la partie. */

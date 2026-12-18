@@ -45,6 +45,7 @@ import { presetVoice } from '../voiceinput.js';
 import { presetAutoscore } from '../autoscore.js';
 import { presetOnline } from '../online.js';
 import { presetAccount } from './account.js';
+import { killerScenePend, killerSceneAlert } from './party.js'; // 0.38.0
 import { presetFriends } from './friends.js';
 import { presetProfile } from './profile.js';
 import { pres } from '../presence.js';
@@ -128,7 +129,8 @@ function setPt(game, players, notation, { exercise = 'serpent', ui = {} } = {}) 
 }
 const K4 = 'S17 S3 S11 S9  S17 S17 S17  S3 S3 D3  S11 T11 S11  S9 S9 S9  T11 S3 S9  T17 S17';
 const K8 = 'S20 S19 S18 S17 S16 S15 S14 S13  S20 S20 S20  D19 S19 0  T18 0 0  S17 S17 S17  S16 D16 0  0 0 0  S14 S14 D14  T13 0 0  T19 S18';
-const KFIN = 'S17 S3 S11  S17 S17 S17  D3 D3 0  S11 0 0  T3 T3 0  S11 T17';
+// Règles 2 : trois numéros (17, 3, 11), chacun devient killer, le 3 est éliminé, puis le 11 : le 1er joueur gagne.
+const KFIN = 'S17 S3 S11  T17 0 0  T3 0 0  T11 0 0  T3 T11 S3  T11 0 0  T11 S11';
 const SERP = 'S20 S1 S18  S20 S5 S1  0 S20 S1  S4 S13 S6  S18 S4 0  S18 S18 S4  S10 S15';
 const GOLF = 'S1 D2 T3  0 0 S1  D1 0 0  S4 0 T5';
 const SERP_FIN = (() => {
@@ -141,7 +143,7 @@ const SERP_FIN = (() => {
 function mockPtGames() {
   const now = Date.now();
   return [
-    { id: 'k1', startedAt: now - 3 * 3600e3, endedAt: now - 3 * 3600e3 + 900e3, config: { game: 'killer', players: ['p1', 'p2', 'p3'] }, darts: ds(KFIN), validated: ds(KFIN).length, abandoned: false },
+    { id: 'k1', startedAt: now - 3 * 3600e3, endedAt: now - 3 * 3600e3 + 900e3, config: { game: 'killer', players: ['p1', 'p2', 'p3'], rules: 2 }, darts: ds(KFIN), validated: ds(KFIN).length, abandoned: false },
     { id: 'k2', startedAt: now - 5 * 3600e3, endedAt: now - 5 * 3600e3 + 900e3, config: { game: 'cible', exercise: 'serpent', players: ['p1', 'p2'], seed: 'k2' }, darts: ds(SERP_FIN), validated: ds(SERP_FIN).length, abandoned: false },
   ];
 }
@@ -224,7 +226,7 @@ function mockSoireeTous() {
   const cd = simulateCricket(cc, [0.5, 0.4, 0.45], 41);
   store.ckGames = [...store.ckGames, { id: 'c-s1', startedAt: t0 + 40 * 60e3, endedAt: t0 + 62 * 60e3, config: cc, darts: cd, validated: cd.length, abandoned: false, soiree: 's1' }];
   store.ptGames = [
-    { id: 'k-s1', startedAt: t0 + 70 * 60e3, endedAt: t0 + 85 * 60e3, config: { game: 'killer', players: [crew[0], crew[1], crew[2] || 'p3'] }, darts: ds(KFIN), validated: ds(KFIN).length, abandoned: false, soiree: 's1' },
+    { id: 'k-s1', startedAt: t0 + 70 * 60e3, endedAt: t0 + 85 * 60e3, config: { game: 'killer', players: [crew[0], crew[1], crew[2] || 'p3'], rules: 2 }, darts: ds(KFIN), validated: ds(KFIN).length, abandoned: false, soiree: 's1' },
     { id: 'e-s1', startedAt: t0 + 95 * 60e3, endedAt: t0 + 110 * 60e3, config: { game: 'cible', exercise: 'serpent', players: [crew[0], crew[1]], seed: 'e-s1' }, darts: ds(SERP_FIN), validated: ds(SERP_FIN).length, abandoned: false, soiree: 's1' },
   ];
   rebuildMockSoirees();
@@ -522,6 +524,10 @@ export const SCENES = {
   'killer-tirage-relance': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], 'S17 S3 S11 S17'),
   'killer-jeu': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4),
   'killer-jeu-8': () => setPt('killer', ['p1', 'p2', 'p3', 'p4', 'p5', 'p7', 'p8', 'p10'], K8),
+  // 0.38.0 : appui en attente (double sur la ligne de GILLES : barre de temps figée, cœurs marqués) et alerte d'élimination.
+  'killer-saisie': () => { const h = setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4); killerScenePend(3, 2); return h; },
+  'killer-saisie-8': () => { const h = setPt('killer', ['p1', 'p2', 'p3', 'p4', 'p5', 'p7', 'p8', 'p10'], K8); killerScenePend(3, 3); return h; },
+  'killer-elimine': () => { const h = setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4); killerSceneAlert(0); return h; },
   'killer-pause': () => setPt('killer', ['p1', 'p2', 'p3', 'p4'], K4, { ui: { pause: true } }),
   'killer-fin': () => { setPt('killer', ['p1', 'p2', 'p3'], KFIN); return '#/killer/fin'; },
   'killer-detail': () => { store.ptGames = mockPtGames(); return '#/partie-jeu/k1'; },
@@ -1098,6 +1104,9 @@ export function sommaire() {
       ${L('killer-tirage-relance', '★ Killer : tirage, relance')}
       ${L('killer-jeu', '★ Killer : le jeu', '4 joueurs')}
       ${L('killer-jeu-8', '★ Killer : le jeu à 8')}
+      ${L('killer-saisie', '★ Killer : appui en attente (double)', '0.38.0')}
+      ${L('killer-saisie-8', '★ Killer : appui en attente, 8 joueurs')}
+      ${L('killer-elimine', '★ Killer : alerte d\'élimination')}
       ${L('killer-pause', '★ Killer : pause')}
       ${L('killer-fin', '★ Killer : fin de partie')}
       ${L('killer-detail', '★ Killer : détail d\'une partie', 'historique')}

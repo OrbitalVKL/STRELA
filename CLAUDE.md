@@ -1,6 +1,6 @@
 # Strela — règles du projet
 
-Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0, palmarès des loosers et forme selon les verres depuis la 0.36.0, comptage automatique Autodarts depuis la 0.37.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
+Appli Android de fléchettes (X01, Cricket depuis la 0.10.0, entraînement solo depuis la 0.12.0, niveau intermédiaire depuis la 0.13.0, X01 et Cricket en solo à l'entraînement depuis la 0.14.0, saisie à la voix depuis la 0.18.0, partie en ligne depuis la 0.19.0, compte en ligne et amis depuis la 0.21.0, deux espaces Parties / Entraînement depuis la 0.26.0, armurerie pièce par pièce depuis la 0.30.0, Killer et jeux de cible à plusieurs depuis la 0.34.0, bilan de soirée tous jeux, verres de la soirée et ordre de passage selon le classement depuis la 0.35.0, palmarès des loosers et forme selon les verres depuis la 0.36.0, comptage automatique Autodarts depuis la 0.37.0, Killer en tableau à la craie depuis la 0.38.0) pour Guillaume. Dépôt `OrbitalVKL/STRELA` (public, branche `main`).
 Cahier des charges : [docs/cahier-des-charges.md](docs/cahier-des-charges.md).
 
 ## Méthode de travail
@@ -269,6 +269,17 @@ la session n'a pas d'accès à l'API Pages. Après activation : Actions → page
 | 9.6 | docs/lot-9-6.md, docs/lot-9-6-avancement.md : 0.24.1 = A, séances des amis — **fait** ; 0.25.0 = B stats contextuelles + C sons contextuels — **fait** |
 | 0.26.0 | Partie et séance comptées et envoyées dès la dernière fléchette ; refonte des infos (proposition A « deux espaces », accueil épuré, stats en tuiles, fiche, records, séances, stat → volée) — **fait** |
 | 11 | Recette |
+
+## État (version 0.38.0 : Killer en tableau à la craie)
+
+- **0.38.0** (18/12) : demande de Guillaume, validée sur maquette fonctionnelle (artefact, /mnt/project-files/killer-craie/). Spécification : docs/killer-craie.md.
+  Règles 2 (`config.rules: 2`, engine/killer.js : effet `give`, `previewKiller`, `undoKillerDarts`) : sous 3 vies on ne peut que donner. Écran de jeu
+  refait (party.js › killerPlay, src/ui/killerfx.js : armes, cœurs, alerte ; sons `kc-*` de feedback.js) : toucher une ligne = touche sur ce numéro,
+  appuis à moins d'1 s groupés, SUIVANT = ratés, ANNULER = dernier geste. Pavé et SIMPLE / DOUBLE / TRIPLE du Killer supprimés. Aucune migration ;
+  une partie sans `rules` garde ses règles 1. Tests : killer-craie, killer-parcours. Classes CSS du Killer préfixées `k…` (`kline`, `kdt`…) : `.krow`,
+  `.rest`, `.mk` sont déjà prises.
+- Choix faits sans Guillaume (à lui dire) : un appui en attente est enregistré si on ouvre la pause ou quitte l'écran ; partie en règles 1 : « VOLE » et ses règles en pause ; tirage, écran de
+  fin et détail inchangés ; un téléphone ≤ 0.37 lit une partie règles 2 avec les anciennes règles.
 
 ## État (boîtier de comptage, après la 0.37.0)
 
