@@ -2,6 +2,13 @@
 // la plus ancienne. Dates : publication de l'APK (releases apk-vX.Y.Z) ; avant l'APK, la version web seulement.
 // À compléter à chaque lot (une entrée par version de package.json).
 export const CHANGELOG = Object.freeze([
+  { v: '0.38.0', date: '2026-12-18', title: 'Le Killer en tableau à la craie', items: [
+    'Nouvel écran de jeu du Killer : une ligne par joueur avec son numéro et ses cœurs. Tu touches la ligne du joueur dont le numéro a été touché, c\'est tout. Deux ou trois appuis rapprochés sur la même ligne = double ou triple.',
+    'Nouvelle règle : sous 3 vies, on ne peut que DONNER des vies (à soi ou à celui qu\'on touche), on ne perd rien. Seul un killer (3 vies ou plus) en retire. Plus personne n\'est éliminé au début de la partie.',
+    'En haut : le nom de celui qui lance et ses 3 fléchettes. Son numéro est en blanc sur rouge. La zone des cœurs d\'un killer est cernée de rouge qui pulse. En bas : ANNULER et SUIVANT (fléchettes ratées).',
+    'Une arme tire dans les cœurs quand on perd des vies (revolver, fusil à pompe, bazooka… selon le nombre), un cœur jaillit quand on en gagne. Un joueur éliminé est barré avec une tête de mort.',
+    'Une partie de Killer commencée avant la mise à jour continue avec ses anciennes règles.',
+  ] },
   { v: '0.37.0', date: '2026-12-11', title: 'Comptage automatique avec les caméras Autodarts', items: [
     'Nouvelle touche AUTO (appareil photo) dans la saisie : les fléchettes vues par les caméras Autodarts se remplissent toutes seules. Tu valides avec VALIDER, tu corriges avec ANNULER, comme à la main.',
     'Le point où la fléchette est plantée est gardé comme si tu l\'avais touché sur la cible. Ce que tu corriges sert à voir si les caméras sont justes.',
