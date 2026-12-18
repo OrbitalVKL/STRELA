@@ -1,7 +1,9 @@
 // Strela — règles du Killer (0.34.0, docs/killer-et-cible.md). JS pur, sans dépendance ni affichage : l'état se
 // recalcule toujours depuis la configuration et la liste des fléchettes (rien d'autre n'est enregistré).
 //
-// Configuration : { game: 'killer', players: [identifiants] (2 à 8) }
+// Configuration : { game: 'killer', players: [identifiants] (2 à 8), rules?: 2 }
+// Règles 2 (0.38.0, docs/killer-craie.md) : un non-killer qui touche le numéro d'un autre lui DONNE m vies sans rien
+// perdre (effet 'give') ; sans `rules` (parties ≤ 0.37), règles 1 : il perd m et l'autre gagne m (effet 'steal').
 // Phase de tirage : une fléchette par essai, dans l'ordre de passage ; un secteur 1 à 20 libre devient le numéro du
 // joueur (le multiplicateur ne compte pas), sinon (déjà pris, bull, à côté) le même joueur relance.
 // Phase de jeu : vies de 0, sans plafond. Killer = 3 vies ou plus (réévalué après chaque fléchette).
@@ -28,7 +30,10 @@ export function normalizeKiller(config) {
   if (config.game !== 'killer') throw new KillerError('GAME', 'pas un killer');
   if (!Array.isArray(players) || players.length < 2 || players.length > MAX_KILLER_PLAYERS) throw new KillerError('PLAYERS', 'joueurs');
   if (new Set(players).size !== players.length) throw new KillerError('PLAYERS', 'joueur en double');
-  return Object.freeze({ game: 'killer', players: Object.freeze([...players]) });
+  if (config.rules !== undefined && config.rules !== 1 && config.rules !== 2) throw new KillerError('RULES', 'règles inconnues');
+  const out = { game: 'killer', players: Object.freeze([...players]) };
+  if (config.rules === 2) out.rules = 2;
+  return Object.freeze(out);
 }
 
 /**
@@ -41,8 +46,8 @@ export function normalizeKiller(config) {
  *     rotation repasse par un rang inférieur ou égal, c.-à-d. le premier joueur encore en jeu)
  *   visit : volée en cours { player, darts[], effects[] } (vide entre deux volées) ; visits[] : volées closes
  *     { round, player, darts[], effects[] }
- *   effet d'une fléchette : { kind: 'gain' | 'self' | 'hit' | 'steal' | 'none', target (autre joueur touché, ou null),
- *     amount (vies en jeu, 0 si none), delta (variation signée des vies de target : hit −m, steal +m, sinon 0),
+ *   effet d'une fléchette : { kind: 'gain' | 'self' | 'hit' | 'steal' | 'give' | 'none', target (autre joueur touché, ou null),
+ *     amount (vies en jeu, 0 si none), delta (variation signée des vies de target : hit −m, steal / give +m, sinon 0),
  *     selfDelta (variation signée des vies du lanceur : gain +m, self −m, steal −m, sinon 0), eliminated: [rangs] }
  *   lastEvent : 'none' | 'draw' | 'dart' | 'visit_end' | 'match_won' ; dartCount
  *   stats[] : { taken, selfLost, gained, outRound (ou null), outBy (rang, lui-même possible, ou null), killerVisits }
@@ -118,6 +123,9 @@ export function computeKiller(config, darts = []) {
       } else if (isKillerNow) {
         eff.kind = 'hit'; eff.target = owner; eff.delta = -m;
         lives[owner] -= m; stats[p].taken += m;
+      } else if (cfg.rules === 2) {
+        eff.kind = 'give'; eff.target = owner; eff.delta = m;
+        lives[owner] += m; stats[owner].gained += m;
       } else {
         eff.kind = 'steal'; eff.target = owner; eff.delta = m; eff.selfDelta = -m;
         lives[p] -= m; lives[owner] += m; stats[p].selfLost += m; stats[owner].gained += m;
@@ -185,4 +193,33 @@ export function computeKiller(config, darts = []) {
 /** Classement : [{ player (rang dans config.players), place }] (une place par joueur, dans l'ordre de `order`). */
 export function killerRanking(state) {
   return state.order.map((player, i) => ({ player, place: i + 1 }));
+}
+
+/**
+ * Effet qu'aurait la fléchette `dart` jouée maintenant (aperçu de la saisie, sans rien enregistrer) :
+ * { kind, target, amount, delta, selfDelta, eliminated } comme dans `visits`, ou null hors phase de jeu.
+ */
+export function previewKiller(config, darts, dart) {
+  const s = computeKiller(config, darts);
+  if (s.phase !== 'play') return null;
+  const after = computeKiller(config, [...darts, dart]);
+  const list = after.visit.darts.length ? after.visit : after.visits[after.visits.length - 1];
+  return list.effects[list.darts.length - 1];
+}
+
+/**
+ * Fléchettes après ANNULER (écran à la craie, docs/killer-craie.md) : retire la dernière ; si c'est un raté (posé par
+ * SUIVANT), retire aussi les ratés qui la précèdent dans la même volée.
+ */
+export function undoKillerDarts(config, darts) {
+  if (!darts.length) return darts;
+  const s = computeKiller(config, darts);
+  if (s.phase === 'draw' || darts[darts.length - 1].segment !== MISS) return darts.slice(0, -1);
+  const drawn = s.drawLog.length;
+  let k = darts.length - 1;
+  // début de la volée de la dernière fléchette
+  const list = s.visit.darts.length ? s.visit : s.visits[s.visits.length - 1];
+  const start = darts.length - list.darts.length;
+  while (k > start && k > drawn && darts[k - 1].segment === MISS) k--;
+  return darts.slice(0, Math.max(k, drawn));
 }
